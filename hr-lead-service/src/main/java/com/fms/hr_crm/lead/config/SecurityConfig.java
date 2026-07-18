@@ -6,48 +6,50 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.List;
+
+/**
+ * Stateless REST-only security config — Thymeleaf form login has been removed.
+ * The React SPA communicates via session cookies; CORS is enabled for the dev origin.
+ */
 @Configuration
 public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        // Use cookie-based CSRF so Thymeleaf can read the token without needing a session.
-        // HttpSessionCsrfTokenRepository causes "Cannot create session after response committed"
-        // when th:action is inside a th:each loop (session creation is deferred past stream start).
-        var csrfTokenRepo = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        var csrfHandler = new CsrfTokenRequestAttributeHandler();
-
         http
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .csrf(AbstractHttpConfigurer::disable)             // REST — no CSRF needed
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/h2-console/**").permitAll()
-                .requestMatchers("/", "/dashboard").permitAll()
-                .requestMatchers("/leads/**").permitAll()                  // UI — open for local dev
-                .requestMatchers("/recruiters", "/recruiters/**").permitAll()  // Recruiter dashboard + POST
-                .requestMatchers("/api/recruiters/**").permitAll()         // Recruiter autocomplete API
-                .requestMatchers("/api/leads/internal/**").permitAll()     // service-to-service internal
+                .requestMatchers("/api/leads/internal/**").permitAll()
+                .requestMatchers("/api/**").permitAll()        // open for local dev; gate via gateway in prod
                 .anyRequest().authenticated()
             )
-            .csrf(csrf -> csrf
-                .csrfTokenRepository(csrfTokenRepo)
-                .csrfTokenRequestHandler(csrfHandler)
-                .ignoringRequestMatchers("/h2-console/**")  // H2 console uses POST internally
-            )
             .headers(headers -> headers
-                .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)  // H2 console uses iframes
-            )
-            .formLogin(form -> form
-                .loginPage("/login")
-                .defaultSuccessUrl("/dashboard", true)
-                .permitAll()
-            )
-            .logout(logout -> logout
-                .logoutSuccessUrl("/login?logout")
-                .permitAll()
+                .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
             );
 
         return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        var config = new CorsConfiguration();
+        config.setAllowedOrigins(List.of(
+            "http://localhost:5173",   // Vite dev server
+            "http://localhost:3000"    // CRA / alternative dev port
+        ));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true);
+
+        var source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 }

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="1" author="hr-crm">
+        <createTable tableName="users">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <!-- NULL for PLATFORM users; populated for TENANT users -->
+            <column name="tenant_id" type="UUID"/>
+            <!-- Denormalized to avoid cross-service join on login -->
+            <column name="tenant_name" type="VARCHAR(255)"/>
+            <column name="email" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_users_email"/>
+            </column>
+            <column name="password" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_name" type="VARCHAR(100)"/>
+            <column name="last_name" type="VARCHAR(100)"/>
+            <!-- UserRole enum: PLATFORM_OWNER, PLATFORM_ADMIN, SUPPORT_ADMIN, TENANT_ADMIN, RECRUITER, HR_LEAD, VIEWER -->
+            <column name="role" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- UserType enum: PLATFORM | TENANT -->
+            <column name="user_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- UserStatus enum: ACTIVE | SUSPENDED | INACTIVE -->
+            <column name="status" type="VARCHAR(15)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="must_change_password" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="users" indexName="idx_users_tenant_id">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createIndex tableName="users" indexName="idx_users_user_type">
+            <column name="user_type"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

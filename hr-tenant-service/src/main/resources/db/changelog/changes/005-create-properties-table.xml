@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="005-create-properties-table" author="system">
+        <createTable tableName="properties">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(300)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="category" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(50)" defaultValue="AVAILABLE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="price" type="DECIMAL(15,2)"/>
+            <column name="address" type="VARCHAR(500)"/>
+            <column name="city" type="VARCHAR(100)"/>
+            <column name="bedrooms" type="INT"/>
+            <column name="bathrooms" type="INT"/>
+            <column name="area_sq_ft" type="DECIMAL(10,2)"/>
+            <column name="owner_id" type="UUID"/>
+            <column name="assigned_agent_id" type="UUID"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="properties" indexName="idx_properties_tenant_id">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createIndex tableName="properties" indexName="idx_properties_status">
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="properties" indexName="idx_properties_agent_id">
+            <column name="assigned_agent_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

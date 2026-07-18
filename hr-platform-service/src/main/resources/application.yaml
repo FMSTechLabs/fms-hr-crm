@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: hr-platform-service
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.reactive.ReactiveUserDetailsServiceAutoConfiguration
+
+server:
+  port: 8087
+
+jwt:
+  # Must match JWT_SECRET used by hr-auth-service (Base64-encoded HMAC key)
+  secret: ${JWT_SECRET:dGhpcy1pcy1hLXZlcnktc2VjdXJlLXNlY3JldC1rZXktZm9yLWhyLWNybS1zeXN0ZW0tMjAyNg==}
+
+services:
+  auth-service:
+    url: ${AUTH_SERVICE_URL:http://localhost:8086}
+
+logging:
+  level:
+    root: INFO
+    com.fms.hr_crm: DEBUG

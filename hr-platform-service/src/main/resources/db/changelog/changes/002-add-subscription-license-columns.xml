@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="002" author="hr-crm">
+        <!-- Add INACTIVE to status — existing VARCHAR(15) is sufficient -->
+
+        <!-- Subscription expiry -->
+        <addColumn tableName="tenants">
+            <column name="subscription_expires_at" type="TIMESTAMP"/>
+        </addColumn>
+
+        <!-- Per-tenant license overrides (null = use plan default) -->
+        <addColumn tableName="tenants">
+            <column name="max_recruiters" type="INT"/>
+        </addColumn>
+        <addColumn tableName="tenants">
+            <column name="max_viewers" type="INT"/>
+        </addColumn>
+        <addColumn tableName="tenants">
+            <column name="storage_limit_mb" type="BIGINT"/>
+        </addColumn>
+        <addColumn tableName="tenants">
+            <column name="resume_upload_limit" type="INT"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,74 @@
+package com.fms.hr_crm.tenant.service;
+
+import com.fms.hr_crm.tenant.model.dto.request.CreateOfficeLocationRequest;
+import com.fms.hr_crm.tenant.model.dto.request.UpdateCompanySettingsRequest;
+import com.fms.hr_crm.tenant.model.dto.response.CompanySettingsResponse;
+import com.fms.hr_crm.tenant.model.dto.response.OfficeLocationResponse;
+import com.fms.hr_crm.tenant.model.entity.CompanySettings;
+import com.fms.hr_crm.tenant.model.entity.OfficeLocation;
+import com.fms.hr_crm.tenant.repository.CompanySettingsRepository;
+import com.fms.hr_crm.tenant.repository.OfficeLocationRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class CompanySettingsService {
+
+    private final CompanySettingsRepository settingsRepository;
+    private final OfficeLocationRepository officeLocationRepository;
+
+    public CompanySettingsResponse getSettings(UUID tenantId) {
+        log.debug("Getting company settings for tenant {}", tenantId);
+        var settings = settingsRepository.findByTenantId(tenantId)
+                .orElseGet(() -> settingsRepository.save(CompanySettings.builder().tenantId(tenantId).build()));
+        return CompanySettingsResponse.from(settings);
+    }
+
+    @Transactional
+    public CompanySettingsResponse updateSettings(UUID tenantId, UpdateCompanySettingsRequest request) {
+        log.info("Updating company settings for tenant {}", tenantId);
+        var settings = settingsRepository.findByTenantId(tenantId)
+                .orElseGet(() -> CompanySettings.builder().tenantId(tenantId).build());
+        if (request.companyName() != null) settings.setCompanyName(request.companyName());
+        if (request.logoUrl() != null) settings.setLogoUrl(request.logoUrl());
+        if (request.timezone() != null) settings.setTimezone(request.timezone());
+        if (request.currency() != null) settings.setCurrency(request.currency());
+        if (request.leadSources() != null) settings.setLeadSources(request.leadSources());
+        return CompanySettingsResponse.from(settingsRepository.save(settings));
+    }
+
+    public List<OfficeLocationResponse> listOffices(UUID tenantId) {
+        return officeLocationRepository.findAllByTenantId(tenantId).stream()
+                .map(OfficeLocationResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public OfficeLocationResponse addOffice(UUID tenantId, CreateOfficeLocationRequest request) {
+        log.info("Adding office location '{}' for tenant {}", request.name(), tenantId);
+        var office = OfficeLocation.builder()
+                .tenantId(tenantId)
+                .name(request.name())
+                .address(request.address())
+                .city(request.city())
+                .phone(request.phone())
+                .isHeadquarters(request.isHeadquarters())
+                .build();
+        return OfficeLocationResponse.from(officeLocationRepository.save(office));
+    }
+
+    @Transactional
+    public void deleteOffice(UUID tenantId, UUID officeId) {
+        log.info("Deleting office {} for tenant {}", officeId, tenantId);
+        var office = officeLocationRepository.findByIdAndTenantId(officeId, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Office location not found: " + officeId));
+        officeLocationRepository.delete(office);
+    }
+}

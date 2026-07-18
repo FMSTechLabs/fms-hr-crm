@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="008-create-tasks-table" author="system">
+        <createTable tableName="tasks">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(300)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="status" type="VARCHAR(50)" defaultValue="TODO">
+                <constraints nullable="false"/>
+            </column>
+            <column name="assigned_to_id" type="UUID"/>
+            <column name="due_date" type="DATE"/>
+            <column name="entity_type" type="VARCHAR(50)"/>
+            <column name="entity_id" type="UUID"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="tasks" indexName="idx_tasks_tenant_id">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createIndex tableName="tasks" indexName="idx_tasks_assigned_to">
+            <column name="assigned_to_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

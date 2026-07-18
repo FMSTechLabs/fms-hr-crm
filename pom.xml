@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.0.6</version>
+		<version>3.5.4</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.fms</groupId>
@@ -17,11 +17,11 @@
 		<module>hr-common</module>
 		<module>hr-service-registry</module>
 		<module>hr-gateway</module>
+		<module>hr-auth-service</module>
 		<module>hr-lead-service</module>
-		<module>hr-calling-service</module>
-		<module>hr-ai-service</module>
-		<module>hr-whatsapp-service</module>
-		<module>hr-ops-service</module>
+<!--		<module>hr-calling-service</module>-->
+		<module>hr-platform-service</module>
+		<module>hr-tenant-service</module>
 	</modules>
 
 	<description/>
@@ -77,9 +77,10 @@
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
 		<dependency>
-			<groupId>org.flywaydb</groupId>
-			<artifactId>flyway-core</artifactId>
+			<groupId>org.liquibase</groupId>
+			<artifactId>liquibase-core</artifactId>
 		</dependency>
+
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>

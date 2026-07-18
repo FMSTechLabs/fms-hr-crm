@@ -1,0 +1,175 @@
+import { useEffect, useState } from 'react'
+import { getUsers, createUser, updateUser, deleteUser, type UserResponse, type TenantUserRole, type UserStatus } from '../../../api/tenantApi'
+
+const ROLE_COLOR: Record<TenantUserRole, string> = {
+  ADMIN:  '#7c3aed',
+  AGENT:  '#3b82f6',
+  VIEWER: '#64748b',
+}
+
+const STATUS_COLOR: Record<UserStatus, string> = {
+  ACTIVE:    '#22c55e',
+  INACTIVE:  '#94a3b8',
+  SUSPENDED: '#ef4444',
+}
+
+const ROLES: TenantUserRole[] = ['ADMIN', 'AGENT', 'VIEWER']
+
+export default function UsersPage() {
+  const [users,    setUsers]    = useState<UserResponse[]>([])
+  const [loading,  setLoading]  = useState(true)
+  const [error,    setError]    = useState('')
+  const [success,  setSuccess]  = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', role: 'AGENT' as TenantUserRole, teamId: '' })
+
+  const load = () => {
+    setLoading(true)
+    getUsers()
+      .then(setUsers)
+      .catch(() => setError('Could not load users.'))
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(load, [])
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      await createUser({ ...form, teamId: form.teamId || undefined })
+      setSuccess('User created.')
+      setTimeout(() => setSuccess(''), 3000)
+      setShowForm(false)
+      setForm({ firstName: '', lastName: '', email: '', password: '', role: 'AGENT', teamId: '' })
+      load()
+    } catch {
+      setError('Failed to create user.')
+    }
+  }
+
+  const handleStatusToggle = async (u: UserResponse) => {
+    const newStatus: UserStatus = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+    try {
+      await updateUser(u.id, { status: newStatus })
+      load()
+    } catch {
+      setError('Failed to update user.')
+    }
+  }
+
+  const handleDelete = async (u: UserResponse) => {
+    if (!confirm(`Remove user ${u.email}?`)) return
+    try {
+      await deleteUser(u.id)
+      setSuccess('User removed.')
+      setTimeout(() => setSuccess(''), 3000)
+      load()
+    } catch {
+      setError('Failed to remove user.')
+    }
+  }
+
+  return (
+    <div style={s.page}>
+      <div style={s.header}>
+        <h2 style={s.heading}>Users</h2>
+        <button style={s.primaryBtn} onClick={() => setShowForm(!showForm)}>
+          {showForm ? 'Cancel' : '+ Add User'}
+        </button>
+      </div>
+
+      {success && <div style={s.successBanner}>{success}</div>}
+      {error   && <div style={s.errorBanner}>{error}</div>}
+
+      {showForm && (
+        <form style={s.form} onSubmit={handleCreate}>
+          <h3 style={s.formTitle}>Add User</h3>
+          <div style={s.formGrid}>
+            {[['firstName', 'First Name *', 'text'], ['lastName', 'Last Name *', 'text'], ['email', 'Email *', 'email'], ['password', 'Password *', 'password']].map(([key, label, type]) => (
+              <div key={key}>
+                <label style={s.label}>{label}</label>
+                <input
+                  style={s.input}
+                  required
+                  value={(form as Record<string, string>)[key]}
+                  onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+                  type={type}
+                />
+              </div>
+            ))}
+            <div>
+              <label style={s.label}>Role</label>
+              <select style={s.input} value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as TenantUserRole }))}>
+                {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={s.label}>Team ID (optional)</label>
+              <input style={s.input} type="number" value={form.teamId} onChange={(e) => setForm((f) => ({ ...f, teamId: e.target.value }))} />
+            </div>
+          </div>
+          <button style={{ ...s.primaryBtn, marginTop: 14 }} type="submit">Add User</button>
+        </form>
+      )}
+
+      {loading ? <p style={s.msg}>Loading…</p> : (
+        <table style={s.table}>
+          <thead>
+            <tr>{['Name', 'Email', 'Role', 'Status', 'Team', 'Actions'].map((h) => <th key={h} style={s.th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td style={s.td}>
+                  <div style={{ fontWeight: 600 }}>{u.firstName} {u.lastName}</div>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>#{u.id}</div>
+                </td>
+                <td style={s.td}>{u.email}</td>
+                <td style={s.td}>
+                  <span style={{ ...s.badge, color: ROLE_COLOR[u.role], borderColor: ROLE_COLOR[u.role] }}>{u.role}</span>
+                </td>
+                <td style={s.td}>
+                  <span style={{ color: STATUS_COLOR[u.status], fontWeight: 600, fontSize: 12 }}>● {u.status}</span>
+                </td>
+                <td style={s.td}>{u.teamId ? `Team #${u.teamId}` : '—'}</td>
+                <td style={s.td}>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      style={u.status === 'ACTIVE' ? s.suspendBtn : s.activateBtn}
+                      onClick={() => handleStatusToggle(u)}
+                    >
+                      {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                    </button>
+                    <button style={s.deleteBtn} onClick={() => handleDelete(u)}>Remove</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+const s: Record<string, React.CSSProperties> = {
+  page:         { padding: '32px 40px' },
+  header:       { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  heading:      { margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' },
+  form:         { background: '#fff', borderRadius: 10, padding: 24, marginBottom: 24, boxShadow: '0 1px 8px rgba(0,0,0,0.08)' },
+  formTitle:    { margin: '0 0 16px', fontSize: 16, fontWeight: 700 },
+  formGrid:     { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 },
+  label:        { display: 'block', fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 4 },
+  input:        { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' },
+  primaryBtn:   { padding: '9px 18px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer' },
+  table:        { width: '100%', borderCollapse: 'collapse', background: '#fff', borderRadius: 10, overflow: 'hidden', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' },
+  th:           { textAlign: 'left', padding: '10px 14px', background: '#f8fafc', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5 },
+  td:           { padding: '12px 14px', borderTop: '1px solid #f1f5f9', fontSize: 13, color: '#374151' },
+  badge:        { display: 'inline-block', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 4, border: '1px solid', letterSpacing: 0.5 },
+  suspendBtn:   { padding: '4px 10px', background: 'none', border: '1px solid #ef4444', color: '#ef4444', borderRadius: 4, fontSize: 11, cursor: 'pointer' },
+  activateBtn:  { padding: '4px 10px', background: 'none', border: '1px solid #22c55e', color: '#22c55e', borderRadius: 4, fontSize: 11, cursor: 'pointer' },
+  deleteBtn:    { padding: '4px 10px', background: 'none', border: '1px solid #d1d5db', color: '#94a3b8', borderRadius: 4, fontSize: 11, cursor: 'pointer' },
+  successBanner:{ background: '#f0fdf4', border: '1px solid #86efac', color: '#166534', padding: '12px 16px', borderRadius: 8, marginBottom: 14, fontSize: 13 },
+  errorBanner:  { background: '#fef2f2', border: '1px solid #fca5a5', color: '#b91c1c', padding: '12px 16px', borderRadius: 8, marginBottom: 14, fontSize: 13 },
+  msg:          { textAlign: 'center', color: '#64748b', padding: 40 },
+}

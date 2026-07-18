@@ -6,20 +6,31 @@
 		<groupId>com.fms</groupId>
 		<artifactId>hr-crm-parent</artifactId>
 		<version>0.0.1-SNAPSHOT</version>
-		<relativePath>..</relativePath>
+		<relativePath>../pom.xml</relativePath>
 	</parent>
 	<artifactId>hr-gateway</artifactId>
 	<name>hr-gateway</name>
-	<description>Spring Cloud Gateway with JWT validation</description>
+	<description>Lightweight reverse proxy gateway using Spring WebFlux</description>
 
 	<dependencies>
+		<!-- WebFlux-based reverse proxy — replaces Spring Cloud Gateway which has
+		     class-path incompatibilities with Spring Boot 4.x (moved WebServerInitializedEvent
+		     and NettyWebServerFactoryCustomizer in spring-cloud-commons and spring-cloud-gateway) -->
 		<dependency>
-			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-starter-gateway</artifactId>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webflux</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-jose</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>com.fms</groupId>

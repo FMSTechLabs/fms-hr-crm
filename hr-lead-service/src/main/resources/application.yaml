@@ -1,6 +1,9 @@
 spring:
   application:
     name: hr-lead-service
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    enabled: true
   jpa:
     hibernate:
       ddl-auto: validate

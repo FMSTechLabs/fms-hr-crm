@@ -1,0 +1,92 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import Sidebar from './components/Sidebar'
+import LoginPage from './pages/LoginPage'
+
+// Platform pages
+import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
+import TenantsPage           from './pages/platform/TenantsPage'
+import SubscriptionsPage     from './pages/platform/SubscriptionsPage'
+import AuditPage             from './pages/platform/AuditPage'
+import SupportPage           from './pages/platform/SupportPage'
+
+// Tenant CRM pages
+import TenantDashboardPage from './pages/tenant/TenantDashboardPage'
+import TenantLeadsPage     from './pages/tenant/LeadsPage'
+import TenantClientsPage   from './pages/tenant/ClientsPage'
+import TenantPropertiesPage from './pages/tenant/PropertiesPage'
+import TenantAppointmentsPage from './pages/tenant/AppointmentsPage'
+import TenantDealsPage     from './pages/tenant/DealsPage'
+import TenantTasksPage     from './pages/tenant/TasksPage'
+
+// Tenant Admin pages
+import UsersPage    from './pages/tenant/admin/UsersPage'
+import TeamsPage    from './pages/tenant/admin/TeamsPage'
+import SettingsPage from './pages/tenant/admin/SettingsPage'
+
+function AppRoutes() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+        Loading…
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*"      element={<Navigate to="/login" replace />} />
+      </Routes>
+    )
+  }
+
+  const defaultPath = user.userType === 'PLATFORM' ? '/platform/dashboard' : '/tenant/dashboard'
+
+  return (
+    <div style={{ display: 'flex', minHeight: '100vh' }}>
+      <Sidebar />
+      <main style={{ flex: 1, background: '#f1f5f9', overflowY: 'auto' }}>
+        <Routes>
+          <Route path="/" element={<Navigate to={defaultPath} replace />} />
+
+          {/* ── Platform ──────────────────────────────────────────── */}
+          <Route path="/platform/dashboard"     element={<PlatformDashboardPage />} />
+          <Route path="/platform/tenants"       element={<TenantsPage />} />
+          <Route path="/platform/subscriptions" element={<SubscriptionsPage />} />
+          <Route path="/platform/audit"         element={<AuditPage />} />
+          <Route path="/platform/support"       element={<SupportPage />} />
+
+          {/* ── Tenant CRM ────────────────────────────────────────── */}
+          <Route path="/tenant/dashboard"    element={<TenantDashboardPage />} />
+          <Route path="/tenant/leads"        element={<TenantLeadsPage />} />
+          <Route path="/tenant/clients"      element={<TenantClientsPage />} />
+          <Route path="/tenant/properties"   element={<TenantPropertiesPage />} />
+          <Route path="/tenant/appointments" element={<TenantAppointmentsPage />} />
+          <Route path="/tenant/deals"        element={<TenantDealsPage />} />
+          <Route path="/tenant/tasks"        element={<TenantTasksPage />} />
+
+          {/* ── Tenant Admin ──────────────────────────────────────── */}
+          <Route path="/tenant/admin/users"    element={<UsersPage />} />
+          <Route path="/tenant/admin/teams"    element={<TeamsPage />} />
+          <Route path="/tenant/admin/settings" element={<SettingsPage />} />
+
+          <Route path="*" element={<Navigate to={defaultPath} replace />} />
+        </Routes>
+      </main>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}

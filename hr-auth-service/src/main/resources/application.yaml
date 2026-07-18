@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: hr-auth-service
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+
+server:
+  port: 8086
+
+auth:
+  jwt:
+    # Base64-encoded 256-bit secret. Override via JWT_SECRET env var in production.
+    secret: ${JWT_SECRET:dGhpcy1pcy1hLXZlcnktc2VjdXJlLXNlY3JldC1rZXktZm9yLWhyLWNybS1zeXN0ZW0tMjAyNg==}
+    expiration-ms: ${JWT_EXPIRATION_MS:900000}       # 15 minutes
+  refresh-token:
+    expiration-days: ${REFRESH_TOKEN_DAYS:7}
+
+services:
+  platform-service:
+    url: ${PLATFORM_SERVICE_URL:http://localhost:8087}
+
+logging:
+  level:
+    root: INFO
+    com.fms.hr_crm: DEBUG
+    liquibase: DEBUG
+    org.springframework.boot.autoconfigure.liquibase: DEBUG
+

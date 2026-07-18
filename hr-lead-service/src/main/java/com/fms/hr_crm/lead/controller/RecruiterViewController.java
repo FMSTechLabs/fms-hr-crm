@@ -6,23 +6,23 @@ import com.fms.hr_crm.lead.security.UserPrincipal;
 import com.fms.hr_crm.lead.service.RecruiterService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Handles the Recruiter Dashboard UI (/recruiters) and the
- * autocomplete JSON API used by the Add Lead form (/api/recruiters/search).
+ * REST API for recruiter management.
+ * Previously a Thymeleaf view controller — now returns JSON for the React SPA.
  */
-@Controller
+@RestController
+@RequestMapping("/api/recruiters")
 @RequiredArgsConstructor
 @Slf4j
 public class RecruiterViewController {
@@ -30,63 +30,57 @@ public class RecruiterViewController {
     private final RecruiterService recruiterService;
 
     private UUID tenantId(UserPrincipal user) {
-        return user != null ? user.getTenantId() : UUID.fromString("00000000-0000-0000-0000-000000000001");
+        return user != null ? user.getTenantId()
+                            : UUID.fromString("00000000-0000-0000-0000-000000000001");
     }
 
-    // ── UI ────────────────────────────────────────────────────────────────────
-
-    @GetMapping("/recruiters")
-    public String index(
+    /** GET /api/recruiters?page=0 — paginated list */
+    @GetMapping
+    public ResponseEntity<Page<RecruiterResponse>> list(
             @RequestParam(defaultValue = "0") int page,
-            Model model,
             @AuthenticationPrincipal UserPrincipal user) {
 
         var pageable = PageRequest.of(page, 20, Sort.by("createdAt").descending());
-        model.addAttribute("recruiters", recruiterService.findAll(tenantId(user), pageable));
-        return "recruiters/index";
+        return ResponseEntity.ok(recruiterService.findAll(tenantId(user), pageable));
     }
 
-    @PostMapping("/recruiters")
-    public String create(
-            @RequestParam String name,
-            @RequestParam(required = false) String email,
-            @RequestParam(required = false) String phone,
-            @RequestParam String loginPassword,
-            @AuthenticationPrincipal UserPrincipal user,
-            RedirectAttributes ra) {
+    /** POST /api/recruiters — create a recruiter */
+    @PostMapping
+    public ResponseEntity<RecruiterResponse> create(
+            @RequestBody RecruiterRequest request,
+            @AuthenticationPrincipal UserPrincipal user) {
         try {
-            recruiterService.create(new RecruiterRequest(name, email, phone, loginPassword), tenantId(user));
-            ra.addFlashAttribute("success", "Recruiter '" + name + "' onboarded successfully.");
+            var recruiter = recruiterService.create(request, tenantId(user));
+            log.info("Recruiter '{}' created", request.name());
+            return ResponseEntity.status(HttpStatus.CREATED).body(recruiter);
         } catch (Exception ex) {
             log.warn("Failed to create recruiter: {}", ex.getMessage());
-            ra.addFlashAttribute("error", ex.getMessage());
+            return ResponseEntity.badRequest().build();
         }
-        return "redirect:/recruiters";
     }
 
-    @PostMapping("/recruiters/{id}/deactivate")
-    public String deactivate(@PathVariable UUID id,
-                             @AuthenticationPrincipal UserPrincipal user,
-                             RedirectAttributes ra) {
+    /** POST /api/recruiters/{id}/deactivate */
+    @PostMapping("/{id}/deactivate")
+    public ResponseEntity<Void> deactivate(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal user) {
         try {
             recruiterService.deactivate(id, tenantId(user));
-            ra.addFlashAttribute("success", "Recruiter deactivated.");
+            log.info("Recruiter {} deactivated", id);
+            return ResponseEntity.noContent().build();
         } catch (Exception ex) {
             log.warn("Failed to deactivate recruiter {}: {}", id, ex.getMessage());
-            ra.addFlashAttribute("error", ex.getMessage());
+            return ResponseEntity.badRequest().build();
         }
-        return "redirect:/recruiters";
     }
 
-    // ── JSON API (used by Add Lead autocomplete) ──────────────────────────────
-
-    @GetMapping("/api/recruiters/search")
-    @ResponseBody
+    /** GET /api/recruiters/search?name=... — autocomplete */
+    @GetMapping("/search")
     public ResponseEntity<List<RecruiterResponse>> search(
             @RequestParam(defaultValue = "") String name,
             @AuthenticationPrincipal UserPrincipal user) {
 
-        if (name.length() < 1) {
+        if (name.isEmpty()) {
             return ResponseEntity.ok(List.of());
         }
         return ResponseEntity.ok(recruiterService.searchByName(tenantId(user), name));

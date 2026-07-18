@@ -1,0 +1,195 @@
+import { useEffect, useState } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { getLeads, createLead, updateLead, type LeadResponse, type LeadStatus } from '../../api/tenantApi'
+
+const STATUS_COLOR: Record<LeadStatus, string> = {
+  NEW:         '#64748b',
+  CONTACTED:   '#3b82f6',
+  QUALIFIED:   '#8b5cf6',
+  PROPOSAL:    '#f59e0b',
+  NEGOTIATION: '#f97316',
+  CLOSED_WON:  '#22c55e',
+  CLOSED_LOST: '#ef4444',
+}
+
+const STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'NEGOTIATION', 'CLOSED_WON', 'CLOSED_LOST']
+
+export default function TenantLeadsPage() {
+  const { user } = useAuth()
+  const role = user?.role ?? 'VIEWER'
+  const canWrite = role !== 'VIEWER'
+
+  const [leads,     setLeads]     = useState<LeadResponse[]>([])
+  const [loading,   setLoading]   = useState(true)
+  const [error,     setError]     = useState('')
+  const [success,   setSuccess]   = useState('')
+  const [showForm,  setShowForm]  = useState(false)
+  const [editing,   setEditing]   = useState<LeadResponse | null>(null)
+  const [filterStatus, setFilterStatus] = useState<LeadStatus | ''>('')
+  const [search,    setSearch]    = useState('')
+  const [form,      setForm]      = useState({ firstName: '', lastName: '', email: '', phone: '', source: '', status: 'NEW' as LeadStatus, notes: '' })
+
+  const load = () => {
+    setLoading(true)
+    getLeads(role)
+      .then(setLeads)
+      .catch(() => setError('Could not load leads.'))
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(load, [])
+
+  const displayed = leads.filter((l) => {
+    const matchStatus = !filterStatus || l.status === filterStatus
+    const q = search.toLowerCase()
+    const matchSearch = !q || `${l.firstName} ${l.lastName ?? ''} ${l.email ?? ''} ${l.phone ?? ''}`.toLowerCase().includes(q)
+    return matchStatus && matchSearch
+  })
+
+  const resetForm = () => setForm({ firstName: '', lastName: '', email: '', phone: '', source: '', status: 'NEW', notes: '' })
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      if (editing) {
+        await updateLead(editing.id, form)
+        setSuccess('Lead updated.')
+      } else {
+        await createLead(form)
+        setSuccess('Lead created.')
+      }
+      setTimeout(() => setSuccess(''), 3000)
+      setShowForm(false)
+      setEditing(null)
+      resetForm()
+      load()
+    } catch {
+      setError('Failed to save lead.')
+    }
+  }
+
+  const startEdit = (l: LeadResponse) => {
+    setEditing(l)
+    setForm({ firstName: l.firstName, lastName: l.lastName ?? '', email: l.email ?? '', phone: l.phone ?? '', source: l.source ?? '', status: l.status, notes: l.notes ?? '' })
+    setShowForm(true)
+  }
+
+  return (
+    <div style={s.page}>
+      <div style={s.header}>
+        <h2 style={s.heading}>Leads</h2>
+        {canWrite && (
+          <button style={s.primaryBtn} onClick={() => { setShowForm(!showForm); setEditing(null); resetForm() }}>
+            {showForm ? 'Cancel' : '+ New Lead'}
+          </button>
+        )}
+      </div>
+
+      {success && <div style={s.successBanner}>{success}</div>}
+      {error   && <div style={s.errorBanner}>{error}</div>}
+
+      {showForm && (
+        <form style={s.form} onSubmit={handleSubmit}>
+          <h3 style={s.formTitle}>{editing ? 'Edit Lead' : 'New Lead'}</h3>
+          <div style={s.formGrid}>
+            {[['firstName', 'First Name *'], ['lastName', 'Last Name'], ['email', 'Email'], ['phone', 'Phone'], ['source', 'Source']].map(([key, label]) => (
+              <div key={key}>
+                <label style={s.label}>{label}</label>
+                <input
+                  style={s.input}
+                  value={(form as Record<string, string>)[key]}
+                  onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+                  required={key === 'firstName'}
+                />
+              </div>
+            ))}
+            <div>
+              <label style={s.label}>Status</label>
+              <select style={s.input} value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as LeadStatus }))}>
+                {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+              </select>
+            </div>
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <label style={s.label}>Notes</label>
+            <textarea style={{ ...s.input, height: 72, resize: 'vertical' }} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+          </div>
+          <button style={{ ...s.primaryBtn, marginTop: 14 }} type="submit">{editing ? 'Save Changes' : 'Create Lead'}</button>
+        </form>
+      )}
+
+      {/* Filters */}
+      <div style={s.toolbar}>
+        <div style={s.chips}>
+          <button style={{ ...s.chip, ...(filterStatus === '' ? s.chipActive : {}) }} onClick={() => setFilterStatus('')}>All</button>
+          {STATUSES.map((st) => (
+            <button key={st} style={{ ...s.chip, ...(filterStatus === st ? { background: STATUS_COLOR[st], color: '#fff', borderColor: STATUS_COLOR[st] } : {}) }} onClick={() => setFilterStatus(st)}>
+              {st.replace('_', ' ')}
+            </button>
+          ))}
+        </div>
+        <input style={s.search} placeholder="Search leads…" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+
+      {loading ? <p style={s.msg}>Loading…</p> : displayed.length === 0 ? (
+        <div style={s.empty}>No leads found.</div>
+      ) : (
+        <table style={s.table}>
+          <thead>
+            <tr>{['Name', 'Contact', 'Source', 'Status', 'Agent', 'Created', ...(canWrite ? [''] : [])].map((h) => <th key={h} style={s.th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {displayed.map((l) => (
+              <tr key={l.id}>
+                <td style={s.td}>
+                  <div style={{ fontWeight: 600 }}>{l.firstName} {l.lastName}</div>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>#{l.id}</div>
+                </td>
+                <td style={s.td}>
+                  <div>{l.email}</div>
+                  <div style={{ fontSize: 12, color: '#64748b' }}>{l.phone}</div>
+                </td>
+                <td style={s.td}>{l.source ?? '—'}</td>
+                <td style={s.td}>
+                  <span style={{ color: STATUS_COLOR[l.status], fontWeight: 600, fontSize: 12 }}>● {l.status}</span>
+                </td>
+                <td style={s.td}>{l.assignedAgentId ? `#${l.assignedAgentId}` : '—'}</td>
+                <td style={s.td}>{new Date(l.createdAt).toLocaleDateString()}</td>
+                {canWrite && (
+                  <td style={s.td}>
+                    <button style={s.actionBtn} onClick={() => startEdit(l)}>Edit</button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+const s: Record<string, React.CSSProperties> = {
+  page:         { padding: '32px 40px' },
+  header:       { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  heading:      { margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' },
+  toolbar:      { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12, flexWrap: 'wrap' },
+  chips:        { display: 'flex', gap: 6, flexWrap: 'wrap' },
+  chip:         { padding: '5px 12px', borderRadius: 20, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 500 },
+  chipActive:   { background: '#3b82f6', color: '#fff', borderColor: '#3b82f6' },
+  search:       { padding: '8px 14px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, width: 200 },
+  form:         { background: '#fff', borderRadius: 10, padding: 24, marginBottom: 24, boxShadow: '0 1px 8px rgba(0,0,0,0.08)' },
+  formTitle:    { margin: '0 0 16px', fontSize: 16, fontWeight: 700, color: '#1e293b' },
+  formGrid:     { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 },
+  label:        { display: 'block', fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 4 },
+  input:        { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' },
+  primaryBtn:   { padding: '9px 18px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer' },
+  table:        { width: '100%', borderCollapse: 'collapse', background: '#fff', borderRadius: 10, overflow: 'hidden', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' },
+  th:           { textAlign: 'left', padding: '10px 14px', background: '#f8fafc', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5 },
+  td:           { padding: '12px 14px', borderTop: '1px solid #f1f5f9', fontSize: 13, color: '#374151' },
+  actionBtn:    { padding: '4px 10px', background: 'none', border: '1px solid #d1d5db', color: '#374151', borderRadius: 4, fontSize: 12, cursor: 'pointer' },
+  successBanner:{ background: '#f0fdf4', border: '1px solid #86efac', color: '#166534', padding: '12px 16px', borderRadius: 8, marginBottom: 14, fontSize: 13 },
+  errorBanner:  { background: '#fef2f2', border: '1px solid #fca5a5', color: '#b91c1c', padding: '12px 16px', borderRadius: 8, marginBottom: 14, fontSize: 13 },
+  empty:        { background: '#fff', borderRadius: 10, padding: '48px', textAlign: 'center', color: '#64748b', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' },
+  msg:          { textAlign: 'center', color: '#64748b', padding: 40 },
+}

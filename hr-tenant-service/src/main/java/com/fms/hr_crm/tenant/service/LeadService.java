@@ -1,0 +1,90 @@
+package com.fms.hr_crm.tenant.service;
+
+import com.fms.hr_crm.tenant.model.dto.request.CreateLeadRequest;
+import com.fms.hr_crm.tenant.model.dto.request.UpdateLeadRequest;
+import com.fms.hr_crm.tenant.model.dto.response.LeadResponse;
+import com.fms.hr_crm.tenant.model.entity.Lead;
+import com.fms.hr_crm.tenant.repository.LeadRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class LeadService {
+
+    private final LeadRepository leadRepository;
+
+    public List<LeadResponse> listLeads(UUID tenantId) {
+        log.debug("Listing leads for tenant {}", tenantId);
+        return leadRepository.findAllByTenantId(tenantId).stream()
+                .map(LeadResponse::from)
+                .toList();
+    }
+
+    public List<LeadResponse> listMyLeads(UUID tenantId, UUID agentId) {
+        return leadRepository.findAllByTenantIdAndAssignedAgentId(tenantId, agentId).stream()
+                .map(LeadResponse::from)
+                .toList();
+    }
+
+    public LeadResponse getLead(UUID tenantId, UUID leadId) {
+        return LeadResponse.from(findOrThrow(tenantId, leadId));
+    }
+
+    @Transactional
+    public LeadResponse createLead(UUID tenantId, UUID agentId, CreateLeadRequest request) {
+        log.info("Creating lead for tenant {}, agent {}", tenantId, agentId);
+        var lead = Lead.builder()
+                .tenantId(tenantId)
+                .firstName(request.firstName())
+                .lastName(request.lastName())
+                .email(request.email())
+                .phone(request.phone())
+                .source(request.source())
+                .status(request.status() != null ? request.status() : null)
+                .assignedAgentId(agentId)
+                .notes(request.notes())
+                .build();
+        return LeadResponse.from(leadRepository.save(lead));
+    }
+
+    @Transactional
+    public LeadResponse updateLead(UUID tenantId, UUID leadId, UpdateLeadRequest request) {
+        log.info("Updating lead {} for tenant {}", leadId, tenantId);
+        var lead = findOrThrow(tenantId, leadId);
+        if (request.firstName() != null) lead.setFirstName(request.firstName());
+        if (request.lastName() != null) lead.setLastName(request.lastName());
+        if (request.email() != null) lead.setEmail(request.email());
+        if (request.phone() != null) lead.setPhone(request.phone());
+        if (request.source() != null) lead.setSource(request.source());
+        if (request.status() != null) lead.setStatus(request.status());
+        if (request.notes() != null) lead.setNotes(request.notes());
+        return LeadResponse.from(leadRepository.save(lead));
+    }
+
+    @Transactional
+    public LeadResponse assignLead(UUID tenantId, UUID leadId, UUID agentId) {
+        log.info("Assigning lead {} to agent {} for tenant {}", leadId, agentId, tenantId);
+        var lead = findOrThrow(tenantId, leadId);
+        lead.setAssignedAgentId(agentId);
+        return LeadResponse.from(leadRepository.save(lead));
+    }
+
+    @Transactional
+    public void deleteLead(UUID tenantId, UUID leadId) {
+        log.info("Deleting lead {} for tenant {}", leadId, tenantId);
+        var lead = findOrThrow(tenantId, leadId);
+        leadRepository.delete(lead);
+    }
+
+    private Lead findOrThrow(UUID tenantId, UUID leadId) {
+        return leadRepository.findByIdAndTenantId(leadId, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Lead not found: " + leadId));
+    }
+}
