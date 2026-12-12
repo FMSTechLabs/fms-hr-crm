@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { getLeads, createLead, updateLead, type LeadResponse, type LeadStatus } from '../../api/tenantApi'
+import { getLeads, createLead, updateLead, assignLead, getUsers, type LeadResponse, type LeadStatus, type UserResponse } from '../../api/tenantApi'
 
 const STATUS_COLOR: Record<LeadStatus, string> = {
   NEW:         '#64748b',
@@ -16,10 +16,12 @@ const STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'NE
 
 export default function TenantLeadsPage() {
   const { user } = useAuth()
-  const role = user?.role ?? 'VIEWER'
-  const canWrite = role !== 'VIEWER'
+  const role = user?.role ?? 'TENANT_VIEWER'
+  const canWrite = role !== 'TENANT_VIEWER'
+  const isAdmin  = role === 'TENANT_ADMIN'
 
   const [leads,     setLeads]     = useState<LeadResponse[]>([])
+  const [users,     setUsers]     = useState<UserResponse[]>([])
   const [loading,   setLoading]   = useState(true)
   const [error,     setError]     = useState('')
   const [success,   setSuccess]   = useState('')
@@ -38,6 +40,26 @@ export default function TenantLeadsPage() {
   }
 
   useEffect(load, [])
+  useEffect(() => { if (isAdmin) getUsers().then(setUsers).catch(() => {}) }, [])
+
+  // Leads store the agent's auth user id (the userId in their login token)
+  const agentName = (id: string) => {
+    if (id === user?.id) return 'You'
+    const u = users.find((x) => x.authUserId === id)
+    return u ? `${u.firstName} ${u.lastName}` : id.slice(0, 8)
+  }
+
+  const handleAssign = async (leadId: string, agentId: string) => {
+    if (!agentId) return
+    try {
+      await assignLead(leadId, agentId)
+      setSuccess('Lead assigned.')
+      setTimeout(() => setSuccess(''), 3000)
+      load()
+    } catch {
+      setError('Failed to assign lead.')
+    }
+  }
 
   const displayed = leads.filter((l) => {
     const matchStatus = !filterStatus || l.status === filterStatus
@@ -143,7 +165,6 @@ export default function TenantLeadsPage() {
               <tr key={l.id}>
                 <td style={s.td}>
                   <div style={{ fontWeight: 600 }}>{l.firstName} {l.lastName}</div>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>#{l.id}</div>
                 </td>
                 <td style={s.td}>
                   <div>{l.email}</div>
@@ -153,7 +174,17 @@ export default function TenantLeadsPage() {
                 <td style={s.td}>
                   <span style={{ color: STATUS_COLOR[l.status], fontWeight: 600, fontSize: 12 }}>● {l.status}</span>
                 </td>
-                <td style={s.td}>{l.assignedAgentId ? `#${l.assignedAgentId}` : '—'}</td>
+                <td style={s.td}>
+                  {isAdmin ? (
+                    <select style={{ ...s.actionBtn, padding: '4px 6px' }} value={l.assignedAgentId ?? ''}
+                      onChange={(e) => handleAssign(l.id, e.target.value)}>
+                      <option value="">Unassigned</option>
+                      {users.filter((u) => u.authUserId && u.role !== 'VIEWER').map((u) => (
+                        <option key={u.id} value={u.authUserId}>{u.authUserId === user?.id ? 'You' : `${u.firstName} ${u.lastName}`}</option>
+                      ))}
+                    </select>
+                  ) : (l.assignedAgentId ? agentName(l.assignedAgentId) : '—')}
+                </td>
                 <td style={s.td}>{new Date(l.createdAt).toLocaleDateString()}</td>
                 {canWrite && (
                   <td style={s.td}>

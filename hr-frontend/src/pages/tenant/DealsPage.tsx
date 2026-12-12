@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { getDeals, createDeal, updateDeal, type DealResponse, type DealStatus } from '../../api/tenantApi'
+import {
+  getDeals, createDeal, updateDeal, getClients, getProperties,
+  type DealResponse, type DealStatus, type ClientResponse, type PropertyResponse,
+} from '../../api/tenantApi'
 
 const STATUS_COLOR: Record<DealStatus, string> = {
   OPEN:           '#3b82f6',
@@ -13,10 +16,12 @@ const STATUSES: DealStatus[] = ['OPEN', 'UNDER_CONTRACT', 'CLOSED_WON', 'CLOSED_
 
 export default function TenantDealsPage() {
   const { user } = useAuth()
-  const role     = user?.role ?? 'VIEWER'
-  const canWrite = role !== 'VIEWER'
+  const role     = user?.role ?? 'TENANT_VIEWER'
+  const canWrite = role !== 'TENANT_VIEWER'
 
   const [deals,    setDeals]    = useState<DealResponse[]>([])
+  const [clients,  setClients]  = useState<ClientResponse[]>([])
+  const [properties, setProperties] = useState<PropertyResponse[]>([])
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
   const [success,  setSuccess]  = useState('')
@@ -33,6 +38,13 @@ export default function TenantDealsPage() {
   }
 
   useEffect(load, [])
+  useEffect(() => {
+    getClients(role).then(setClients).catch(() => {})
+    getProperties(role).then(setProperties).catch(() => {})
+  }, [])
+
+  const clientName   = (id: string) => { const c = clients.find((x) => x.id === id); return c ? `${c.firstName} ${c.lastName ?? ''}` : '—' }
+  const propertyName = (id: string) => properties.find((x) => x.id === id)?.title ?? '—'
 
   const displayed = deals.filter((d) => !filter || d.status === filter)
 
@@ -40,8 +52,8 @@ export default function TenantDealsPage() {
     e.preventDefault()
     try {
       await createDeal({
-        propertyId: Number(form.propertyId),
-        clientId: Number(form.clientId),
+        propertyId: form.propertyId,
+        clientId: form.clientId,
         salePrice: form.salePrice ? Number(form.salePrice) : undefined,
         commission: form.commission ? Number(form.commission) : undefined,
       })
@@ -55,7 +67,7 @@ export default function TenantDealsPage() {
     }
   }
 
-  const handleStatusChange = async (id: number, status: DealStatus) => {
+  const handleStatusChange = async (id: string, status: DealStatus) => {
     try {
       await updateDeal(id, { status })
       load()
@@ -87,12 +99,25 @@ export default function TenantDealsPage() {
         <form style={s.form} onSubmit={handleCreate}>
           <h3 style={s.formTitle}>New Deal</h3>
           <div style={s.formGrid}>
-            {[['propertyId', 'Property ID *'], ['clientId', 'Client ID *'], ['salePrice', 'Sale Price (₹)'], ['commission', 'Commission (₹)']].map(([key, label]) => (
+            <div>
+              <label style={s.label}>Property *</label>
+              <select style={s.input} required value={form.propertyId} onChange={(e) => setForm((f) => ({ ...f, propertyId: e.target.value }))}>
+                <option value="">Select a property…</option>
+                {properties.map((p) => <option key={p.id} value={p.id}>{p.title}{p.city ? ` · ${p.city}` : ''}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={s.label}>Client *</label>
+              <select style={s.input} required value={form.clientId} onChange={(e) => setForm((f) => ({ ...f, clientId: e.target.value }))}>
+                <option value="">Select a client…</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.firstName} {c.lastName ?? ''}</option>)}
+              </select>
+            </div>
+            {[['salePrice', 'Sale Price (₹)'], ['commission', 'Commission (₹)']].map(([key, label]) => (
               <div key={key}>
                 <label style={s.label}>{label}</label>
                 <input
-                  style={s.input} type="number"
-                  required={key.endsWith('Id')}
+                  style={s.input} type="number" min="0"
                   value={(form as Record<string, string>)[key]}
                   onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
                 />
@@ -125,9 +150,9 @@ export default function TenantDealsPage() {
           <tbody>
             {displayed.map((d) => (
               <tr key={d.id}>
-                <td style={s.td}>Prop #{d.propertyId}</td>
-                <td style={s.td}>Client #{d.clientId}</td>
-                <td style={s.td}>Agent #{d.agentId}</td>
+                <td style={s.td}>{propertyName(d.propertyId)}</td>
+                <td style={s.td}>{clientName(d.clientId)}</td>
+                <td style={s.td}>{d.agentId === user?.id ? 'You' : d.agentId?.slice(0, 8)}</td>
                 <td style={s.td}>{d.salePrice ? `₹${d.salePrice.toLocaleString()}` : '—'}</td>
                 <td style={s.td}>{d.commission ? `₹${d.commission.toLocaleString()}` : '—'}</td>
                 <td style={s.td}>

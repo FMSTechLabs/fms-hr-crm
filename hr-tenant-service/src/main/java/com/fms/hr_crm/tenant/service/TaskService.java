@@ -37,14 +37,18 @@ public class TaskService {
         return TaskResponse.from(findOrThrow(tenantId, taskId));
     }
 
+    /**
+     * Creates a task. When no assignee is given the task is assigned to its creator,
+     * so it shows up in the creator's own task list.
+     */
     @Transactional
-    public TaskResponse createTask(UUID tenantId, CreateTaskRequest request) {
+    public TaskResponse createTask(UUID tenantId, UUID creatorId, CreateTaskRequest request) {
         log.info("Creating task '{}' for tenant {}", request.title(), tenantId);
         var task = Task.builder()
                 .tenantId(tenantId)
                 .title(request.title())
                 .description(request.description())
-                .assignedToId(request.assignedToId())
+                .assignedToId(request.assignedToId() != null ? request.assignedToId() : creatorId)
                 .dueDate(request.dueDate())
                 .entityType(request.entityType())
                 .entityId(request.entityId())

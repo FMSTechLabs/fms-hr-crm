@@ -31,6 +31,8 @@ jwt:
 services:
   auth-service:
     url: ${AUTH_SERVICE_URL:http://localhost:8086}
+  platform-service:
+    url: ${PLATFORM_SERVICE_URL:http://localhost:8087}
 
 # AI Calling Centre. Real providers can only dial when sandbox is off AND live calls are explicitly authorized.
 voice:

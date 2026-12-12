@@ -24,6 +24,6 @@ public class TenantUser implements Principal {
     public String getName() { return email; }
 
     public boolean isTenantAdmin() { return "TENANT_ADMIN".equals(role); }
-    public boolean isAgent()       { return "RECRUITER".equals(role) || "AGENT".equals(role); }
-    public boolean isViewer()      { return "VIEWER".equals(role); }
+    public boolean isAgent()       { return "TENANT_AGENT".equals(role); }
+    public boolean isViewer()      { return "TENANT_VIEWER".equals(role); }
 }

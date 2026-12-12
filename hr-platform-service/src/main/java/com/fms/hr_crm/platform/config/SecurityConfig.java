@@ -3,6 +3,9 @@ package com.fms.hr_crm.platform.config;
 import com.fms.hr_crm.platform.security.JwtAuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -30,9 +33,15 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/**", "/h2-console/**", "/internal/**").permitAll()
+                .requestMatchers("/actuator/**", "/h2-console/**", "/internal/**", "/error").permitAll()
+                // Platform back office: any platform role may read, only PLATFORM_ADMIN may change things
+                .requestMatchers(HttpMethod.GET, "/api/platform/**")
+                    .hasAnyRole("PLATFORM_ADMIN", "PLATFORM_AGENT", "PLATFORM_VIEWER")
+                .requestMatchers("/api/platform/**").hasRole("PLATFORM_ADMIN")
                 .anyRequest().authenticated()
             )
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

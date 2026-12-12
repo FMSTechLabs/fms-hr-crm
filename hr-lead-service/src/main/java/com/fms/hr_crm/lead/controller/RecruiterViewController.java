@@ -30,8 +30,7 @@ public class RecruiterViewController {
     private final RecruiterService recruiterService;
 
     private UUID tenantId(UserPrincipal user) {
-        return user != null ? user.getTenantId()
-                            : UUID.fromString("00000000-0000-0000-0000-000000000001");
+        return user.getTenantId();
     }
 
     /** GET /api/recruiters?page=0 — paginated list */

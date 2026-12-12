@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { getClients, createClient, type ClientResponse } from '../../api/tenantApi'
+import { getClients, createClient, getLeads, type ClientResponse, type LeadResponse } from '../../api/tenantApi'
 
 export default function TenantClientsPage() {
   const { user } = useAuth()
-  const role = user?.role ?? 'VIEWER'
-  const canWrite = role !== 'VIEWER'
+  const role = user?.role ?? 'TENANT_VIEWER'
+  const canWrite = role !== 'TENANT_VIEWER'
 
   const [clients,  setClients]  = useState<ClientResponse[]>([])
+  const [leads,    setLeads]    = useState<LeadResponse[]>([])
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
   const [success,  setSuccess]  = useState('')
@@ -24,6 +25,7 @@ export default function TenantClientsPage() {
   }
 
   useEffect(load, [])
+  useEffect(() => { if (canWrite) getLeads(role).then(setLeads).catch(() => {}) }, [])
 
   const displayed = clients.filter((c) => {
     const q = search.toLowerCase()
@@ -33,7 +35,7 @@ export default function TenantClientsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      await createClient({ ...form, leadId: form.leadId ? Number(form.leadId) : undefined })
+      await createClient({ ...form, leadId: form.leadId || undefined })
       setSuccess('Client created.')
       setTimeout(() => setSuccess(''), 3000)
       setShowForm(false)
@@ -62,7 +64,7 @@ export default function TenantClientsPage() {
         <form style={s.form} onSubmit={handleSubmit}>
           <h3 style={s.formTitle}>New Client</h3>
           <div style={s.formGrid}>
-            {[['firstName', 'First Name *'], ['lastName', 'Last Name'], ['email', 'Email'], ['phone', 'Phone'], ['leadId', 'Lead ID (optional)']].map(([key, label]) => (
+            {[['firstName', 'First Name *'], ['lastName', 'Last Name'], ['email', 'Email'], ['phone', 'Phone']].map(([key, label]) => (
               <div key={key}>
                 <label style={s.label}>{label}</label>
                 <input
@@ -70,10 +72,26 @@ export default function TenantClientsPage() {
                   value={(form as Record<string, string>)[key]}
                   onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
                   required={key === 'firstName'}
-                  type={key === 'leadId' ? 'number' : 'text'}
                 />
               </div>
             ))}
+            <div>
+              <label style={s.label}>Converted from lead (optional)</label>
+              <select
+                style={s.input}
+                value={form.leadId}
+                onChange={(e) => {
+                  const lead = leads.find((l) => l.id === e.target.value)
+                  setForm((f) => lead
+                    ? { ...f, leadId: lead.id, firstName: f.firstName || lead.firstName, lastName: f.lastName || (lead.lastName ?? ''),
+                        email: f.email || (lead.email ?? ''), phone: f.phone || (lead.phone ?? '') }
+                    : { ...f, leadId: '' })
+                }}
+              >
+                <option value="">— none —</option>
+                {leads.map((l) => <option key={l.id} value={l.id}>{l.firstName} {l.lastName ?? ''}{l.phone ? ` · ${l.phone}` : ''}</option>)}
+              </select>
+            </div>
           </div>
           <button style={{ ...s.primaryBtn, marginTop: 14 }} type="submit">Create Client</button>
         </form>
@@ -100,7 +118,7 @@ export default function TenantClientsPage() {
                 </td>
                 <td style={s.td}>{c.email ?? '—'}</td>
                 <td style={s.td}>{c.phone ?? '—'}</td>
-                <td style={s.td}>{c.leadId ? `Lead #${c.leadId}` : '—'}</td>
+                <td style={s.td}>{c.leadId ? (() => { const l = leads.find((x) => x.id === c.leadId); return l ? `${l.firstName} ${l.lastName ?? ''}` : 'Linked' })() : '—'}</td>
                 <td style={s.td}>{c.assignedAgentId ? `#${c.assignedAgentId}` : '—'}</td>
                 <td style={s.td}>{new Date(c.createdAt).toLocaleDateString()}</td>
               </tr>

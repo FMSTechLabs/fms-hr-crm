@@ -1,5 +1,6 @@
 package com.fms.hr_crm.platform.controller;
 
+import com.fms.hr_crm.common.client.platform.TenantLicenseResponse;
 import com.fms.hr_crm.common.client.platform.TenantStatusResponse;
 import com.fms.hr_crm.platform.util.TenantHelper;
 import lombok.RequiredArgsConstructor;
@@ -32,5 +33,16 @@ public class InternalTenantController {
         log.debug("Internal status check for tenant id={}", id);
         var tenant = tenantHelper.findOrThrow(id);
         return new TenantStatusResponse(tenant.getId(), tenant.getStatus().name());
+    }
+
+    /**
+     * Returns the licence limits of a tenant so tenant-service can refuse
+     * new agents or viewers once the limit is reached.
+     */
+    @GetMapping("/{id}/license")
+    public TenantLicenseResponse getTenantLicense(@PathVariable UUID id) {
+        log.debug("Internal licence check for tenant id={}", id);
+        var tenant = tenantHelper.findOrThrow(id);
+        return new TenantLicenseResponse(tenant.getId(), tenant.getMaxRecruiters(), tenant.getMaxViewers());
     }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getTeams, createTeam, deleteTeam, type TeamResponse } from '../../../api/tenantApi'
+import { getTeams, createTeam, deleteTeam, getUsers, type TeamResponse, type UserResponse } from '../../../api/tenantApi'
 
 export default function TeamsPage() {
   const [teams,    setTeams]    = useState<TeamResponse[]>([])
@@ -8,6 +8,7 @@ export default function TeamsPage() {
   const [success,  setSuccess]  = useState('')
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', leadAgentId: '' })
+  const [users, setUsers] = useState<UserResponse[]>([])
 
   const load = () => {
     setLoading(true)
@@ -18,11 +19,12 @@ export default function TeamsPage() {
   }
 
   useEffect(load, [])
+  useEffect(() => { getUsers().then(setUsers).catch(() => {}) }, [])
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      await createTeam({ name: form.name, description: form.description || undefined, leadAgentId: form.leadAgentId ? Number(form.leadAgentId) : undefined })
+      await createTeam({ name: form.name, description: form.description || undefined, leadAgentId: form.leadAgentId || undefined })
       setSuccess('Team created.')
       setTimeout(() => setSuccess(''), 3000)
       setShowForm(false)
@@ -66,8 +68,11 @@ export default function TeamsPage() {
               <input style={s.input} required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. North Zone Team" />
             </div>
             <div>
-              <label style={s.label}>Lead Agent ID</label>
-              <input style={s.input} type="number" value={form.leadAgentId} onChange={(e) => setForm((f) => ({ ...f, leadAgentId: e.target.value }))} />
+              <label style={s.label}>Team Lead</label>
+              <select style={s.input} value={form.leadAgentId} onChange={(e) => setForm((f) => ({ ...f, leadAgentId: e.target.value }))}>
+                <option value="">— none —</option>
+                {users.filter((u) => u.role !== 'VIEWER').map((u) => <option key={u.id} value={u.id}>{u.firstName} {u.lastName}</option>)}
+              </select>
             </div>
             <div style={{ gridColumn: '1 / -1' }}>
               <label style={s.label}>Description</label>
@@ -93,7 +98,7 @@ export default function TeamsPage() {
               </div>
               <div style={{ marginTop: 12, fontSize: 12, color: '#94a3b8', display: 'flex', gap: 16 }}>
                 <span>ID: #{t.id}</span>
-                {t.leadAgentId && <span>Lead Agent: #{t.leadAgentId}</span>}
+                {t.leadAgentId && <span>Team Lead: {(() => { const u = users.find((x) => x.id === t.leadAgentId); return u ? `${u.firstName} ${u.lastName}` : '—' })()}</span>}
                 <span>Created: {new Date(t.createdAt).toLocaleDateString()}</span>
               </div>
             </div>

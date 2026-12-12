@@ -25,6 +25,7 @@ public class TenantAdminService {
     private final TenantHelper             tenantHelper;
     private final TenantRepository         tenantRepository;
     private final AuthProvisionService     authProvisionService;
+    private final TenantUserProvisionService tenantUserProvisionService;
     private final ApplicationEventPublisher publisher;
 
     /**
@@ -37,7 +38,8 @@ public class TenantAdminService {
                                   String firstName, String lastName,
                                   String actor) {
         var request = new TenantAdminRequest(email, firstName, lastName, password);
-        authProvisionService.createTenantAdmin(tenantId,  request);
+        var adminUserId = authProvisionService.createTenantAdmin(tenantId, request);
+        tenantUserProvisionService.provisionAdminProfile(tenantId, adminUserId, email, firstName, lastName);
         log.info("First TENANT_ADMIN {} created for tenant {}", email, tenantId);
         publisher.publishEvent(new PlatformAuditEvent(this, tenantId, actor,
                 AuditAction.FIRST_ADMIN_CREATED,
@@ -51,7 +53,9 @@ public class TenantAdminService {
     @Transactional
     public void provisionAdmin(UUID tenantId, TenantAdminRequest request, String actor) {
         var tenant = tenantHelper.findOrThrow(tenantId);
-        authProvisionService.createTenantAdmin(tenantId, request);
+        var adminUserId = authProvisionService.createTenantAdmin(tenantId, request);
+        tenantUserProvisionService.provisionAdminProfile(tenantId, adminUserId,
+                request.email(), request.firstName(), request.lastName());
 
         tenant.setUserCount(tenant.getUserCount() + 1);
         tenantRepository.save(tenant);

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import {
-  getAppointments, createAppointment, updateAppointmentStatus,
-  type AppointmentResponse, type AppointmentStatus,
+  getAppointments, createAppointment, updateAppointmentStatus, getClients, getProperties,
+  type AppointmentResponse, type AppointmentStatus, type ClientResponse, type PropertyResponse,
 } from '../../api/tenantApi'
 
 const STATUS_COLOR: Record<AppointmentStatus, string> = {
@@ -16,10 +16,12 @@ const STATUSES: AppointmentStatus[] = ['SCHEDULED', 'COMPLETED', 'CANCELLED', 'N
 
 export default function TenantAppointmentsPage() {
   const { user } = useAuth()
-  const role     = user?.role ?? 'VIEWER'
-  const canWrite = role !== 'VIEWER'
+  const role     = user?.role ?? 'TENANT_VIEWER'
+  const canWrite = role !== 'TENANT_VIEWER'
 
   const [appointments, setAppointments] = useState<AppointmentResponse[]>([])
+  const [clients,      setClients]      = useState<ClientResponse[]>([])
+  const [properties,   setProperties]   = useState<PropertyResponse[]>([])
   const [loading,      setLoading]      = useState(true)
   const [error,        setError]        = useState('')
   const [success,      setSuccess]      = useState('')
@@ -36,6 +38,13 @@ export default function TenantAppointmentsPage() {
   }
 
   useEffect(load, [])
+  useEffect(() => {
+    getClients(role).then(setClients).catch(() => {})
+    getProperties(role).then(setProperties).catch(() => {})
+  }, [])
+
+  const clientName   = (id: string) => { const c = clients.find((x) => x.id === id); return c ? `${c.firstName} ${c.lastName ?? ''}` : '—' }
+  const propertyName = (id: string) => properties.find((x) => x.id === id)?.title ?? '—'
 
   const displayed = appointments.filter((a) => !filter || a.status === filter)
 
@@ -43,8 +52,8 @@ export default function TenantAppointmentsPage() {
     e.preventDefault()
     try {
       await createAppointment({
-        clientId: Number(form.clientId),
-        propertyId: form.propertyId ? Number(form.propertyId) : undefined,
+        clientId: form.clientId,
+        propertyId: form.propertyId || undefined,
         scheduledAt: form.scheduledAt,
         notes: form.notes || undefined,
       })
@@ -58,7 +67,7 @@ export default function TenantAppointmentsPage() {
     }
   }
 
-  const handleStatus = async (id: number, status: AppointmentStatus) => {
+  const handleStatus = async (id: string, status: AppointmentStatus) => {
     try {
       await updateAppointmentStatus(id, status)
       load()
@@ -86,12 +95,18 @@ export default function TenantAppointmentsPage() {
           <h3 style={s.formTitle}>Schedule Appointment</h3>
           <div style={s.formGrid}>
             <div>
-              <label style={s.label}>Client ID *</label>
-              <input style={s.input} type="number" required value={form.clientId} onChange={(e) => setForm((f) => ({ ...f, clientId: e.target.value }))} />
+              <label style={s.label}>Client *</label>
+              <select style={s.input} required value={form.clientId} onChange={(e) => setForm((f) => ({ ...f, clientId: e.target.value }))}>
+                <option value="">Select a client…</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.firstName} {c.lastName ?? ''}</option>)}
+              </select>
             </div>
             <div>
-              <label style={s.label}>Property ID (optional)</label>
-              <input style={s.input} type="number" value={form.propertyId} onChange={(e) => setForm((f) => ({ ...f, propertyId: e.target.value }))} />
+              <label style={s.label}>Property (optional)</label>
+              <select style={s.input} value={form.propertyId} onChange={(e) => setForm((f) => ({ ...f, propertyId: e.target.value }))}>
+                <option value="">— none —</option>
+                {properties.map((p) => <option key={p.id} value={p.id}>{p.title}{p.city ? ` · ${p.city}` : ''}</option>)}
+              </select>
             </div>
             <div>
               <label style={s.label}>Date & Time *</label>
@@ -132,9 +147,9 @@ export default function TenantAppointmentsPage() {
                   <div style={{ fontWeight: 600 }}>{new Date(a.scheduledAt).toLocaleDateString()}</div>
                   <div style={{ fontSize: 12, color: '#64748b' }}>{new Date(a.scheduledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
                 </td>
-                <td style={s.td}>Client #{a.clientId}</td>
-                <td style={s.td}>{a.propertyId ? `Prop #${a.propertyId}` : '—'}</td>
-                <td style={s.td}>Agent #{a.agentId}</td>
+                <td style={s.td}>{clientName(a.clientId)}</td>
+                <td style={s.td}>{a.propertyId ? propertyName(a.propertyId) : '—'}</td>
+                <td style={s.td}>{a.agentId === user?.id ? 'You' : a.agentId?.slice(0, 8)}</td>
                 <td style={s.td}>
                   <span style={{ color: STATUS_COLOR[a.status], fontWeight: 600, fontSize: 12 }}>● {a.status}</span>
                 </td>

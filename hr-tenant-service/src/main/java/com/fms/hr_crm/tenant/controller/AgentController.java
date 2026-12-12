@@ -166,7 +166,7 @@ public class AgentController {
     public ResponseEntity<TaskResponse> createTask(@AuthenticationPrincipal TenantUser currentTenantUser,
                                                    @Valid @RequestBody CreateTaskRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(taskService.createTask(currentTenantUser.getTenantId(), request));
+                .body(taskService.createTask(currentTenantUser.getTenantId(), currentTenantUser.getUserId(), request));
     }
 
     @PutMapping("/tasks/{taskId}")

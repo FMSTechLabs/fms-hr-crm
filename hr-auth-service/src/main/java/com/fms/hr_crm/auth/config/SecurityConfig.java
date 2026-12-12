@@ -2,6 +2,8 @@ package com.fms.hr_crm.auth.config;
 
 import com.fms.hr_crm.auth.security.JwtAuthFilter;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -36,14 +38,21 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/auth/login",
-                    "/auth/register",
                     "/auth/refresh",
                     "/auth/validate",
                     "/auth/logout",
                     "/actuator/**",
-                    "/h2-console/**"
+                    "/h2-console/**",
+                    "/error"   // lets 403/400 responses render instead of turning into 401
                 ).permitAll()
+                // Only admins may create users; AuthService also checks tenant admins stay inside their tenant
+                .requestMatchers("/auth/register").hasAnyRole("PLATFORM_ADMIN", "TENANT_ADMIN")
+                // Support tools (reset password, unlock) are for platform staff only
+                .requestMatchers("/auth/admin/**").hasRole("PLATFORM_ADMIN")
                 .anyRequest().authenticated()
+            )
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
             )
             .headers(h -> h.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)) // allow H2 console frames
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

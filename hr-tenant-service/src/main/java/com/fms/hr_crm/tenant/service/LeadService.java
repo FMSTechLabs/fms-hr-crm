@@ -4,6 +4,7 @@ import com.fms.hr_crm.tenant.model.dto.request.CreateLeadRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateLeadRequest;
 import com.fms.hr_crm.tenant.model.dto.response.LeadResponse;
 import com.fms.hr_crm.tenant.model.entity.Lead;
+import com.fms.hr_crm.tenant.model.enums.LeadStatus;
 import com.fms.hr_crm.tenant.repository.LeadRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,7 +48,7 @@ public class LeadService {
                 .email(request.email())
                 .phone(request.phone())
                 .source(request.source())
-                .status(request.status() != null ? request.status() : null)
+                .status(request.status() != null ? request.status() : LeadStatus.NEW)
                 .assignedAgentId(agentId)
                 .notes(request.notes())
                 .build();

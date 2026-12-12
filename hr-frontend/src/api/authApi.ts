@@ -1,11 +1,11 @@
 import api, { setAccessToken } from './axios'
 
 export interface UserInfo {
-  id: number
+  id: string
   name: string
   email: string
   role: string
-  tenantId: number | null
+  tenantId: string | null
   tenantName: string | null
   userType: 'PLATFORM' | 'TENANT'
 }

@@ -10,6 +10,7 @@ import java.util.UUID;
 public record UserResponse(
         UUID id,
         UUID tenantId,
+        UUID authUserId,
         String firstName,
         String lastName,
         String email,
@@ -19,7 +20,7 @@ public record UserResponse(
         LocalDateTime createdAt
 ) {
     public static UserResponse from(TenantUser tenantUser) {
-        return new UserResponse(tenantUser.getId(), tenantUser.getTenantId(), tenantUser.getFirstName(), tenantUser.getLastName(),
+        return new UserResponse(tenantUser.getId(), tenantUser.getTenantId(), tenantUser.getAuthUserId(), tenantUser.getFirstName(), tenantUser.getLastName(),
                 tenantUser.getEmail(), tenantUser.getRole(), tenantUser.getStatus(), tenantUser.getTeamId(), tenantUser.getCreatedAt());
     }
 }

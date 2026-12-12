@@ -15,12 +15,20 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fms.hr_crm.common.model.UserRole;
+import org.springframework.security.access.AccessDeniedException;
+
 import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @Slf4j
 public class AuthService {
+
+    private static final Set<UserRole> TENANT_ROLES =
+            EnumSet.of(UserRole.TENANT_ADMIN, UserRole.TENANT_AGENT, UserRole.TENANT_VIEWER);
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -128,8 +136,13 @@ public class AuthService {
         }
     }
 
+    /**
+     * Creates a user. Platform admins may create any user; tenant admins may only create
+     * TENANT users with a tenant role inside their own tenant.
+     */
     @Transactional
-    public void register(RegisterRequest request) {
+    public RegisterResponse register(RegisterRequest request, String callerEmail) {
+        assertCallerMayRegister(request, callerEmail);
         if (userRepository.existsByEmail(request.email())) {
             throw new IllegalArgumentException("Email already registered");
         }
@@ -143,8 +156,27 @@ public class AuthService {
         user.setUserType(request.userType());
         user.setTenantId(request.tenantId());
 
-        userRepository.save(user);
-        log.info("Registered {} as {} / {}", request.email(), request.userType(), request.role());
+        var saved = userRepository.save(user);
+        log.info("Registered {} as {} / {} (by {})", request.email(), request.userType(), request.role(), callerEmail);
+        return new RegisterResponse(saved.getId());
+    }
+
+    private void assertCallerMayRegister(RegisterRequest request, String callerEmail) {
+        var caller = userRepository.findByEmail(callerEmail)
+                .orElseThrow(() -> new AccessDeniedException("Unknown caller"));
+        if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
+            return;
+        }
+        boolean tenantAdminInOwnTenant = caller.getRole() == UserRole.TENANT_ADMIN
+                && request.userType() == UserType.TENANT
+                && TENANT_ROLES.contains(request.role())
+                && caller.getTenantId() != null
+                && caller.getTenantId().equals(request.tenantId());
+        if (!tenantAdminInOwnTenant) {
+            log.warn("Register refused: {} ({}) tried to create {} / {} in tenant {}",
+                    callerEmail, caller.getRole(), request.userType(), request.role(), request.tenantId());
+            throw new AccessDeniedException("You may only create users in your own tenant");
+        }
     }
 
     @Transactional
