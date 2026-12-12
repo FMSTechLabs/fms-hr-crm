@@ -36,6 +36,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/**", "/internal/**", "/error").permitAll()
                 .requestMatchers("/api/tenant/admin/**").hasRole("TENANT_ADMIN")
                 .requestMatchers("/api/tenant/agent/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT")
+                // AI Calling Centre: admin-only in Phase 1 (also enforced with @PreAuthorize on the controllers)
+                .requestMatchers("/api/tenant/voice/**").hasRole("TENANT_ADMIN")
                 .requestMatchers("/api/tenant/viewer/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT", "TENANT_VIEWER")
                 .anyRequest().authenticated()
             )
