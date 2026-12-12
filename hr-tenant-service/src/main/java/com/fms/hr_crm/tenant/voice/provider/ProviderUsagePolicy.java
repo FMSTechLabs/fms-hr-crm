@@ -31,7 +31,7 @@ public class ProviderUsagePolicy {
             if (properties.sandboxEnabled()) {
                 reasons.add("Sandbox mode is on, so only the mock provider can place calls");
             } else if (!properties.liveCallsAuthorized()) {
-                reasons.add("Live calls are not authorized (voice.outbound.live-calls-authorized=false)");
+                reasons.add("Live calls are not authorized (voice.live-calls-authorized=false)");
             }
         }
         return reasons;

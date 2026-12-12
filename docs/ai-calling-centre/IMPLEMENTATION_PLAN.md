@@ -104,7 +104,7 @@ Normalized models (`voice.provider.model`): `OutboundCallRequest` (E.164 number,
 - Provider errors mapped to `ProviderException(kind = AUTH | RATE_LIMITED | INVALID_NUMBER | UNAVAILABLE | BAD_REQUEST)`; only UNAVAILABLE/RATE_LIMITED are retried.
 
 ### 2.3 Sandbox mode
-`voice.sandbox.enabled=true` (default in `local` profile and tests): only the `MOCK` adapter can place calls. The mock adapter simulates the full lifecycle (ringing → answered/no-answer/busy/failed → transcript → qualification payload → usage) by posting signed webhooks to the CRM's own webhook endpoint, so the real webhook path is exercised. Scenarios are picked by the last digit of the test number or a `scenario` variable (HOT, WARM, CALLBACK, NOT_INTERESTED, NO_ANSWER, INVALID_NUMBER, DUPLICATE_WEBHOOK). Real providers additionally require `voice.outbound.live-calls-authorized=true`, which is **false by default** and must be switched on by you.
+`voice.sandbox-enabled=true` (default in `local` profile and tests): only the `MOCK` adapter can place calls. The mock adapter simulates the full lifecycle (ringing → answered/no-answer/busy/failed → transcript → qualification payload → usage) by posting signed webhooks to the CRM's own webhook endpoint, so the real webhook path is exercised. Scenarios are picked by the last digit of the test number or a `scenario` variable (HOT, WARM, CALLBACK, NOT_INTERESTED, NO_ANSWER, INVALID_NUMBER, DUPLICATE_WEBHOOK). Real providers additionally require `voice.live-calls-authorized=true`, which is **false by default** and must be switched on by you.
 
 ---
 
@@ -216,7 +216,7 @@ New sidebar group "AI Calling Centre" (admins; agents see Calls only), pages und
 - `voice/provider/VoiceProviderAdapter.java`, `voice/provider/model/*` (normalized models), `voice/provider/VoiceProviderRegistry.java`, `ProviderException`, `ProviderCapabilities`.
 - `voice/provider/mock/MockVoiceProviderAdapter.java` + scenario simulator.
 - `voice/provider/{bolna,sarvam,vapi,retell,gnani}/*Adapter.java`: skeletons that report capabilities and `PENDING`, no HTTP yet.
-- `voice/config/VoiceProperties.java` (`voice.sandbox.enabled`, `voice.outbound.live-calls-authorized`, defaults).
+- `voice/config/VoiceProperties.java` (`voice.sandbox-enabled`, `voice.live-calls-authorized`, defaults).
 - Entity/repo/service/controller/DTOs for `voice_provider_configs` and `voice_cost_configurations`; `012-create-voice-provider-tables.xml`.
 - Method security on for tenant-service (`@EnableMethodSecurity`), used only by new controllers.
 - Tests: registry, mock adapter scenarios, provider-config service, cost-config validation, `@SpringBootTest` for the provider endpoints (incl. 403 for non-admins, credentials never returned).
