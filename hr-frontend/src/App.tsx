@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Sidebar from './components/Sidebar'
 import LoginPage from './pages/LoginPage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
 
 // Platform pages
 import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
@@ -52,6 +53,7 @@ function AppRoutes() {
       <main style={{ flex: 1, background: '#f1f5f9', overflowY: 'auto' }}>
         <Routes>
           <Route path="/" element={<Navigate to={defaultPath} replace />} />
+          <Route path="/change-password" element={<ChangePasswordPage />} />
 
           {/* ── Platform ──────────────────────────────────────────── */}
           <Route path="/platform/dashboard"     element={<PlatformDashboardPage />} />

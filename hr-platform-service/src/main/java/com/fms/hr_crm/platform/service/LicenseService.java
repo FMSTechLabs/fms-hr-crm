@@ -49,34 +49,4 @@ public class LicenseService {
         return tenantMapper.toResponse(tenant);
     }
 
-    /**
-     * Validates that a tenant has not exceeded its recruiter quota.
-     * Call this before creating a new recruiter user in a tenant.
-     *
-     * @param tenantId     the tenant to check
-     * @param currentCount the current number of active recruiters for this tenant
-     */
-    public void validateRecruiterLimit(UUID tenantId, int currentCount) {
-        var tenant = tenantHelper.findOrThrow(tenantId);
-        if (tenant.getMaxRecruiters() != null && currentCount >= tenant.getMaxRecruiters()) {
-            throw new IllegalStateException(
-                    "Recruiter limit reached (" + tenant.getMaxRecruiters() + "). " +
-                    "Upgrade the license or remove existing recruiters.");
-        }
-    }
-
-    /**
-     * Validates that a tenant has not exceeded its viewer quota.
-     *
-     * @param tenantId     the tenant to check
-     * @param currentCount the current number of active viewers for this tenant
-     */
-    public void validateViewerLimit(UUID tenantId, int currentCount) {
-        var tenant = tenantHelper.findOrThrow(tenantId);
-        if (tenant.getMaxViewers() != null && currentCount >= tenant.getMaxViewers()) {
-            throw new IllegalStateException(
-                    "Viewer limit reached (" + tenant.getMaxViewers() + "). " +
-                    "Upgrade the license or remove existing viewers.");
-        }
-    }
 }

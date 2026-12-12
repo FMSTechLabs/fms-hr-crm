@@ -1,5 +1,12 @@
 package com.fms.hr_crm.lead.config;
 
+import com.fms.hr_crm.lead.security.JwtAuthFilter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -17,22 +24,36 @@ import java.util.List;
  * The React SPA communicates via session cookies; CORS is enabled for the dev origin.
  */
 @Configuration
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+    private final JwtAuthFilter jwtAuthFilter;
+
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(AbstractHttpConfigurer::disable)             // REST — no CSRF needed
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/h2-console/**").permitAll()
+                .requestMatchers("/h2-console/**", "/actuator/**", "/error").permitAll()
+                // calling-service endpoints; they check the X-Internal-Service header themselves
                 .requestMatchers("/api/leads/internal/**").permitAll()
-                .requestMatchers("/api/**").permitAll()        // open for local dev; gate via gateway in prod
+                // Only tenant admins onboard or deactivate recruiters
+                .requestMatchers(HttpMethod.POST, "/api/recruiters/**").hasRole("TENANT_ADMIN")
+                // Viewers may read; admins and agents may change leads
+                .requestMatchers(HttpMethod.GET, "/api/**")
+                    .hasAnyRole("TENANT_ADMIN", "TENANT_AGENT", "TENANT_VIEWER")
+                .requestMatchers("/api/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT")
                 .anyRequest().authenticated()
             )
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .headers(headers -> headers
                 .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
-            );
+            )
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.common.client.tenant.ProvisionTenantUserRequest;
 import com.fms.hr_crm.tenant.model.dto.request.CreateUserRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateUserRequest;
 import com.fms.hr_crm.tenant.model.dto.response.UserResponse;
@@ -21,6 +22,7 @@ public class UserManagementService {
 
     private final TenantUserRepository userRepository;
     private final AuthProvisionService authProvisionService;
+    private final LicenseGuard licenseGuard;
 
     public List<UserResponse> listUsers(UUID tenantId) {
         log.info("Listing users for tenant {}", tenantId);
@@ -40,6 +42,7 @@ public class UserManagementService {
         if (userRepository.existsByEmailAndTenantId(request.email(), tenantId)) {
             throw new IllegalArgumentException("User with email already exists in this tenant");
         }
+        licenseGuard.assertCanAdd(tenantId, request.role());
         var user = TenantUser.builder()
                 .tenantId(tenantId)
                 .firstName(request.firstName())
@@ -49,8 +52,35 @@ public class UserManagementService {
                 .teamId(request.teamId())
                 .build();
         var saved = userRepository.save(user);
-        authProvisionService.createTenantUser(tenantId, saved, request.password());
-        return UserResponse.from(saved);
+        saved.setAuthUserId(authProvisionService.createTenantUser(tenantId, saved, request.password()));
+        return UserResponse.from(userRepository.save(saved));
+    }
+
+    /**
+     * Creates the tenant profile for a user whose login already exists in auth-service
+     * (e.g. the first admin provisioned by platform-service). Does nothing if it already exists.
+     */
+    @Transactional
+    public void provisionExistingUser(ProvisionTenantUserRequest request) {
+        if (request.authUserId() != null
+                && userRepository.existsByAuthUserIdAndTenantId(request.authUserId(), request.tenantId())) {
+            log.debug("Tenant profile already exists for auth user {}", request.authUserId());
+            return;
+        }
+        if (userRepository.existsByEmailAndTenantId(request.email(), request.tenantId())) {
+            log.debug("Tenant profile already exists for {}", request.email());
+            return;
+        }
+        var user = TenantUser.builder()
+                .tenantId(request.tenantId())
+                .authUserId(request.authUserId())
+                .firstName(request.firstName())
+                .lastName(request.lastName())
+                .email(request.email())
+                .role(TenantUserRole.valueOf(request.role()))
+                .build();
+        userRepository.save(user);
+        log.info("Tenant profile created for {} ({}) in tenant {}", request.email(), request.role(), request.tenantId());
     }
 
     @Transactional

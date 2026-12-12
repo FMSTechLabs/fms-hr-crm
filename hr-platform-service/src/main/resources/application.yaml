@@ -22,6 +22,8 @@ jwt:
 services:
   auth-service:
     url: ${AUTH_SERVICE_URL:http://localhost:8086}
+  tenant-service:
+    url: ${TENANT_SERVICE_URL:http://localhost:8088}
 
 logging:
   level:

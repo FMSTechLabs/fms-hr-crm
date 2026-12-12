@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getTasks, createTask, updateTask, type TaskResponse, type TaskStatus } from '../../api/tenantApi'
+import { useAuth } from '../../context/AuthContext'
+import { getTasks, createTask, updateTask, getUsers, type TaskResponse, type TaskStatus, type UserResponse } from '../../api/tenantApi'
 
 const STATUS_COLOR: Record<TaskStatus, string> = {
   TODO:        '#64748b',
@@ -11,7 +12,12 @@ const STATUS_COLOR: Record<TaskStatus, string> = {
 const STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'DONE', 'CANCELLED']
 
 export default function TenantTasksPage() {
+  const { user } = useAuth()
+  const role    = user?.role ?? ''
+  const isAdmin = role === 'TENANT_ADMIN'
+
   const [tasks,    setTasks]    = useState<TaskResponse[]>([])
+  const [users,    setUsers]    = useState<UserResponse[]>([])
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
   const [success,  setSuccess]  = useState('')
@@ -21,13 +27,21 @@ export default function TenantTasksPage() {
 
   const load = () => {
     setLoading(true)
-    getTasks()
+    getTasks(role)
       .then(setTasks)
       .catch(() => setError('Could not load tasks.'))
       .finally(() => setLoading(false))
   }
 
   useEffect(load, [])
+  // Only admins can list users; everyone else's new tasks are assigned to themselves.
+  useEffect(() => { if (isAdmin) getUsers().then(setUsers).catch(() => {}) }, [])
+
+  const assigneeName = (id: string) => {
+    if (id === user?.id) return 'You'
+    const u = users.find((x) => x.authUserId === id)
+    return u ? `${u.firstName} ${u.lastName}` : id.slice(0, 8)
+  }
 
   const displayed = tasks.filter((t) => !filter || t.status === filter)
 
@@ -37,7 +51,7 @@ export default function TenantTasksPage() {
       await createTask({
         title: form.title,
         description: form.description || undefined,
-        assignedToId: form.assignedToId ? Number(form.assignedToId) : undefined,
+        assignedToId: form.assignedToId || undefined,
         dueDate: form.dueDate || undefined,
       })
       setSuccess('Task created.')
@@ -50,7 +64,7 @@ export default function TenantTasksPage() {
     }
   }
 
-  const handleStatusChange = async (id: number, status: TaskStatus) => {
+  const handleStatusChange = async (id: string, status: TaskStatus) => {
     try {
       await updateTask(id, { status })
       load()
@@ -79,10 +93,17 @@ export default function TenantTasksPage() {
               <label style={s.label}>Title *</label>
               <input style={s.input} required value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
             </div>
-            <div>
-              <label style={s.label}>Assign To (User ID)</label>
-              <input style={s.input} type="number" value={form.assignedToId} onChange={(e) => setForm((f) => ({ ...f, assignedToId: e.target.value }))} />
-            </div>
+            {isAdmin && (
+              <div>
+                <label style={s.label}>Assign To</label>
+                <select style={s.input} value={form.assignedToId} onChange={(e) => setForm((f) => ({ ...f, assignedToId: e.target.value }))}>
+                  <option value="">Me</option>
+                  {users.filter((u) => u.authUserId && u.authUserId !== user?.id).map((u) => (
+                    <option key={u.id} value={u.authUserId}>{u.firstName} {u.lastName} ({u.role})</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label style={s.label}>Due Date</label>
               <input style={s.input} type="date" value={form.dueDate} onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))} />
@@ -123,7 +144,7 @@ export default function TenantTasksPage() {
                 {t.description && <div style={{ fontSize: 12, color: '#64748b', marginTop: 4, marginLeft: 26 }}>{t.description}</div>}
                 <div style={{ display: 'flex', gap: 16, marginTop: 6, marginLeft: 26, fontSize: 11, color: '#94a3b8' }}>
                   {t.dueDate && <span>Due: {new Date(t.dueDate).toLocaleDateString()}</span>}
-                  {t.assignedToId && <span>Assigned: #{t.assignedToId}</span>}
+                  {t.assignedToId && <span>Assigned: {assigneeName(t.assignedToId)}</span>}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>

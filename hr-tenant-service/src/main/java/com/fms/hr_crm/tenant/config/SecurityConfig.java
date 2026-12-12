@@ -3,6 +3,8 @@ package com.fms.hr_crm.tenant.config;
 import com.fms.hr_crm.tenant.security.JwtAuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -30,9 +32,15 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/**").permitAll()
+                // /internal/** is service-to-service only and is not routed by the gateway
+                .requestMatchers("/actuator/**", "/internal/**", "/error").permitAll()
+                .requestMatchers("/api/tenant/admin/**").hasRole("TENANT_ADMIN")
+                .requestMatchers("/api/tenant/agent/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT")
+                .requestMatchers("/api/tenant/viewer/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT", "TENANT_VIEWER")
                 .anyRequest().authenticated()
             )
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

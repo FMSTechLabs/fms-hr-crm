@@ -31,6 +31,8 @@ jwt:
 services:
   auth-service:
     url: ${AUTH_SERVICE_URL:http://localhost:8086}
+  platform-service:
+    url: ${PLATFORM_SERVICE_URL:http://localhost:8087}
 
 logging:
   level:

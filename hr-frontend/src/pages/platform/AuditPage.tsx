@@ -27,7 +27,7 @@ export default function AuditPage() {
     setLoading(true)
     getAuditLogs({
       page: p, size: 30,
-      tenantId: tid ? Number(tid) : undefined,
+      tenantId: tid || undefined,
       action: act || undefined,
     })
       .then((res) => { setLogs(res.content); setTotal(res.totalElements) })

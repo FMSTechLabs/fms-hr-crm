@@ -4,12 +4,13 @@ import {
   type TenantResponse, type TenantStatus, type TenantPlan, type CreateTenantRequest,
 } from '../../api/platformApi'
 
-const STATUS_FILTERS: Array<TenantStatus | ''> = ['', 'ACTIVE', 'TRIAL', 'SUSPENDED']
+const STATUS_FILTERS: Array<TenantStatus | ''> = ['', 'ACTIVE', 'TRIAL', 'SUSPENDED', 'INACTIVE']
 
 const STATUS_COLOR: Record<TenantStatus, string> = {
   ACTIVE:    '#22c55e',
   SUSPENDED: '#ef4444',
   TRIAL:     '#f59e0b',
+  INACTIVE:  '#64748b',
 }
 
 const PLAN_COLOR: Record<TenantPlan, string> = {

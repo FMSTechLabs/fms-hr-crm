@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 const PLATFORM_LINKS = [
@@ -46,11 +46,11 @@ export default function Sidebar() {
   const links = (() => {
     if (user?.userType === 'PLATFORM') return PLATFORM_LINKS.map((l) => ({ ...l, section: null }))
     if (user?.role === 'TENANT_ADMIN') return TENANT_ADMIN_LINKS
-    if (user?.role === 'VIEWER')       return TENANT_VIEWER_LINKS
+    if (user?.role === 'TENANT_VIEWER') return TENANT_VIEWER_LINKS
     return TENANT_AGENT_LINKS
   })()
 
-  let lastSection: string | null = undefined
+  let lastSection: string | null | undefined = undefined
 
   return (
     <aside style={styles.sidebar}>
@@ -95,6 +95,7 @@ export default function Sidebar() {
             <span style={styles.userName}>{user.name}</span>
             <span style={styles.userRole}>{user.role.replace(/_/g, ' ')}</span>
           </div>
+          <Link to="/change-password" style={styles.changePwd}>Change password</Link>
           <button style={styles.logoutBtn} onClick={logout}>
             Logout
           </button>
@@ -188,6 +189,11 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#64748b',
     fontSize: 11,
     textTransform: 'capitalize',
+  },
+  changePwd: {
+    color: '#94a3b8',
+    fontSize: 12,
+    textDecoration: 'none',
   },
   logoutBtn: {
     background: 'none',

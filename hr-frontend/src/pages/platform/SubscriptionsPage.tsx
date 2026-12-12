@@ -22,11 +22,11 @@ export default function SubscriptionsPage() {
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
   const [success,  setSuccess]  = useState('')
-  const [editing,  setEditing]  = useState<number | null>(null)
+  const [editing,  setEditing]  = useState<string | null>(null)
   const [form,     setForm]     = useState<UpdateSubscriptionRequest>({
     plan: 'STARTER', maxRecruiters: 5, maxViewers: 10, storageLimitMb: 5120, resumeUploadLimit: 500,
   })
-  const [months,   setMonths]   = useState<Record<number, number>>({})
+  const [months,   setMonths]   = useState<Record<string, number>>({})
 
   const load = () => {
     setLoading(true)
@@ -50,7 +50,7 @@ export default function SubscriptionsPage() {
     })
   }
 
-  const handleSave = async (id: number) => {
+  const handleSave = async (id: string) => {
     try {
       await updateSubscription(id, form)
       setSuccess('Subscription updated.')
@@ -62,7 +62,7 @@ export default function SubscriptionsPage() {
     }
   }
 
-  const handleRenew = async (id: number) => {
+  const handleRenew = async (id: string) => {
     const m = months[id] ?? 12
     try {
       await renewSubscription(id, m)
@@ -154,7 +154,7 @@ export default function SubscriptionsPage() {
                       <input
                         type="number"
                         style={s.smallInput}
-                        value={(form as Record<string, unknown>)[key] as number}
+                        value={(form as unknown as Record<string, number>)[key]}
                         onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })}
                       />
                     </div>

@@ -48,6 +48,35 @@ public class GlobalExceptionHandler {
                 "Request validation failed", fieldErrors, Instant.now());
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleBadRequest(IllegalArgumentException ex) {
+        log.warn("Bad request: {}", ex.getMessage());
+        return error("BAD_REQUEST", ex.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse handleAccessDenied(org.springframework.security.access.AccessDeniedException ex) {
+        return error("FORBIDDEN", "Access denied");
+    }
+
+    /**
+     * Last resort, so clients never get a raw stack-trace 500. Spring MVC's own exceptions
+     * (missing parameter, 404, wrong method…) keep their status code.
+     */
+    @ExceptionHandler(Exception.class)
+    public org.springframework.http.ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
+        if (ex instanceof org.springframework.web.ErrorResponse springError) {
+            log.debug("Request error: {}", ex.getMessage());
+            return org.springframework.http.ResponseEntity.status(springError.getStatusCode())
+                    .body(error("REQUEST_ERROR", ex.getMessage()));
+        }
+        log.error("Unhandled exception", ex);
+        return org.springframework.http.ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(error("INTERNAL_ERROR", "An unexpected error occurred"));
+    }
+
     private ErrorResponse error(String code, String message) {
         return new ErrorResponse(code, message, Map.of(), Instant.now());
     }

@@ -39,6 +39,7 @@ public class TenantService {
     private final TenantValidator          tenantValidator;
     private final TenantMapper             tenantMapper;
     private final AuthProvisionService     authProvisionService;
+    private final TenantUserProvisionService tenantUserProvisionService;
     private final ApplicationEventPublisher publisher;
 
     /** Returns a single tenant by id. */
@@ -68,7 +69,9 @@ public class TenantService {
         tenant = tenantRepository.save(tenant);
         log.info("Tenant created: id={}, name={}, plan={}", tenant.getId(), tenant.getName(), tenant.getPlan());
 
-        authProvisionService.createFirstAdmin(tenant.getId(), request);
+        var adminUserId = authProvisionService.createFirstAdmin(tenant.getId(), request);
+        tenantUserProvisionService.provisionAdminProfile(tenant.getId(), adminUserId,
+                request.adminEmail(), request.adminFirstName(), request.adminLastName());
         tenant.setUserCount(1);
         tenantRepository.save(tenant);
 

@@ -15,7 +15,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Admin-only endpoints for user management, team management, company settings, and lead assignment.
+ * Admin-only endpoints for user management, team management, company settings, lead assignment,
+ * and tenant-wide lists of every record.
  */
 @RestController
 @RequestMapping("/api/tenant/admin")
@@ -27,6 +28,11 @@ public class AdminController {
     private final LeadService leadService;
     private final CompanySettingsService companySettingsService;
     private final DashboardService dashboardService;
+    private final ClientService clientService;
+    private final PropertyService propertyService;
+    private final AppointmentService appointmentService;
+    private final DealService dealService;
+    private final TaskService taskService;
 
     // ── Dashboard ──────────────────────────────────────────────────────────────
 
@@ -95,6 +101,38 @@ public class AdminController {
     public void deleteTeam(@AuthenticationPrincipal TenantUser currentTenantUser,
                            @PathVariable UUID teamId) {
         teamService.deleteTeam(currentTenantUser.getTenantId(), teamId);
+    }
+
+    // ── Tenant-wide lists (agents only see their own records) ──────────────────
+
+    @GetMapping("/leads")
+    public List<LeadResponse> listAllLeads(@AuthenticationPrincipal TenantUser currentTenantUser) {
+        return leadService.listLeads(currentTenantUser.getTenantId());
+    }
+
+    @GetMapping("/clients")
+    public List<ClientResponse> listAllClients(@AuthenticationPrincipal TenantUser currentTenantUser) {
+        return clientService.listClients(currentTenantUser.getTenantId());
+    }
+
+    @GetMapping("/properties")
+    public List<PropertyResponse> listAllProperties(@AuthenticationPrincipal TenantUser currentTenantUser) {
+        return propertyService.listProperties(currentTenantUser.getTenantId());
+    }
+
+    @GetMapping("/appointments")
+    public List<AppointmentResponse> listAllAppointments(@AuthenticationPrincipal TenantUser currentTenantUser) {
+        return appointmentService.listAppointments(currentTenantUser.getTenantId());
+    }
+
+    @GetMapping("/deals")
+    public List<DealResponse> listAllDeals(@AuthenticationPrincipal TenantUser currentTenantUser) {
+        return dealService.listDeals(currentTenantUser.getTenantId());
+    }
+
+    @GetMapping("/tasks")
+    public List<TaskResponse> listAllTasks(@AuthenticationPrincipal TenantUser currentTenantUser) {
+        return taskService.listTasks(currentTenantUser.getTenantId());
     }
 
     // ── Lead Assignment ────────────────────────────────────────────────────────

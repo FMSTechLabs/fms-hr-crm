@@ -25,6 +25,10 @@ spring:
 server:
   port: 8081
 
+jwt:
+  # Must match JWT_SECRET used by hr-auth-service (Base64-encoded HMAC key)
+  secret: ${JWT_SECRET:dGhpcy1pcy1hLXZlcnktc2VjdXJlLXNlY3JldC1rZXktZm9yLWhyLWNybS1zeXN0ZW0tMjAyNg==}
+
 registry:
   enabled: true
   url: ${REGISTRY_URL:http://localhost:8761}

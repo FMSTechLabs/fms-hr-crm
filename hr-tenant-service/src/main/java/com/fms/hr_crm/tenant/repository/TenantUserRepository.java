@@ -13,5 +13,7 @@ public interface TenantUserRepository extends JpaRepository<TenantUser, UUID> {
     Optional<TenantUser> findByIdAndTenantId(UUID id, UUID tenantId);
     boolean existsByEmailAndTenantId(String email, UUID tenantId);
     List<TenantUser> findAllByTenantIdAndRole(UUID tenantId, TenantUserRole role);
+    long countByTenantIdAndRole(UUID tenantId, TenantUserRole role);
+    boolean existsByAuthUserIdAndTenantId(UUID authUserId, UUID tenantId);
     List<TenantUser> findAllByTenantIdAndTeamId(UUID tenantId, UUID teamId);
 }

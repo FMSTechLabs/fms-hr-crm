@@ -3,6 +3,7 @@ package com.fms.hr_crm.auth.controller;
 import com.fms.hr_crm.auth.dto.LoginRequest;
 import com.fms.hr_crm.auth.dto.LoginResponse;
 import com.fms.hr_crm.auth.dto.RegisterRequest;
+import com.fms.hr_crm.auth.dto.RegisterResponse;
 import com.fms.hr_crm.auth.dto.TokenValidationResponse;
 import com.fms.hr_crm.auth.service.AuthService;
 import jakarta.validation.Valid;
@@ -31,11 +32,14 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
-    /** Register a new user. Requires ADMIN role. */
+    /**
+     * Register a new user. Requires PLATFORM_ADMIN or TENANT_ADMIN; a tenant admin may only
+     * create tenant users inside their own tenant.
+     */
     @PostMapping("/register")
-    public ResponseEntity<Void> register(@Valid @RequestBody RegisterRequest request) {
-        authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+    public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request,
+                                                     @AuthenticationPrincipal String callerEmail) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request, callerEmail));
     }
 
     /** Exchange a valid refresh token for a new access + refresh token pair. */

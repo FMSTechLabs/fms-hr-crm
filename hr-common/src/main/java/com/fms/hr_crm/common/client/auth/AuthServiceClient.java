@@ -12,9 +12,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 @FeignClient(name = "hr-auth-service", url = "${services.auth-service.url:http://localhost:8086}")
 public interface AuthServiceClient {
 
-    /** Provision a new user (e.g. initial TENANT_ADMIN on tenant creation). */
+    /**
+     * Provision a new user (e.g. initial TENANT_ADMIN on tenant creation).
+     * The caller's JWT is forwarded; auth-service only accepts PLATFORM_ADMIN or TENANT_ADMIN callers.
+     */
     @PostMapping("/auth/register")
-    void registerUser(@RequestBody RegisterUserRequest request);
+    RegisterUserResponse registerUser(@RequestBody RegisterUserRequest request);
 
     /**
      * Platform admin resets any user's password without requiring the current password.

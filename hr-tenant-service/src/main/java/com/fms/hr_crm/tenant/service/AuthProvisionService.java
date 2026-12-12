@@ -26,11 +26,13 @@ public class AuthProvisionService {
     private final RoleMapper roleMapper;
 
     /**
-     * Provisions a RECRUITER user (agent) for a tenant.
+     * Creates the auth-service login for a tenant user.
+     *
+     * @return the new auth user id (the {@code userId} that appears in the user's JWT)
      */
-    public void createTenantUser(UUID tenantId, TenantUser tenantUser, String password) {
+    public UUID createTenantUser(UUID tenantId, TenantUser tenantUser, String password) {
         log.info("Provisioning user {} for tenant {}", tenantUser.getEmail(), tenantId);
-        authServiceClient.registerUser(new RegisterUserRequest(
+        var response = authServiceClient.registerUser(new RegisterUserRequest(
                 tenantUser.getEmail(),
                 password,
                 tenantUser.getFirstName(),
@@ -39,6 +41,7 @@ public class AuthProvisionService {
                 UserType.TENANT.name(),
                 tenantId
         ));
+        return response != null ? response.userId() : null;
     }
 
 
