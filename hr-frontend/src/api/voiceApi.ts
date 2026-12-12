@@ -46,6 +46,7 @@ export interface VoiceProviderConfig {
   readTimeoutMs: number
   createdAt: string
   updatedAt?: string
+  webhookUrl?: string
 }
 
 export interface VoiceProviderConfigRequest {
@@ -121,6 +122,90 @@ export const createCostConfig = async (req: VoiceCostConfigurationRequest) =>
 export const deleteCostConfig = async (id: string) => { await api.delete(`${BASE}/costs/${id}`) }
 export const estimateCost = async (costConfigurationId: string, durationSeconds: number) =>
   (await api.post<CostBreakdown>(`${BASE}/costs/estimate`, { costConfigurationId, durationSeconds })).data
+
+// ── Calls ────────────────────────────────────────────────────────────────────
+
+export type VoiceCallStatus =
+  | 'QUEUED' | 'DIALING' | 'RINGING' | 'IN_PROGRESS'
+  | 'COMPLETED' | 'NO_ANSWER' | 'BUSY' | 'FAILED' | 'INVALID_NUMBER' | 'CANCELLED'
+
+export const VOICE_CALL_STATUSES: VoiceCallStatus[] =
+  ['QUEUED', 'DIALING', 'RINGING', 'IN_PROGRESS', 'COMPLETED', 'NO_ANSWER', 'BUSY', 'FAILED', 'INVALID_NUMBER', 'CANCELLED']
+
+export interface VoiceCall {
+  id: string
+  leadId: string
+  leadName?: string
+  providerConfigId: string
+  providerName?: string
+  providerType: ProviderType
+  phoneMasked: string
+  status: VoiceCallStatus
+  active: boolean
+  outcome?: string
+  durationSec?: number
+  estimatedCost?: number
+  providerCost?: number
+  costCurrency?: string
+  errorCode?: string
+  dialedAt?: string
+  answeredAt?: string
+  endedAt?: string
+  createdAt: string
+}
+
+export interface VoiceCallEvent {
+  eventType: string
+  status?: VoiceCallStatus
+  source: 'CRM' | 'WEBHOOK' | 'POLL'
+  occurredAt: string
+  detail?: string
+}
+
+export interface TranscriptSegment {
+  speaker: 'AGENT' | 'CUSTOMER'
+  text: string
+  startSeconds?: number
+}
+
+export interface VoiceCallDetail {
+  call: VoiceCall
+  billableSec?: number
+  recordingUrl?: string
+  summary?: string
+  errorDetail?: string
+  language?: string
+  events: VoiceCallEvent[]
+  transcript: TranscriptSegment[]
+}
+
+export interface Page<T> {
+  content: T[]
+  totalElements: number
+  totalPages: number
+  number: number
+  size: number
+}
+
+export interface VoiceCallFilters {
+  leadId?: string
+  status?: VoiceCallStatus | ''
+  providerType?: ProviderType | ''
+  from?: string
+  to?: string
+  page?: number
+  size?: number
+}
+
+/** Queues an AI call. The idempotency key makes a double click place only one call. */
+export const startVoiceCall = async (leadId: string, idempotencyKey: string) =>
+  (await api.post<VoiceCall>(`${BASE}/calls`, { leadId }, { headers: { 'Idempotency-Key': idempotencyKey } })).data
+export const listVoiceCalls = async (filters: VoiceCallFilters) => {
+  const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '' && v !== undefined))
+  return (await api.get<Page<VoiceCall>>(`${BASE}/calls`, { params })).data
+}
+export const getVoiceCall = async (id: string) => (await api.get<VoiceCallDetail>(`${BASE}/calls/${id}`)).data
+export const terminateVoiceCall = async (id: string) => (await api.post<VoiceCall>(`${BASE}/calls/${id}/terminate`)).data
 
 /** Pulls the backend's error message out of an axios error. */
 export function apiErrorMessage(err: unknown, fallback: string): string {

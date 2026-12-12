@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import LeadCallPanel from '../../components/voice/LeadCallPanel'
 import { getLeads, createLead, updateLead, assignLead, getUsers, type LeadResponse, type LeadStatus, type UserResponse } from '../../api/tenantApi'
 
 const STATUS_COLOR: Record<LeadStatus, string> = {
@@ -29,6 +30,7 @@ export default function TenantLeadsPage() {
   const [editing,   setEditing]   = useState<LeadResponse | null>(null)
   const [filterStatus, setFilterStatus] = useState<LeadStatus | ''>('')
   const [search,    setSearch]    = useState('')
+  const [callLead,  setCallLead]  = useState<LeadResponse | null>(null)
   const [form,      setForm]      = useState({ firstName: '', lastName: '', email: '', phone: '', source: '', status: 'NEW' as LeadStatus, notes: '' })
 
   const load = () => {
@@ -188,13 +190,21 @@ export default function TenantLeadsPage() {
                 <td style={s.td}>{new Date(l.createdAt).toLocaleDateString()}</td>
                 {canWrite && (
                   <td style={s.td}>
-                    <button style={s.actionBtn} onClick={() => startEdit(l)}>Edit</button>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button style={s.actionBtn} onClick={() => startEdit(l)}>Edit</button>
+                      <button style={s.callBtn} onClick={() => setCallLead(l)} title="Call this lead with the AI agent">📞 AI Call</button>
+                    </div>
                   </td>
                 )}
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+
+      {callLead && (
+        <LeadCallPanel leadId={callLead.id} leadName={`${callLead.firstName} ${callLead.lastName ?? ''}`.trim()}
+                       phone={callLead.phone} onClose={() => setCallLead(null)} />
       )}
     </div>
   )
@@ -218,6 +228,7 @@ const s: Record<string, React.CSSProperties> = {
   table:        { width: '100%', borderCollapse: 'collapse', background: '#fff', borderRadius: 10, overflow: 'hidden', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' },
   th:           { textAlign: 'left', padding: '10px 14px', background: '#f8fafc', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5 },
   td:           { padding: '12px 14px', borderTop: '1px solid #f1f5f9', fontSize: 13, color: '#374151' },
+  callBtn:      { padding: '4px 10px', background: '#f0fdf4', border: '1px solid #86efac', color: '#166534', borderRadius: 4, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' },
   actionBtn:    { padding: '4px 10px', background: 'none', border: '1px solid #d1d5db', color: '#374151', borderRadius: 4, fontSize: 12, cursor: 'pointer' },
   successBanner:{ background: '#f0fdf4', border: '1px solid #86efac', color: '#166534', padding: '12px 16px', borderRadius: 8, marginBottom: 14, fontSize: 13 },
   errorBanner:  { background: '#fef2f2', border: '1px solid #fca5a5', color: '#b91c1c', padding: '12px 16px', borderRadius: 8, marginBottom: 14, fontSize: 13 },

@@ -31,3 +31,27 @@ Responses include `credentialConfigured` / `webhookSecretConfigured` booleans, n
 
 Billing example: AI ₹6/min billed per 60 s, telephony ₹0.50 per 60 s, 18 % tax. A 30-second call is billed
 as a full minute of each: (6.00 + 0.50) × 1.18 = **₹7.67**, not half of that.
+
+## Calls (Phase 2): admins and agents
+
+Agents can only call, list and open calls for leads assigned to them. Viewers get 403.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/calls` | Queue an AI call. Body `{leadId*, providerConfigId}` (default provider if omitted). Optional header `Idempotency-Key` (same key → same call). Returns **202** with the call. 409 if the lead already has an active call, was called in the last 60 s, or the provider isn't ready (the message lists why); 400 if the lead has no valid phone |
+| GET | `/calls?leadId=&status=&providerType=&from=&to=&page=&size=` | Call history, newest first (`size` ≤ 100). Phone numbers are masked |
+| GET | `/calls/{id}` | Details: call, timeline events, transcript, recording URL, summary, error detail |
+| POST | `/calls/{id}/terminate` | Stop a call. Queued calls are cancelled locally; for Bolna this calls `POST /call/{id}/stop`, which only works before the call connects (409 otherwise) |
+
+## Provider webhooks (public, no JWT)
+
+`POST /api/tenant/voice/webhooks/{provider}/{providerConfigId}` (e.g. `/webhooks/bolna/<id>`). The exact URL is shown
+on each provider card (`webhookUrl`) and must be pasted into the provider's agent settings. Allowed through the gateway
+without a token; each provider's own check applies:
+
+- **Bolna**: no signature exists, so the CRM re-reads the call from Bolna's API before trusting anything. If the
+  configuration has a webhook secret, the request must also carry it in the `X-Webhook-Token` header (custom header set
+  in Bolna's dashboard; header name can be changed with the `webhook_token_header` setting).
+- **Sandbox**: HMAC-SHA256 signature (`X-Mock-Signature`, `X-Mock-Timestamp`).
+
+Responses: 200 `{accepted, duplicates}`; 401 if verification fails or the URL is unknown; 400 for an unreadable payload.

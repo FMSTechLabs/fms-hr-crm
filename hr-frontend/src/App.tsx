@@ -27,6 +27,8 @@ import SettingsPage from './pages/tenant/admin/SettingsPage'
 
 // AI Calling Centre
 import VoiceProvidersPage from './pages/tenant/voice/ProvidersPage'
+import CallHistoryPage    from './pages/tenant/voice/CallHistoryPage'
+import CallDetailsPage    from './pages/tenant/voice/CallDetailsPage'
 
 function AppRoutes() {
   const { user, loading } = useAuth()
@@ -81,6 +83,8 @@ function AppRoutes() {
 
           {/* ── AI Calling Centre (admin) ─────────────────────────── */}
           <Route path="/tenant/voice/providers" element={<VoiceProvidersPage />} />
+          <Route path="/tenant/voice/calls"     element={<CallHistoryPage />} />
+          <Route path="/tenant/voice/calls/:callId" element={<CallDetailsPage />} />
 
           <Route path="*" element={<Navigate to={defaultPath} replace />} />
         </Routes>

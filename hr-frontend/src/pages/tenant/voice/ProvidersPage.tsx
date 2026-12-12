@@ -231,7 +231,14 @@ export default function ProvidersPage() {
                   <Fact label="API key" value={c.credentialRef ? `${c.credentialRef} ${c.credentialConfigured ? '✓ set' : '✗ not set on server'}` : 'Not set'} />
                   <Fact label="Webhook secret" value={c.webhookSecretRef ? `${c.webhookSecretRef} ${c.webhookSecretConfigured ? '✓ set' : '✗ not set on server'}` : 'Not set'} />
                   <Fact label="Max concurrent calls" value={String(c.maxConcurrentCalls)} />
+                  {c.providerType !== 'MOCK' && <Fact label="Provider agent id" value={c.providerAgentId ?? 'Not set'} />}
                 </div>
+                {c.providerType !== 'MOCK' && c.webhookUrl && (
+                  <div style={{ marginTop: 10, fontSize: 12, color: '#475569' }}>
+                    <strong>Webhook URL</strong> (paste into the provider's agent settings):{' '}
+                    <code style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: 4, wordBreak: 'break-all' }}>{c.webhookUrl}</code>
+                  </div>
+                )}
 
                 {r && (
                   <div style={r.ready ? s.readyBox : s.notReadyBox}>

@@ -2,6 +2,7 @@ package com.fms.hr_crm.tenant.voice.controller;
 
 import com.fms.hr_crm.tenant.security.TenantUser;
 import com.fms.hr_crm.tenant.voice.model.dto.request.StartVoiceCallRequest;
+import com.fms.hr_crm.tenant.voice.model.dto.response.PageResponse;
 import com.fms.hr_crm.tenant.voice.model.dto.response.VoiceCallDetailResponse;
 import com.fms.hr_crm.tenant.voice.model.dto.response.VoiceCallResponse;
 import com.fms.hr_crm.tenant.voice.model.enums.VoiceCallStatus;
@@ -9,7 +10,6 @@ import com.fms.hr_crm.tenant.voice.provider.ProviderType;
 import com.fms.hr_crm.tenant.voice.service.calls.VoiceCallService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,7 +40,7 @@ public class VoiceCallController {
     }
 
     @GetMapping
-    public Page<VoiceCallResponse> list(@AuthenticationPrincipal TenantUser user,
+    public PageResponse<VoiceCallResponse> list(@AuthenticationPrincipal TenantUser user,
                                         @RequestParam(required = false) UUID leadId,
                                         @RequestParam(required = false) VoiceCallStatus status,
                                         @RequestParam(required = false) ProviderType providerType,
@@ -48,7 +48,7 @@ public class VoiceCallController {
                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                         @RequestParam(defaultValue = "0") int page,
                                         @RequestParam(defaultValue = "20") int size) {
-        return service.listCalls(user, leadId, status, providerType, from, to, page, size);
+        return PageResponse.from(service.listCalls(user, leadId, status, providerType, from, to, page, size));
     }
 
     @GetMapping("/{callId}")
