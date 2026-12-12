@@ -1,9 +1,13 @@
 package com.fms.hr_crm.tenant.exception;
 
+import com.fms.hr_crm.tenant.voice.exception.VoiceResourceNotFoundException;
+import com.fms.hr_crm.tenant.voice.provider.ProviderException;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -32,6 +36,34 @@ public class GlobalExceptionHandler {
                 .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
                 .collect(Collectors.joining(", "));
         return error(HttpStatus.BAD_REQUEST, msg);
+    }
+
+    @ExceptionHandler(VoiceResourceNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(VoiceResourceNotFoundException ex) {
+        return error(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    /** Without this, method-security denials would fall through to the generic 500 handler. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
+        return error(HttpStatus.FORBIDDEN, "You do not have permission to perform this action");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException ex) {
+        return error(HttpStatus.BAD_REQUEST, "Malformed request body");
+    }
+
+    @ExceptionHandler(ProviderException.class)
+    public ResponseEntity<Map<String, Object>> handleProvider(ProviderException ex) {
+        log.warn("Voice provider error: provider={}, kind={}", ex.getProvider(), ex.getKind());
+        var status = switch (ex.getKind()) {
+            case INTEGRATION_PENDING, CALLING_BLOCKED -> HttpStatus.CONFLICT;
+            case BAD_REQUEST, INVALID_NUMBER, NOT_SUPPORTED -> HttpStatus.BAD_REQUEST;
+            case RATE_LIMITED, UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case AUTHENTICATION -> HttpStatus.BAD_GATEWAY;
+        };
+        return error(status, ex.getMessage());
     }
 
     @ExceptionHandler(FeignException.class)

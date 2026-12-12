@@ -24,6 +24,9 @@ import UsersPage    from './pages/tenant/admin/UsersPage'
 import TeamsPage    from './pages/tenant/admin/TeamsPage'
 import SettingsPage from './pages/tenant/admin/SettingsPage'
 
+// AI Calling Centre
+import VoiceProvidersPage from './pages/tenant/voice/ProvidersPage'
+
 function AppRoutes() {
   const { user, loading } = useAuth()
 
@@ -73,6 +76,9 @@ function AppRoutes() {
           <Route path="/tenant/admin/users"    element={<UsersPage />} />
           <Route path="/tenant/admin/teams"    element={<TeamsPage />} />
           <Route path="/tenant/admin/settings" element={<SettingsPage />} />
+
+          {/* ── AI Calling Centre (admin) ─────────────────────────── */}
+          <Route path="/tenant/voice/providers" element={<VoiceProvidersPage />} />
 
           <Route path="*" element={<Navigate to={defaultPath} replace />} />
         </Routes>

@@ -32,6 +32,12 @@ services:
   auth-service:
     url: ${AUTH_SERVICE_URL:http://localhost:8086}
 
+# AI Calling Centre. Real providers can only dial when sandbox is off AND live calls are explicitly authorized.
+voice:
+  sandbox-enabled: ${VOICE_SANDBOX_ENABLED:true}
+  live-calls-authorized: ${VOICE_LIVE_CALLS_AUTHORIZED:false}
+  public-webhook-base-url: ${VOICE_PUBLIC_WEBHOOK_BASE_URL:http://localhost:8080}
+
 logging:
   level:
     root: INFO

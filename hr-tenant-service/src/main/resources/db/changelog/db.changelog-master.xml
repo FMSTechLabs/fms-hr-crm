@@ -17,4 +17,8 @@
     <include file="db/changelog/changes/010-create-company-settings-table.xml"/>
     <include file="db/changelog/changes/011-create-office-locations-table.xml"/>
 
+    <!-- AI Calling Centre -->
+    <include file="db/changelog/changes/012-create-voice-provider-configs-table.xml"/>
+    <include file="db/changelog/changes/013-create-voice-cost-configurations-table.xml"/>
+
 </databaseChangeLog>

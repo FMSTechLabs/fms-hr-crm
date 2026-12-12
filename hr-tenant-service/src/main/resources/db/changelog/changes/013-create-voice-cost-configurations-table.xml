@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- AI Calling Centre: provider pricing, versioned by effective date. Nothing about pricing is hardcoded. -->
+    <changeSet id="013-create-voice-cost-configurations-table" author="system">
+        <createTable tableName="voice_cost_configurations">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="provider_config_id" type="UUID">
+                <constraints nullable="false"
+                             foreignKeyName="fk_voice_cost_config_provider"
+                             referencedTableName="voice_provider_configs"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="effective_from" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="effective_to" type="DATE"/>
+            <column name="currency" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ai_rate_per_minute" type="DECIMAL(12,4)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ai_billing_interval_sec" type="INT" defaultValueNumeric="60">
+                <constraints nullable="false"/>
+            </column>
+            <column name="telephony_rate_per_interval" type="DECIMAL(12,4)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="telephony_billing_interval_sec" type="INT" defaultValueNumeric="60">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rounding_mode" type="VARCHAR(20)" defaultValue="UP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="minimum_billable_sec" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="number_rental_monthly" type="DECIMAL(12,4)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="additional_charge_per_call" type="DECIMAL(12,4)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tax_percent" type="DECIMAL(5,2)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="voice_cost_configurations" indexName="idx_voice_cost_configs_tenant_provider">
+            <column name="tenant_id"/>
+            <column name="provider_config_id"/>
+            <column name="effective_from"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

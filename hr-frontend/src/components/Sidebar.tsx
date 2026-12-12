@@ -17,6 +17,7 @@ const TENANT_ADMIN_LINKS = [
   { to: '/tenant/appointments',    label: 'Appointments', section: null },
   { to: '/tenant/deals',           label: 'Deals',        section: null },
   { to: '/tenant/tasks',           label: 'Tasks',        section: null },
+  { to: '/tenant/voice/providers', label: 'Providers & Pricing', section: 'AI Calling Centre' },
   { to: '/tenant/admin/users',     label: 'Users',        section: 'Admin' },
   { to: '/tenant/admin/teams',     label: 'Teams',        section: 'Admin' },
   { to: '/tenant/admin/settings',  label: 'Settings',     section: 'Admin' },
