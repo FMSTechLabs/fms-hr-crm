@@ -12,7 +12,9 @@ import com.fms.hr_crm.tenant.voice.model.enums.TelephonyProvider;
 import com.fms.hr_crm.tenant.voice.provider.ProviderType;
 import com.fms.hr_crm.tenant.voice.provider.ProviderUsagePolicy;
 import com.fms.hr_crm.tenant.voice.provider.VoiceProviderRegistry;
+import com.fms.hr_crm.tenant.voice.provider.bolna.BolnaApiClient;
 import com.fms.hr_crm.tenant.voice.provider.bolna.BolnaVoiceProviderAdapter;
+import com.fms.hr_crm.tenant.voice.service.webhook.VoiceWebhookUrls;
 import com.fms.hr_crm.tenant.voice.provider.mock.MockVoiceProviderAdapter;
 import com.fms.hr_crm.tenant.voice.provider.model.IntegrationStatus;
 import com.fms.hr_crm.tenant.voice.repository.VoiceProviderConfigRepository;
@@ -49,11 +51,12 @@ class VoiceProviderConfigServiceTest {
         var objectMapper = new ObjectMapper().findAndRegisterModules();
         var policy = new ProviderUsagePolicy(new VoiceProperties(true, false, null));
         var registry = new VoiceProviderRegistry(List.of(
-                new MockVoiceProviderAdapter(Clock.systemUTC(), objectMapper), new BolnaVoiceProviderAdapter()), policy);
+                new MockVoiceProviderAdapter(Clock.systemUTC(), objectMapper), new BolnaVoiceProviderAdapter(mock(BolnaApiClient.class), objectMapper, Clock.systemUTC())), policy);
         var resolver = new EnvironmentCredentialResolver(new MockEnvironment()
                 .withProperty("VOICE_BOLNA_API_KEY", "secret-value")
                 .withProperty("VOICE_MOCK_WEBHOOK_SECRET", "whsec"));
-        service = new VoiceProviderConfigService(repository, registry, policy, resolver, objectMapper);
+        service = new VoiceProviderConfigService(repository, registry, policy, resolver, objectMapper,
+                new VoiceWebhookUrls(new VoiceProperties(true, false, "https://crm.example.test")));
     }
 
     private static CreateVoiceProviderConfigRequest create(ProviderType type, String credentialRef, Map<String, String> settings, Boolean isDefault) {

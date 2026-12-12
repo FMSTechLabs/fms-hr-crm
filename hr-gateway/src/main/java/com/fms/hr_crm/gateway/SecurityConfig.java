@@ -3,6 +3,7 @@ package com.fms.hr_crm.gateway;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -40,6 +41,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**"
                         ).permitAll()
+                        // AI voice provider callbacks: no user JWT; hr-tenant-service verifies each provider's webhook
+                        .pathMatchers(HttpMethod.POST, "/api/tenant/voice/webhooks/**").permitAll()
                         .anyExchange().authenticated()
                 )
 

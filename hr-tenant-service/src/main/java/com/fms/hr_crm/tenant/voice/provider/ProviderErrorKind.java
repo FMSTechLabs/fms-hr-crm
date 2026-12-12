@@ -9,7 +9,12 @@ public enum ProviderErrorKind {
     BAD_REQUEST(false),
     NOT_SUPPORTED(false),
     INTEGRATION_PENDING(false),
-    CALLING_BLOCKED(false);
+    CALLING_BLOCKED(false),
+    /**
+     * The provider did not answer in time after a call request was sent, so the call may or may not have been
+     * placed. Never retried automatically: a retry could ring the customer twice.
+     */
+    TIMEOUT_UNCERTAIN(false);
 
     private final boolean retryable;
 

@@ -1,6 +1,8 @@
 package com.fms.hr_crm.tenant.exception;
 
+import com.fms.hr_crm.tenant.voice.exception.VoiceCallConflictException;
 import com.fms.hr_crm.tenant.voice.exception.VoiceResourceNotFoundException;
+import com.fms.hr_crm.tenant.voice.exception.WebhookRejectedException;
 import com.fms.hr_crm.tenant.voice.provider.ProviderException;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +45,17 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    @ExceptionHandler(VoiceCallConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleVoiceConflict(VoiceCallConflictException ex) {
+        return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(WebhookRejectedException.class)
+    public ResponseEntity<Map<String, Object>> handleWebhookRejected(WebhookRejectedException ex) {
+        log.warn("Voice webhook rejected: {}", ex.getMessage());
+        return error(HttpStatus.UNAUTHORIZED, "Webhook rejected");
+    }
+
     /** Without this, method-security denials would fall through to the generic 500 handler. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
@@ -62,6 +75,7 @@ public class GlobalExceptionHandler {
             case BAD_REQUEST, INVALID_NUMBER, NOT_SUPPORTED -> HttpStatus.BAD_REQUEST;
             case RATE_LIMITED, UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
             case AUTHENTICATION -> HttpStatus.BAD_GATEWAY;
+            case TIMEOUT_UNCERTAIN -> HttpStatus.GATEWAY_TIMEOUT;
         };
         return error(status, ex.getMessage());
     }

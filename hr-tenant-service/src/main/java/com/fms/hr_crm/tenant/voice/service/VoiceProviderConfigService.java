@@ -18,6 +18,7 @@ import com.fms.hr_crm.tenant.voice.provider.model.IntegrationStatus;
 import com.fms.hr_crm.tenant.voice.provider.model.ProviderCapabilities;
 import com.fms.hr_crm.tenant.voice.provider.model.ProviderContext;
 import com.fms.hr_crm.tenant.voice.repository.VoiceProviderConfigRepository;
+import com.fms.hr_crm.tenant.voice.service.webhook.VoiceWebhookUrls;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,7 @@ public class VoiceProviderConfigService {
     private final ProviderUsagePolicy usagePolicy;
     private final CredentialResolver credentialResolver;
     private final ObjectMapper objectMapper;
+    private final VoiceWebhookUrls webhookUrls;
 
     public List<ProviderTypeResponse> listProviderTypes() {
         return registry.listCapabilities().stream().map(ProviderTypeResponse::from).toList();
@@ -160,6 +162,9 @@ public class VoiceProviderConfigService {
             } else if (credentialResolver.resolve(config.getCredentialRef()).isEmpty()) {
                 issues.add("Environment variable " + config.getCredentialRef() + " is not set on the server");
             }
+            if (config.getProviderAgentId() == null || config.getProviderAgentId().isBlank()) {
+                issues.add("No provider agent id set (the agent created in the provider's dashboard)");
+            }
             if (config.getFromNumber() == null) {
                 issues.add("No caller number set");
             }
@@ -249,7 +254,8 @@ public class VoiceProviderConfigService {
                 .map(ProviderCapabilities::status)
                 .orElse(IntegrationStatus.PENDING);
         return VoiceProviderConfigResponse.from(config, status, readSettings(config.getSettingsJson()),
-                isSet(config.getCredentialRef()), isSet(config.getWebhookSecretRef()));
+                isSet(config.getCredentialRef()), isSet(config.getWebhookSecretRef()),
+                webhookUrls.forConfig(config.getProviderType(), config.getId()));
     }
 
     private boolean isSet(String reference) {

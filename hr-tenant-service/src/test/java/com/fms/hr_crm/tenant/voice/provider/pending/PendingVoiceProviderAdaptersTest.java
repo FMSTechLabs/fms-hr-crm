@@ -29,7 +29,7 @@ class PendingVoiceProviderAdaptersTest {
             VoiceLanguage.HINDI, Map.of(), 300);
 
     static Stream<VoiceProviderAdapter> adapters() {
-        return Stream.of(new BolnaVoiceProviderAdapter(), new SarvamVoiceProviderAdapter(), new VapiVoiceProviderAdapter(),
+        return Stream.of(new SarvamVoiceProviderAdapter(), new VapiVoiceProviderAdapter(),
                 new RetellVoiceProviderAdapter(), new GnaniVoiceProviderAdapter());
     }
 

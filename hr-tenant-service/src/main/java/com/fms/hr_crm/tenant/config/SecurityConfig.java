@@ -3,6 +3,7 @@ package com.fms.hr_crm.tenant.config;
 import com.fms.hr_crm.tenant.security.JwtAuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.context.annotation.Configuration;
@@ -36,7 +37,9 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/**", "/internal/**", "/error").permitAll()
                 .requestMatchers("/api/tenant/admin/**").hasRole("TENANT_ADMIN")
                 .requestMatchers("/api/tenant/agent/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT")
-                // AI Calling Centre: admin-only in Phase 1 (also enforced with @PreAuthorize on the controllers)
+                // AI Calling Centre. Provider webhooks carry no user JWT; they are verified per provider instead.
+                .requestMatchers(HttpMethod.POST, "/api/tenant/voice/webhooks/**").permitAll()
+                .requestMatchers("/api/tenant/voice/calls/**", "/api/tenant/voice/calls").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT")
                 .requestMatchers("/api/tenant/voice/**").hasRole("TENANT_ADMIN")
                 .requestMatchers("/api/tenant/viewer/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT", "TENANT_VIEWER")
                 .anyRequest().authenticated()

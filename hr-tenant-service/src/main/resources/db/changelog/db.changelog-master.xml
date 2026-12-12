@@ -20,5 +20,6 @@
     <!-- AI Calling Centre -->
     <include file="db/changelog/changes/012-create-voice-provider-configs-table.xml"/>
     <include file="db/changelog/changes/013-create-voice-cost-configurations-table.xml"/>
+    <include file="db/changelog/changes/014-create-voice-call-tables.xml"/>
 
 </databaseChangeLog>

@@ -33,16 +33,18 @@ public record VoiceProviderConfigResponse(
         int connectTimeoutMs,
         int readTimeoutMs,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String webhookUrl
 ) {
     public static VoiceProviderConfigResponse from(VoiceProviderConfig c, IntegrationStatus status,
                                                    Map<String, String> settings,
-                                                   boolean credentialConfigured, boolean webhookSecretConfigured) {
+                                                   boolean credentialConfigured, boolean webhookSecretConfigured,
+                                                   String webhookUrl) {
         return new VoiceProviderConfigResponse(c.getId(), c.getName(), c.getProviderType(), status,
                 c.getTelephonyProvider(), c.getBaseUrl(), c.getCredentialRef(), credentialConfigured,
                 c.getWebhookSecretRef(), webhookSecretConfigured, c.getProviderAgentId(), c.getFromNumber(),
                 c.getCallerNumberPurpose(), settings, c.isEnabled(), c.isDefaultConfig(), c.getMaxConcurrentCalls(),
                 c.getRequestsPerSecond(), c.getConnectTimeoutMs(), c.getReadTimeoutMs(),
-                c.getCreatedAt(), c.getUpdatedAt());
+                c.getCreatedAt(), c.getUpdatedAt(), webhookUrl);
     }
 }

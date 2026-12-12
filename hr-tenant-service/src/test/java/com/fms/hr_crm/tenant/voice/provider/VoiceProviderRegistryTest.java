@@ -38,7 +38,7 @@ class VoiceProviderRegistryTest {
 
     @Test
     void pendingProviderIsNeverReturnedForCalling() {
-        var reg = registry(false, true, mock, new BolnaVoiceProviderAdapter());
+        var reg = registry(false, true, mock, new BolnaVoiceProviderAdapter(org.mockito.Mockito.mock(com.fms.hr_crm.tenant.voice.provider.bolna.BolnaApiClient.class), new com.fasterxml.jackson.databind.ObjectMapper(), java.time.Clock.systemUTC()));
         assertThatThrownBy(() -> reg.getForCalling(ProviderType.BOLNA))
                 .isInstanceOfSatisfying(ProviderException.class,
                         e -> assertThat(e.getKind()).isEqualTo(ProviderErrorKind.INTEGRATION_PENDING));
@@ -81,7 +81,7 @@ class VoiceProviderRegistryTest {
 
     @Test
     void listsCapabilitiesInProviderOrder() {
-        var reg = registry(true, false, new RetellVoiceProviderAdapter(), mock, new BolnaVoiceProviderAdapter());
+        var reg = registry(true, false, new RetellVoiceProviderAdapter(), mock, new BolnaVoiceProviderAdapter(org.mockito.Mockito.mock(com.fms.hr_crm.tenant.voice.provider.bolna.BolnaApiClient.class), new com.fasterxml.jackson.databind.ObjectMapper(), java.time.Clock.systemUTC()));
         assertThat(reg.listCapabilities()).extracting(ProviderCapabilities::type)
                 .containsExactly(ProviderType.MOCK, ProviderType.BOLNA, ProviderType.RETELL);
         assertThat(reg.isRegistered(ProviderType.SARVAM)).isFalse();

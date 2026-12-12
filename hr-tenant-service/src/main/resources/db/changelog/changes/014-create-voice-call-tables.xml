@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- AI Calling Centre Phase 2: calls, their timeline, transcripts, raw webhooks and the background job queue. -->
+
+    <changeSet id="014-create-voice-calls-table" author="system">
+        <createTable tableName="voice_calls">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="tenant_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="lead_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="campaign_id" type="UUID"/>
+            <column name="provider_config_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="provider_type" type="VARCHAR(50)"><constraints nullable="false"/></column>
+            <column name="provider_call_id" type="VARCHAR(200)"/>
+            <column name="phone_e164" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="direction" type="VARCHAR(20)" defaultValue="OUTBOUND"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(30)"><constraints nullable="false"/></column>
+            <column name="outcome" type="VARCHAR(50)"/>
+            <column name="language" type="VARCHAR(20)"/>
+            <column name="initiated_by_user_id" type="UUID"/>
+            <column name="lead_agent_id" type="UUID"/>
+            <column name="idempotency_key" type="VARCHAR(100)"/>
+            <column name="queued_at" type="TIMESTAMP"/>
+            <column name="dialed_at" type="TIMESTAMP"/>
+            <column name="answered_at" type="TIMESTAMP"/>
+            <column name="ended_at" type="TIMESTAMP"/>
+            <column name="duration_sec" type="INT"/>
+            <column name="billable_sec" type="INT"/>
+            <column name="recording_url" type="VARCHAR(1000)"/>
+            <column name="summary" type="TEXT"/>
+            <column name="interest_level" type="VARCHAR(30)"/>
+            <column name="estimated_cost" type="DECIMAL(14,4)"/>
+            <column name="provider_cost" type="DECIMAL(14,4)"/>
+            <column name="cost_currency" type="VARCHAR(3)"/>
+            <column name="error_code" type="VARCHAR(100)"/>
+            <column name="error_detail" type="VARCHAR(1000)"/>
+            <column name="version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <addUniqueConstraint tableName="voice_calls" columnNames="provider_type, provider_call_id"
+                             constraintName="uk_voice_calls_provider_call"/>
+        <addUniqueConstraint tableName="voice_calls" columnNames="tenant_id, idempotency_key"
+                             constraintName="uk_voice_calls_idempotency"/>
+        <createIndex tableName="voice_calls" indexName="idx_voice_calls_tenant_lead">
+            <column name="tenant_id"/><column name="lead_id"/><column name="created_at"/>
+        </createIndex>
+        <createIndex tableName="voice_calls" indexName="idx_voice_calls_tenant_status">
+            <column name="tenant_id"/><column name="status"/>
+        </createIndex>
+        <createIndex tableName="voice_calls" indexName="idx_voice_calls_config_status">
+            <column name="provider_config_id"/><column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="014-create-voice-call-events-table" author="system">
+        <createTable tableName="voice_call_events">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="tenant_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="call_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_voice_call_events_call"
+                             referencedTableName="voice_calls" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="event_type" type="VARCHAR(50)"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(30)"/>
+            <column name="source" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="occurred_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="detail" type="VARCHAR(500)"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="voice_call_events" indexName="idx_voice_call_events_call">
+            <column name="call_id"/><column name="occurred_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="014-create-voice-call-transcripts-table" author="system">
+        <createTable tableName="voice_call_transcripts">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="tenant_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="call_id" type="UUID">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_voice_call_transcripts_call"
+                             foreignKeyName="fk_voice_call_transcripts_call"
+                             referencedTableName="voice_calls" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="segments_json" type="TEXT"><constraints nullable="false"/></column>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="014-create-voice-webhook-events-table" author="system">
+        <createTable tableName="voice_webhook_events">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="tenant_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="provider_type" type="VARCHAR(50)"><constraints nullable="false"/></column>
+            <column name="provider_config_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="dedup_key" type="VARCHAR(300)"><constraints nullable="false"/></column>
+            <column name="provider_call_id" type="VARCHAR(200)"/>
+            <column name="event_type" type="VARCHAR(50)"/>
+            <column name="status" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="attempts" type="INT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="last_error" type="VARCHAR(1000)"/>
+            <column name="payload" type="TEXT"/>
+            <column name="received_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="processed_at" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <addUniqueConstraint tableName="voice_webhook_events" columnNames="provider_type, dedup_key"
+                             constraintName="uk_voice_webhook_events_dedup"/>
+        <createIndex tableName="voice_webhook_events" indexName="idx_voice_webhook_events_status">
+            <column name="status"/><column name="received_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="014-create-voice-jobs-table" author="system">
+        <createTable tableName="voice_jobs">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="tenant_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="job_type" type="VARCHAR(50)"><constraints nullable="false"/></column>
+            <column name="reference_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="payload" type="VARCHAR(1000)"/>
+            <column name="status" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="run_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="attempts" type="INT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="max_attempts" type="INT" defaultValueNumeric="5"><constraints nullable="false"/></column>
+            <column name="locked_until" type="TIMESTAMP"/>
+            <column name="last_error" type="VARCHAR(1000)"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="voice_jobs" indexName="idx_voice_jobs_due">
+            <column name="status"/><column name="run_at"/>
+        </createIndex>
+        <createIndex tableName="voice_jobs" indexName="idx_voice_jobs_reference">
+            <column name="reference_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

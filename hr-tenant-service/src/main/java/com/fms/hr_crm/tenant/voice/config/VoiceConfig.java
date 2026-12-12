@@ -4,6 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
 import java.time.Clock;
@@ -13,7 +14,8 @@ import java.time.Clock;
  * {@code @PreAuthorize}; existing controllers carry no annotations and are unaffected.
  */
 @Configuration
-@EnableConfigurationProperties(VoiceProperties.class)
+@EnableConfigurationProperties({VoiceProperties.class, VoiceCallingProperties.class})
+@EnableScheduling
 @EnableMethodSecurity
 public class VoiceConfig {
 
