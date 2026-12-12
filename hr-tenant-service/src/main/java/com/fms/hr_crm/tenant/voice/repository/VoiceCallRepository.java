@@ -22,11 +22,9 @@ public interface VoiceCallRepository extends JpaRepository<VoiceCall, UUID>, Jpa
 
     boolean existsByTenantIdAndLeadIdAndStatusIn(UUID tenantId, UUID leadId, Collection<VoiceCallStatus> statuses);
 
-    boolean existsByTenantIdAndLeadIdAndCreatedAtAfter(UUID tenantId, UUID leadId, java.time.LocalDateTime after);
+    boolean existsByTenantIdAndLeadIdAndQueuedAtAfter(UUID tenantId, UUID leadId, Instant after);
 
     long countByProviderConfigIdAndStatusIn(UUID providerConfigId, Collection<VoiceCallStatus> statuses);
 
     List<VoiceCall> findTop20ByTenantIdAndLeadIdOrderByCreatedAtDesc(UUID tenantId, UUID leadId);
-
-    List<VoiceCall> findAllByStatusInAndQueuedAtBefore(Collection<VoiceCallStatus> statuses, Instant before);
 }

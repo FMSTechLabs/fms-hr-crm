@@ -38,8 +38,8 @@ class VoiceProviderRegistryTest {
 
     @Test
     void pendingProviderIsNeverReturnedForCalling() {
-        var reg = registry(false, true, mock, new BolnaVoiceProviderAdapter(org.mockito.Mockito.mock(com.fms.hr_crm.tenant.voice.provider.bolna.BolnaApiClient.class), new com.fasterxml.jackson.databind.ObjectMapper(), java.time.Clock.systemUTC()));
-        assertThatThrownBy(() -> reg.getForCalling(ProviderType.BOLNA))
+        var reg = registry(false, true, mock, new com.fms.hr_crm.tenant.voice.provider.sarvam.SarvamVoiceProviderAdapter());
+        assertThatThrownBy(() -> reg.getForCalling(ProviderType.SARVAM))
                 .isInstanceOfSatisfying(ProviderException.class,
                         e -> assertThat(e.getKind()).isEqualTo(ProviderErrorKind.INTEGRATION_PENDING));
     }

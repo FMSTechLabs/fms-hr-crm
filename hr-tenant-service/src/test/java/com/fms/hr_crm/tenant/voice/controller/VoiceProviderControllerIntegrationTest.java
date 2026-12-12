@@ -75,14 +75,14 @@ class VoiceProviderControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(6)))
                 .andExpect(jsonPath("$[?(@.type=='MOCK')].status").value(contains("AVAILABLE")))
-                .andExpect(jsonPath("$[?(@.type=='BOLNA')].status").value(contains("PENDING")))
+                .andExpect(jsonPath("$[?(@.type=='BOLNA')].status").value(contains("AVAILABLE")))
                 .andExpect(jsonPath("$[?(@.type=='GNANI')].status").value(contains("PENDING")));
     }
 
     @Test
     void pendingProviderCanBeConfiguredButIsNotReady() throws Exception {
         var result = mvc.perform(post(BASE).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Bolna\",\"providerType\":\"BOLNA\",\"enabled\":true}"))
+                        .content("{\"name\":\"Sarvam\",\"providerType\":\"SARVAM\",\"enabled\":true}"))
                 .andExpect(status().isCreated()).andReturn();
         String id = com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(), "$.id");
 

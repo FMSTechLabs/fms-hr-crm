@@ -14,6 +14,9 @@ spring:
 voice:
   sandbox-enabled: true
   live-calls-authorized: false
+  calling:
+    worker-enabled: false   # tests run the job worker by hand
+    lead-cooldown-seconds: 0
 
 # Test-only credential values resolved by EnvironmentCredentialResolver
 VOICE_TEST_API_KEY: test-api-key-value-should-never-be-returned

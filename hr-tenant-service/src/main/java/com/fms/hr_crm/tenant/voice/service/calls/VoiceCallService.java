@@ -44,8 +44,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -110,9 +108,9 @@ public class VoiceCallService {
         if (callRepository.existsByTenantIdAndLeadIdAndStatusIn(tenantId, lead.getId(), VoiceCallStatus.ACTIVE)) {
             throw new VoiceCallConflictException("An AI call to this lead is already in progress");
         }
-        var cooldownStart = LocalDateTime.ofInstant(clock.instant().minusSeconds(properties.leadCooldownSeconds()), ZoneOffset.UTC);
+        var cooldownStart = clock.instant().minusSeconds(properties.leadCooldownSeconds());
         if (properties.leadCooldownSeconds() > 0
-                && callRepository.existsByTenantIdAndLeadIdAndCreatedAtAfter(tenantId, lead.getId(), cooldownStart)) {
+                && callRepository.existsByTenantIdAndLeadIdAndQueuedAtAfter(tenantId, lead.getId(), cooldownStart)) {
             throw new VoiceCallConflictException("This lead was called moments ago; please wait "
                     + properties.leadCooldownSeconds() + " seconds between calls");
         }

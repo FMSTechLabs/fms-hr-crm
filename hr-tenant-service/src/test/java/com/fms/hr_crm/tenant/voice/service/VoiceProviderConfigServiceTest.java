@@ -51,7 +51,8 @@ class VoiceProviderConfigServiceTest {
         var objectMapper = new ObjectMapper().findAndRegisterModules();
         var policy = new ProviderUsagePolicy(new VoiceProperties(true, false, null));
         var registry = new VoiceProviderRegistry(List.of(
-                new MockVoiceProviderAdapter(Clock.systemUTC(), objectMapper), new BolnaVoiceProviderAdapter(mock(BolnaApiClient.class), objectMapper, Clock.systemUTC())), policy);
+                new MockVoiceProviderAdapter(Clock.systemUTC(), objectMapper), new BolnaVoiceProviderAdapter(mock(BolnaApiClient.class), objectMapper, Clock.systemUTC()),
+                new com.fms.hr_crm.tenant.voice.provider.sarvam.SarvamVoiceProviderAdapter()), policy);
         var resolver = new EnvironmentCredentialResolver(new MockEnvironment()
                 .withProperty("VOICE_BOLNA_API_KEY", "secret-value")
                 .withProperty("VOICE_MOCK_WEBHOOK_SECRET", "whsec"));
@@ -69,7 +70,8 @@ class VoiceProviderConfigServiceTest {
         var response = service.createConfig(TENANT, create(ProviderType.BOLNA, "VOICE_BOLNA_API_KEY", Map.of("region", "in"), false));
         assertThat(response.credentialRef()).isEqualTo("VOICE_BOLNA_API_KEY");
         assertThat(response.credentialConfigured()).isTrue();
-        assertThat(response.integrationStatus()).isEqualTo(IntegrationStatus.PENDING);
+        assertThat(response.integrationStatus()).isEqualTo(IntegrationStatus.AVAILABLE);
+        assertThat(response.webhookUrl()).isEqualTo("https://crm.example.test/api/tenant/voice/webhooks/bolna/" + response.id());
         assertThat(response.settings()).containsEntry("region", "in");
         assertThat(response.toString()).doesNotContain("secret-value");
     }
@@ -128,8 +130,8 @@ class VoiceProviderConfigServiceTest {
     @Test
     void readinessExplainsWhyAPendingProviderCannotCall() {
         var id = UUID.randomUUID();
-        var config = VoiceProviderConfig.builder().id(id).tenantId(TENANT).name("Bolna")
-                .providerType(ProviderType.BOLNA).credentialRef("VOICE_MISSING").build();
+        var config = VoiceProviderConfig.builder().id(id).tenantId(TENANT).name("Sarvam")
+                .providerType(ProviderType.SARVAM).credentialRef("VOICE_MISSING").build();
         when(repository.findByIdAndTenantId(id, TENANT)).thenReturn(Optional.of(config));
 
         var readiness = service.checkReadiness(TENANT, id);
@@ -169,6 +171,6 @@ class VoiceProviderConfigServiceTest {
     @Test
     void listsAllRegisteredProviderTypes() {
         assertThat(service.listProviderTypes()).extracting(t -> t.type())
-                .containsExactly(ProviderType.MOCK, ProviderType.BOLNA);
+                .containsExactly(ProviderType.MOCK, ProviderType.BOLNA, ProviderType.SARVAM);
     }
 }

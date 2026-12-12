@@ -15,9 +15,13 @@ public final class TestJwt {
     private TestJwt() {}
 
     public static String bearer(String role, UUID tenantId) {
+        return bearer(role, tenantId, UUID.randomUUID());
+    }
+
+    public static String bearer(String role, UUID tenantId, UUID userId) {
         var token = Jwts.builder()
                 .subject(role.toLowerCase() + "@test.local")
-                .claim("userId", UUID.randomUUID().toString())
+                .claim("userId", userId.toString())
                 .claim("role", role)
                 .claim("tenantId", tenantId.toString())
                 .claim("userType", "TENANT")
