@@ -39,7 +39,8 @@ public class AuthProvisionService {
                 tenantUser.getLastName(),
                 roleMapper.toUserRole(tenantUser.getRole()).name(),
                 UserType.TENANT.name(),
-                tenantId
+                tenantId,
+                null
         ));
         return response != null ? response.userId() : null;
     }

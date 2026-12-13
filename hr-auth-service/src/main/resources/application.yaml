@@ -1,4 +1,10 @@
 spring:
+  profiles:
+    group:
+      # Neon/Postgres for every real environment; "h2" stays as the in-memory option.
+      local: postgres
+      preprod: postgres
+      prod: postgres
   application:
     name: hr-auth-service
   jpa:
@@ -8,6 +14,21 @@ spring:
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.xml
+  # SMTP connection. Any provider works (Brevo, Resend, Amazon SES, Gmail app password).
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_STARTTLS:true}
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
 
 server:
   port: 8086
@@ -19,6 +40,29 @@ auth:
     expiration-ms: ${JWT_EXPIRATION_MS:900000}       # 15 minutes
   refresh-token:
     expiration-days: ${REFRESH_TOKEN_DAYS:7}
+
+  users:
+    # New users created by an admin must set their own password on first login.
+    force-password-change: ${AUTH_FORCE_PASSWORD_CHANGE:true}
+
+app:
+  mail:
+    # false: emails are only logged (recipient + subject), nothing is sent.
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:no-reply@hrcrm.local}
+    from-name: ${MAIL_FROM_NAME:HR CRM}
+    login-url: ${APP_BASE_URL:http://localhost:5173}
+  seed:
+    demo-users: false
+  bootstrap:
+    # First platform admin, created only when the users table is empty (preprod / prod).
+    admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+
+management:
+  health:
+    mail:
+      enabled: ${MAIL_ENABLED:false}
 
 services:
   platform-service:

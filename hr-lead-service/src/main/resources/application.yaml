@@ -1,4 +1,10 @@
 spring:
+  profiles:
+    group:
+      # Neon/Postgres for every real environment; "h2" stays as the in-memory option.
+      local: postgres
+      preprod: postgres
+      prod: postgres
   application:
     name: hr-lead-service
   liquibase:
@@ -7,20 +13,6 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-  datasource:
-    url: ${DB_URL:jdbc:postgresql}
-    username: ${DB_USER}
-    password: ${DB_PASS}
-    hikari:
-      schema: lead_svc          # service owns this schema
-      maximum-pool-size: 10
-    driver-class-name: org.postgresql.Driver
-    jpa:
-      hibernate:
-        ddl-auto: validate
 
 server:
   port: 8081
@@ -44,5 +36,4 @@ management:
     web:
       exposure:
         include: health,info,metrics
-kind: Application
 

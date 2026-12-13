@@ -1,4 +1,10 @@
 spring:
+  profiles:
+    group:
+      # Neon/Postgres for every real environment; "h2" stays as the in-memory option.
+      local: postgres
+      preprod: postgres
+      prod: postgres
   application:
     name: hr-platform-service
   jpa:

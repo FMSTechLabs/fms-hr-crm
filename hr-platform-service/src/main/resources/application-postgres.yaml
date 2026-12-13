@@ -1,0 +1,25 @@
+# Postgres (Neon) datasource. Pulled in by the local, preprod and prod profiles
+# (see spring.profiles.group in application.yaml). Values come from the env file.
+app:
+  db:
+    schema: platform_svc          # this service's own schema; created on first start
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASS}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      schema: ${app.db.schema}
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:0}   # 0 lets Neon scale to zero when idle
+      idle-timeout: 120000
+      connection-timeout: 30000             # Neon can take a few seconds to wake up
+      pool-name: hr-platform-pool
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: ${app.db.schema}

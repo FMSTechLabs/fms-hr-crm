@@ -7,10 +7,11 @@
 
     <changeSet id="002" author="hr-crm">
         <createTable tableName="recruiters" schemaName="lead_svc">
-            <column name="id" type="BIGINT" autoIncrement="true">
+            <!-- UUID ids/tenant ids, matching BaseEntity and the leads table -->
+            <column name="id" type="UUID">
                 <constraints primaryKey="true" nullable="false"/>
             </column>
-            <column name="tenant_id" type="BIGINT">
+            <column name="tenant_id" type="UUID">
                 <constraints nullable="false"/>
             </column>
             <column name="name" type="VARCHAR(255)">

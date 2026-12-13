@@ -1,19 +1,26 @@
 package com.fms.hr_crm.auth.init;
 
-import com.fms.hr_crm.auth.entity.*;
+import com.fms.hr_crm.auth.entity.User;
+import com.fms.hr_crm.auth.entity.UserType;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.common.model.UserRole;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.util.UUID;
 
 /**
- * Seeds default users on first startup if the users table is empty.
- * Change all passwords immediately after first login in any environment.
+ * Seeds users on first startup, only while the users table is empty.
+ * <ul>
+ *   <li>{@code app.seed.demo-users=true} (local, h2): the demo owner, tenant admin and agent.</li>
+ *   <li>otherwise (preprod, prod): one platform admin from {@code BOOTSTRAP_ADMIN_EMAIL} /
+ *       {@code BOOTSTRAP_ADMIN_PASSWORD}, who must change the password on first login.</li>
+ * </ul>
  */
 @Component
 @Slf4j
@@ -21,10 +28,20 @@ public class DataInitializer implements ApplicationRunner {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final boolean seedDemoUsers;
+    private final String bootstrapAdminEmail;
+    private final String bootstrapAdminPassword;
 
-    public DataInitializer(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public DataInitializer(UserRepository userRepository,
+                           PasswordEncoder passwordEncoder,
+                           @Value("${app.seed.demo-users:false}") boolean seedDemoUsers,
+                           @Value("${app.bootstrap.admin-email:}") String bootstrapAdminEmail,
+                           @Value("${app.bootstrap.admin-password:}") String bootstrapAdminPassword) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.seedDemoUsers = seedDemoUsers;
+        this.bootstrapAdminEmail = bootstrapAdminEmail;
+        this.bootstrapAdminPassword = bootstrapAdminPassword;
     }
 
     @Override
@@ -32,17 +49,28 @@ public class DataInitializer implements ApplicationRunner {
         if (userRepository.count() > 0) {
             return;
         }
+        if (seedDemoUsers) {
+            seedDemoUsers();
+        } else {
+            seedBootstrapAdmin();
+        }
+    }
 
-        // Platform users — tenantId is null
-        createUser("owner@hrcrm.local",  "Owner123!",  "Platform", "Owner", UserRole.PLATFORM_ADMIN, UserType.PLATFORM, null);
-//        createUser("admin@hrcrm.local",  "Admin123!",  "Platform", "Admin", UserRole.PLATFORM_ADMIN, UserType.PLATFORM, null, null);
-//        createUser("support@hrcrm.local","Support123!","Support",  "Admin", UserRole.PLATFORM_ADMINN,  UserType.PLATFORM, null, null);
+    private void seedDemoUsers() {
+        createUser("owner@hrcrm.local", "Owner123!", "Platform", "Owner", UserRole.PLATFORM_ADMIN, UserType.PLATFORM, null);
+        createUser("admin@demo.local", "Admin123!", "Tenant", "Admin", UserRole.TENANT_ADMIN, UserType.TENANT, UUID.randomUUID());
+        createUser("recruiter@demo.local", "Admin123!", "John", "Doe", UserRole.TENANT_AGENT, UserType.TENANT, UUID.randomUUID());
+        log.warn("Seeded demo users — for local development only");
+    }
 
-        // Demo tenant users (tenantId=1, tenant="Demo Corp")
-        createUser("admin@demo.local",     "Admin123!", "Tenant", "Admin",   UserRole.TENANT_ADMIN, UserType.TENANT, UUID.randomUUID() );
-        createUser("recruiter@demo.local", "Admin123!", "John",   "Doe",     UserRole.TENANT_AGENT,    UserType.TENANT, UUID.randomUUID() );
-
-        log.warn("Seeded default users — change all passwords before going to production");
+    private void seedBootstrapAdmin() {
+        if (!StringUtils.hasText(bootstrapAdminEmail) || !StringUtils.hasText(bootstrapAdminPassword)) {
+            log.warn("Users table is empty and BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD are not set: "
+                    + "no one can log in until they are");
+            return;
+        }
+        createUser(bootstrapAdminEmail.trim(), bootstrapAdminPassword, "Platform", "Admin",
+                UserRole.PLATFORM_ADMIN, UserType.PLATFORM, null);
     }
 
     private void createUser(String email, String rawPassword,

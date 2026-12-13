@@ -13,5 +13,6 @@ public record RegisterUserRequest(
         String lastName,
         String role,
         String userType,
-        UUID tenantId
+        UUID tenantId,
+        String tenantName   // shown in the welcome email; may be null
 ) {}

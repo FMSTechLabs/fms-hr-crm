@@ -1,16 +1,6 @@
-spring:
-  datasource:
-    url: jdbc:h2:mem:hrtenantdb;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
-  jpa:
-    hibernate:
-      ddl-auto: none
-    database-platform: org.hibernate.dialect.H2Dialect
-  liquibase:
-    enabled: true
+# Local development against the Neon "dev" branch (Postgres comes from the postgres profile group).
+# Env values: .env.local (see .env.local.example). For a throwaway in-memory DB use the "h2" profile.
+
+logging:
+  level:
+    com.fms.hr_crm: DEBUG

@@ -202,14 +202,9 @@ The frontend has `LeadsPage`, `LeadDetailPage`, `RecruitersPage`, `DashboardPage
 ## 8. Running it locally
 
 ```bash
-./mvnw clean install -DskipTests        # currently fails, see §6.1
-java -jar hr-service-registry/target/*.jar
-java -jar hr-gateway/target/*.jar
-java -jar hr-auth-service/target/*.jar     --spring.profiles.active=local
-java -jar hr-platform-service/target/*.jar --spring.profiles.active=local
-java -jar hr-tenant-service/target/*.jar   --spring.profiles.active=local
-java -jar hr-lead-service/target/*.jar     --spring.profiles.active=local
-cd hr-frontend && npm install && npm run dev
+sh ./mvnw clean package -DskipTests
+cp .env.local.example .env.local         # fill in the Neon dev branch details
+sh scripts/run/start.sh local            # or: preprod | prod | h2 (in-memory, no env file)
 ```
 
-Open `http://localhost:5173/`. The `local` profile uses in-memory H2, so all data is lost on restart. `JWT_SECRET` has a dev default.
+Open `http://localhost:5173/`. Environments, Neon and email setup: see `docs/ENVIRONMENTS.md`.

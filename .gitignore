@@ -32,3 +32,9 @@ build/
 ### VS Code ###
 .vscode/
 
+
+### Environment files (real values never committed; templates are) ###
+/.env
+/.env.*
+!/.env.*.example
+hr-frontend/.env*.local

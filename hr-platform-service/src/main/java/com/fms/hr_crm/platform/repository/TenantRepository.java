@@ -20,7 +20,7 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
     @Query("""
             SELECT t FROM Tenant t
             WHERE (:status IS NULL OR t.status = :status)
-              AND (:search IS NULL OR LOWER(t.name) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (:search IS NULL OR LOWER(t.name) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))
             """)
     Page<Tenant> search(
             @Param("status") TenantStatus status,

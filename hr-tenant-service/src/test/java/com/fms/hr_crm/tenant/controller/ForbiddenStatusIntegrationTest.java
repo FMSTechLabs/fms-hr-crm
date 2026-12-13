@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * (Tomcat re-dispatches errors to /error, which MockMvc does not do).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("local")
+@ActiveProfiles("h2")
 class ForbiddenStatusIntegrationTest {
 
     @LocalServerPort int port;

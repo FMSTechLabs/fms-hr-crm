@@ -1,20 +1,13 @@
-spring:
-  datasource:
-    url: jdbc:h2:mem:hrauthdb
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
-  liquibase:
-    enabled: true
-    change-log: classpath:db/changelog/db.changelog-master.xml
+# Local development against the Neon "dev" branch (Postgres comes from the postgres profile group).
+# Env values: .env.local (see .env.local.example). For a throwaway in-memory DB use the "h2" profile.
+
+app:
+  seed:
+    demo-users: true        # owner@hrcrm.local etc., only when the users table is empty
+auth:
+  users:
+    force-password-change: false
 
 logging:
   level:
-    liquibase: DEBUG
-    org.springframework.boot.autoconfigure.liquibase: DEBUG
+    com.fms.hr_crm: DEBUG

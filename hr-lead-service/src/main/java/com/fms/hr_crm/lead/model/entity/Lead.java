@@ -2,7 +2,9 @@ package com.fms.hr_crm.lead.model.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.SQLRestriction;
+import org.hibernate.type.SqlTypes;
 
 import java.util.UUID;
 
@@ -48,6 +50,7 @@ public class Lead extends BaseEntity {
     private UUID recruiterId;
 
     @Column(name = "ai_score")
+    @JdbcTypeCode(SqlTypes.SMALLINT)            // column is SMALLINT (0-100) in 001-create-leads-table
     private Integer aiScore;                    // set by hr-ai-service
 
     @Column(name = "ai_label")

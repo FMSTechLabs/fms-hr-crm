@@ -1,0 +1,6 @@
+# Local development against the Neon "dev" branch (Postgres comes from the postgres profile group).
+# Env values: .env.local (see .env.local.example). For a throwaway in-memory DB use the "h2" profile.
+
+logging:
+  level:
+    com.fms.hr_crm: DEBUG

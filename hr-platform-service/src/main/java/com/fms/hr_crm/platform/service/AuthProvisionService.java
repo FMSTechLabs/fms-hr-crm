@@ -31,7 +31,7 @@ public class AuthProvisionService {
     public UUID createFirstAdmin(UUID tenantId, CreateTenantRequest request) {
         log.info("Provisioning first admin {} for tenant {}", request.adminEmail(), tenantId);
         return register(tenantId, request.adminEmail(), request.adminPassword(),
-                request.adminFirstName(), request.adminLastName());
+                request.adminFirstName(), request.adminLastName(), request.name());
     }
 
     /**
@@ -42,13 +42,14 @@ public class AuthProvisionService {
     public UUID createTenantAdmin(UUID tenantId, TenantAdminRequest request) {
         log.info("Provisioning admin {} for tenant {}", request.email(), tenantId);
         return register(tenantId, request.email(), request.password(),
-                request.firstName(), request.lastName());
+                request.firstName(), request.lastName(), null);
     }
 
-    private UUID register(UUID tenantId, String email, String password, String firstName, String lastName) {
+    private UUID register(UUID tenantId, String email, String password, String firstName, String lastName,
+                          String tenantName) {
         var response = authServiceClient.registerUser(new RegisterUserRequest(
                 email, password, firstName, lastName,
-                UserRole.TENANT_ADMIN.name(), UserType.TENANT.name(), tenantId));
+                UserRole.TENANT_ADMIN.name(), UserType.TENANT.name(), tenantId, tenantName));
         return response != null ? response.userId() : null;
     }
 }

@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("local")
+@ActiveProfiles("h2")
 class TenantRoleSecurityIntegrationTest {
 
     @Autowired MockMvc mockMvc;

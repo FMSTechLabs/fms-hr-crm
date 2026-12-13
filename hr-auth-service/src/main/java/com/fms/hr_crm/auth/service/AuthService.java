@@ -5,11 +5,13 @@ import com.fms.hr_crm.auth.entity.RefreshToken;
 import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
+import com.fms.hr_crm.auth.event.UserCreatedEvent;
 import com.fms.hr_crm.auth.repository.RefreshTokenRepository;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.common.client.platform.PlatformServiceClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.stereotype.Service;
@@ -35,7 +37,9 @@ public class AuthService {
     private final JwtService jwtService;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final PlatformServiceClient platformServiceClient;
+    private final ApplicationEventPublisher eventPublisher;
     private final long refreshTokenExpirationDays;
+    private final boolean forcePasswordChange;
 
     public AuthService(
             UserRepository userRepository,
@@ -43,13 +47,17 @@ public class AuthService {
             JwtService jwtService,
             org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
             PlatformServiceClient platformServiceClient,
-            @Value("${auth.refresh-token.expiration-days:7}") long refreshTokenExpirationDays) {
+            ApplicationEventPublisher eventPublisher,
+            @Value("${auth.refresh-token.expiration-days:7}") long refreshTokenExpirationDays,
+            @Value("${auth.users.force-password-change:true}") boolean forcePasswordChange) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.platformServiceClient = platformServiceClient;
+        this.eventPublisher = eventPublisher;
         this.refreshTokenExpirationDays = refreshTokenExpirationDays;
+        this.forcePasswordChange = forcePasswordChange;
     }
 
     @Transactional
@@ -138,7 +146,8 @@ public class AuthService {
 
     /**
      * Creates a user. Platform admins may create any user; tenant admins may only create
-     * TENANT users with a tenant role inside their own tenant.
+     * TENANT users with a tenant role inside their own tenant. A welcome email with the login
+     * details goes out after the transaction commits.
      */
     @Transactional
     public RegisterResponse register(RegisterRequest request, String callerEmail) {
@@ -155,9 +164,13 @@ public class AuthService {
         user.setRole(request.role());
         user.setUserType(request.userType());
         user.setTenantId(request.tenantId());
+        user.setMustChangePassword(forcePasswordChange);
 
         var saved = userRepository.save(user);
         log.info("Registered {} as {} / {} (by {})", request.email(), request.userType(), request.role(), callerEmail);
+        eventPublisher.publishEvent(new UserCreatedEvent(
+                saved.getEmail(), saved.getFirstName(), saved.getLastName(), saved.getRole(), saved.getUserType(),
+                request.tenantName(), request.password(), saved.isMustChangePassword(), callerEmail));
         return new RegisterResponse(saved.getId());
     }
 

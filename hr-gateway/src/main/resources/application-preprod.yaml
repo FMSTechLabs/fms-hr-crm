@@ -1,0 +1,8 @@
+# preprod environment. Env values: .env.preprod or the host's environment (see .env.preprod.example).
+
+logging:
+  level:
+    root: INFO
+    com.fms.hr_crm: DEBUG
+    liquibase: INFO
+    org.springframework.boot.autoconfigure.liquibase: INFO

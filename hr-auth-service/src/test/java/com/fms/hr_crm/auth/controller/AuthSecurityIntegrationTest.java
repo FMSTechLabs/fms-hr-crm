@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Uses the seeded users from DataInitializer on the H2 "local" profile. */
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("local")
+@ActiveProfiles("h2")
 class AuthSecurityIntegrationTest {
 
     // Test-only seed credentials from DataInitializer
