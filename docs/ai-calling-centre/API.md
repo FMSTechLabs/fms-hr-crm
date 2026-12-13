@@ -46,7 +46,7 @@ Agents can only call, list and open calls for leads assigned to them. Viewers ge
 ## Provider webhooks (public, no JWT)
 
 `POST /api/tenant/voice/webhooks/{provider}/{providerConfigId}` (e.g. `/webhooks/bolna/<id>`). The exact URL is shown
-on each provider card (`webhookUrl`) and must be pasted into the provider's agent settings. Allowed through the gateway
+on each provider card (`webhookUrl`) and must be pasted into the provider's agent settings. Allowed by the tenant module's security chain
 without a token; each provider's own check applies:
 
 - **Bolna**: no signature exists, so the CRM re-reads the call from Bolna's API before trusting anything. If the

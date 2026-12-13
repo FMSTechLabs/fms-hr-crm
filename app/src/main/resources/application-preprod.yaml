@@ -1,0 +1,9 @@
+# preprod environment. Env values: .env.preprod or the host's environment (see .env.preprod.example).
+app:
+  seed:
+    demo-users: false       # only BOOTSTRAP_ADMIN_EMAIL is created on an empty database
+
+logging:
+  level:
+    root: INFO
+    com.fms.hr_crm: DEBUG

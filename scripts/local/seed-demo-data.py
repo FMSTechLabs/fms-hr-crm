@@ -28,7 +28,7 @@ else:
     raise SystemExit("services did not come up")
 
 def tolerant(fn):
-    # Lets the script be re-run after only hr-tenant-service was restarted (tenant and logins already exist).
+    # Lets the script be re-run after an app restart (tenant and logins already exist).
     try:
         return fn()
     except RuntimeError as e:

@@ -1,2 +1,0 @@
-com.fms.hr_crm.common.registry.ServiceRegistryAutoConfiguration
-com.fms.hr_crm.common.feign.FeignAuthForwardingAutoConfiguration

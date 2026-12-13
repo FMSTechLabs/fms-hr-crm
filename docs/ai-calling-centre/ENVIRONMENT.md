@@ -1,6 +1,6 @@
 # AI Calling Centre: environment and local setup
 
-## Settings (hr-tenant-service)
+## Settings (`tenant` module, configured in `app/src/main/resources/application.yaml`)
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -32,7 +32,7 @@ The page shows "✓ set" when the server can see the variable. The value is neve
 ## Running locally
 
 1. Build: `sh ./mvnw clean install -DskipTests` (the empty `UserRole.java` that broke the build is removed on this branch).
-2. Start registry, gateway, auth and tenant services as in `docs/FEATURES.md` §8, with the `local` profile.
+2. Start the app with `sh scripts/run/start.sh local` (or `h2`).
    Export a sandbox secret before starting tenant-service, e.g. `export VOICE_SANDBOX_WEBHOOK_SECRET=dev-secret`.
 3. `cd hr-frontend && npm run dev`, open http://localhost:5173/, sign in as a tenant admin.
 4. Open **Providers & Pricing**, add a provider of type **Sandbox (mock)** with webhook secret variable
@@ -58,7 +58,7 @@ The sandbox picks the outcome from the last digit of the number dialled (or the 
 ## Tests
 
 `sh ./mvnw test` runs everything. The voice tests live under
-`hr-tenant-service/src/test/java/com/fms/hr_crm/tenant/voice/` and use the `test` profile (in-memory H2).
+`tenant/src/test/java/com/fms/hr_crm/tenant/voice/` (unit tests) and `app/src/test/java/com/fms/hr_crm/tenant/voice/` (integration tests) and use the `test` profile (in-memory H2).
 
 ## Setting up Bolna (when you're ready to test it)
 

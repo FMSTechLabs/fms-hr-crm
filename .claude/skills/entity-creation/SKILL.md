@@ -30,7 +30,7 @@ Get the next version number by looking at existing files in that directory.
 
 Template:
 ```sql
-CREATE TABLE lead_svc.{tablename} (
+CREATE TABLE <schema>.{tablename} (
     id          BIGSERIAL PRIMARY KEY,
     tenant_id   BIGINT NOT NULL,
     -- your columns here
@@ -39,8 +39,8 @@ CREATE TABLE lead_svc.{tablename} (
     deleted_at  TIMESTAMPTZ
 );
 
-CREATE INDEX idx_{tablename}_tenant ON lead_svc.{tablename}(tenant_id);
-CREATE INDEX idx_{tablename}_{fk_col} ON lead_svc.{tablename}({fk_col});
+CREATE INDEX idx_{tablename}_tenant ON <schema>.{tablename}(tenant_id);
+CREATE INDEX idx_{tablename}_{fk_col} ON <schema>.{tablename}({fk_col});
 ```
 
 ### Step 3 — Create the JPA entity
@@ -55,7 +55,7 @@ Add query methods for the most common access patterns now.
 - {Entity}Response — what we return to the client (never the entity itself)
 
 ### Step 6 — Verify
-Run: `./mvnw compile -pl hr-lead-service`
+Run: `sh ./mvnw compile -pl <module> -am` (e.g. `-pl tenant -am`)
 If it fails, fix before moving on.
 
 ## Common mistakes to avoid

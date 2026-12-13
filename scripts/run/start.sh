@@ -1,11 +1,11 @@
 #!/bin/sh
-# Start every backend service plus the Vite dev server for one environment.
+# Start the HR CRM app (one Spring Boot jar, port 8080) plus the Vite dev server for one environment.
 #   sh scripts/run/start.sh local     # Neon dev branch, values from .env.local
 #   sh scripts/run/start.sh preprod   # values from .env.preprod
 #   sh scripts/run/start.sh prod      # values from .env.prod (frontend not started)
 #   sh scripts/run/start.sh h2        # in-memory H2, no env file needed (data lost on restart)
 # Build first: sh ./mvnw clean package -DskipTests
-# Logs: /private/tmp/fms-hr-crm-logs/<env>
+# Logs: /private/tmp/fms-hr-crm-logs/<env>/app.log and frontend.log
 ENV_NAME=${1:-local}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 1
@@ -32,11 +32,10 @@ export SPRING_PROFILES_ACTIVE=$ENV_NAME
 [ "$ENV_NAME" = local ] && export VOICE_SANDBOX_WEBHOOK_SECRET=${VOICE_SANDBOX_WEBHOOK_SECRET:-dev-sandbox-secret}
 
 L=/private/tmp/fms-hr-crm-logs/$ENV_NAME; mkdir -p "$L"
-nohup java -jar hr-service-registry/target/hr-service-registry-0.0.1-SNAPSHOT.jar > "$L/registry.log" 2>&1 &
-sleep 6
-for s in gateway auth-service platform-service tenant-service lead-service; do
-  nohup java -jar hr-$s/target/hr-$s-0.0.1-SNAPSHOT.jar > "$L/$s.log" 2>&1 &
-done
+JAR="$ROOT/app/target/hr-crm.jar"
+[ -f "$JAR" ] || { echo "Missing $JAR. Build first: sh ./mvnw clean package -DskipTests"; exit 1; }
+nohup java -jar "$JAR" > "$L/app.log" 2>&1 &
+echo "App starting on http://localhost:${PORT:-8080} (pid $!)"
 
 if [ "$ENV_NAME" != prod ]; then
   MODE=development; [ "$ENV_NAME" = preprod ] && MODE=preprod

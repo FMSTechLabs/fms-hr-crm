@@ -21,7 +21,7 @@ export interface LoginResponse {
 /** Login — calls auth service, stores tokens, returns full response. */
 export const login = async (username: string, password: string): Promise<LoginResponse> => {
   console.log('[authApi] login() called for user:', username)
-  // Clear any stale in-memory token so the gateway doesn't reject the request
+  // Clear any stale in-memory token so the backend doesn't reject the request
   setAccessToken(null)
   const { data } = await api.post<LoginResponse>('/auth/login', { username, password })
   console.log('[authApi] login response:', data)

@@ -1,6 +1,6 @@
 # HR CRM — Feature Inventory
 
-_Last reviewed: 2026-12-12, against `master` @ `45ca15b`. Everything below was checked in the code, and the key flows were run locally on the `local` (H2) profile._
+_Module table updated 2026-12-13 for the modular monolith. Feature review: 2026-12-12, against `master` @ `45ca15b`. Everything below was checked in the code, and the key flows were run locally on the `local` (H2) profile._
 
 This file lists what the code does **today**. Each feature is marked:
 
@@ -14,18 +14,19 @@ This file lists what the code does **today**. Each feature is marked:
 
 | Module | Port | Status | What it does |
 |---|---|---|---|
-| `hr-service-registry` | 8761 | ✅ | A small in-house service registry (register, heartbeat, look up). This is not Eureka |
-| `hr-gateway` | 8080 | ✅ | Reactive reverse proxy. Validates the JWT (HS384) and forwards to services by path prefix |
-| `hr-auth-service` | 8086 | ✅ | Login, JWT and refresh tokens, register, change/reset password, unlock |
-| `hr-platform-service` | 8087 | ✅ | SaaS back office: tenants, status, subscriptions, licences, audit, support |
-| `hr-tenant-service` | 8088 | ✅ | The CRM each tenant uses: leads, clients, properties, appointments, deals, tasks, notes, users, teams, settings |
-| `hr-lead-service` | 8081 | ⚠️ | Recruitment leads and recruiters with a status pipeline. It does not read the JWT (see §6) |
-| `hr-common` | — | ✅ | Shared Feign-style clients (auth, platform), shared `UserRole`/`UserType`, registry auto-config |
+| `app` | 8080 | ✅ | The one Spring Boot app. Assembles every module, holds the config, CORS and the fallback security chain, and the integration tests |
+| `auth` | — | ✅ | Login, JWT and refresh tokens, register, change password; reset/unlock for the platform's support tools (called in process) |
+| `platform` | — | ✅ | SaaS back office: tenants, status, subscriptions, licences, audit, support |
+| `tenant` | — | ✅ | The CRM each tenant uses: leads, clients, properties, appointments, deals, tasks, notes, users, teams, settings, AI Calling Centre |
+| `lead` | — | ✅ | Recruitment leads and recruiters with a status pipeline (`/api/leads`, `/api/recruiters`, `/api/dashboard`) |
+| `common` | — | ✅ | Shared `UserRole`/`UserType`, the interfaces modules call each other through (`common.api`), the schema-aware Liquibase factory |
 | `hr-frontend` | 5173 | ✅ | React 19 + Vite SPA, with separate menus for platform users and tenant users |
-| `hr-calling-service` | 8083 | 📄 | Commented out in the parent `pom.xml`, and there is no source folder. The gateway routes and frontend pages for it exist |
-| `hr-ai-service` | 8082 | 📄 | Docs only (Claude lead scoring, call summaries, resume parsing) |
-| `hr-notification-service` / WhatsApp | 8084 | 📄 | Docs only |
-| `hr-ops-service` | 8085 | 📄 | Docs only (employees, payslips, leave) |
+| calling | — | 📄 | No module. The frontend pages for it exist |
+| AI (Claude) | — | 📄 | Docs only (Claude lead scoring, call summaries, resume parsing) |
+| notification / WhatsApp | — | 📄 | Docs only |
+| ops | — | 📄 | Docs only (employees, payslips, leave) |
+
+> **Since 2026-12-13 the backend is a modular monolith** (like FundDash): one Spring Boot app on port 8080 built from Maven modules. The registry and gateway are gone, and modules call each other through Java interfaces instead of Feign/HTTP. Sections below that mention services, ports 8081–8088 or the gateway describe the old layout; the module of the same name now holds that code.
 
 > **Domain note:** `hr-tenant-service` is modelled as a **real-estate CRM** (properties with bedrooms and sq ft, deals with sale price and commission, viewing appointments). The **recruitment** model (candidates, recruiters, position required) lives in `hr-lead-service`, and the current UI does not use it.
 
@@ -63,7 +64,7 @@ The tenant service maps its own roles `ADMIN / AGENT / VIEWER` to `TENANT_ADMIN 
 | Change own password (revokes all sessions, clears `mustChangePassword`) | `POST /auth/change-password` | ✅ API · ⚠️ there is no UI page |
 | Admin reset password (sets `mustChangePassword`) | `POST /auth/admin/reset-password` | ✅ |
 | Admin unlock user | `POST /auth/admin/unlock-user` | ✅ |
-| H2 console (local profile) | `/h2-console` on 8086 | ✅ |
+| H2 console (h2 profile) | `/h2-console` on 8080 | ✅ |
 
 ### Frontend auth
 - ✅ Login page. The access token is kept in memory and the refresh token in `localStorage`. The session is restored on reload.
@@ -195,7 +196,6 @@ The frontend has `LeadsPage`, `LeadDetailPage`, `RecruitersPage`, `DashboardPage
 - **Calling service (8083):** Twilio calls, number masking, campaigns, Twilio voice token. The frontend pages and gateway routes exist, the service does not
 - **WhatsApp / notification service (8084):** Meta WhatsApp API
 - **Ops service (8085):** employees, payslips, leave
-- **Postgres per-service schemas in prod:** only lead-service and tenant-service have Postgres settings in `application.yaml`
 
 ---
 

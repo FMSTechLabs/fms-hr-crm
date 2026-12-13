@@ -8,7 +8,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        // All API and auth traffic → hr-gateway (VITE_GATEWAY_URL, default 8080).
+        // All API and auth traffic → the HR CRM app (VITE_GATEWAY_URL, default 8080). The name is kept from
+        // the old gateway so existing .env files keep working.
         // /login is a React route, so it must NOT be proxied.
         '/auth': {
           target: gateway,

@@ -13,7 +13,7 @@
   `.env.<env>.example` and fill it in. On a server you can set the same variables in the
   host's environment instead of using a file.
 - `local`, `preprod` and `prod` all pull in the `postgres` profile (`application-postgres.yaml`
-  in each service) through `spring.profiles.group`.
+  in the `app` module) through `spring.profiles.group`.
 - Frontend `.env.*` files hold only public `VITE_*` values and are committed.
   `npm run dev`, `npm run dev:preprod`, `npm run build:preprod`, `npm run build:prod`.
 
@@ -24,21 +24,24 @@ Start everything: `sh scripts/run/start.sh <local|preprod|prod|h2>` after
 ## Database: Neon
 
 One Neon project, one branch per environment (`main`, `preprod`, `dev`), one database `hrcrm`
-in each, and **one schema per service**:
+in each, and **one schema per module** of the single app:
 
-| Service              | Schema         |
-|----------------------|----------------|
-| hr-auth-service      | `auth_svc`     |
-| hr-platform-service  | `platform_svc` |
-| hr-tenant-service    | `tenant_svc`   |
-| hr-lead-service      | `lead_svc`     |
+| Module     | Schema     |
+|------------|------------|
+| `auth`     | `auth`     |
+| `platform` | `platform` |
+| `tenant`   | `tenant`   |
+| `lead`     | `lead`     |
 
-Each service creates its schema on first start, then Liquibase creates the tables and keeps its
-own `databasechangelog` in that schema. Hibernate validates the tables against the entities.
+On first start the app creates each schema, then runs that module's Liquibase changelog in it
+(each schema keeps its own `databasechangelog`). Hibernate validates the tables against the entities.
 
-Why one database with schemas instead of a database per service: it keeps the
-one-schema-per-service rule (no service sees another's tables in its queries), needs a single
-connection string per environment, and fits Neon's free-tier limits.
+Why one database with schemas: modules never query another module's tables, there is a single
+connection string per environment, and it fits Neon's free-tier limits.
+
+Databases created before the modular-monolith change have old `auth_svc`, `platform_svc`,
+`tenant_svc` and `lead_svc` schemas. The app no longer uses them; drop them when convenient
+(`DROP SCHEMA auth_svc CASCADE;` and so on).
 
 Connection string: Neon console → branch → **Connect** → choose the **direct** host (not the
 `-pooler` one, because Hikari already pools and Liquibase needs a real session). Convert

@@ -26,7 +26,7 @@ export default function TenantDashboardPage() {
     if (!user) return
     getDashboard(user.role)
       .then(setStats)
-      .catch(() => setError('Tenant service is not available. Make sure hr-tenant-service is running on port 8088.'))
+      .catch(() => setError('Could not load the dashboard. Make sure the HR CRM app is running on port 8080.'))
       .finally(() => setLoading(false))
   }, [user])
 

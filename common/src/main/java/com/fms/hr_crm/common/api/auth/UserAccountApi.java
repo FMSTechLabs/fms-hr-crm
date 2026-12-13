@@ -1,0 +1,18 @@
+package com.fms.hr_crm.common.api.auth;
+
+/**
+ * What the auth module offers other modules for managing logins (implemented in the auth module).
+ * Callers run inside an authenticated request: the signed-in user is the one checked by auth
+ * (for example only PLATFORM_ADMIN or a TENANT_ADMIN of the same tenant may register users).
+ */
+public interface UserAccountApi {
+
+    /** Creates a login and sends the welcome email after commit; returns the new auth user id. */
+    RegisterUserResponse registerUser(RegisterUserRequest request);
+
+    /** Sets a new password without the current one and signs the user out everywhere. */
+    void adminResetPassword(ResetPasswordRequest request);
+
+    /** Sets a suspended or inactive user back to ACTIVE. */
+    void unlockUser(UnlockUserRequest request);
+}
