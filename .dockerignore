@@ -1,0 +1,12 @@
+# Keep the Docker build context small and free of secrets.
+.git
+.idea
+.claude
+.worktrees
+**/target
+hr-frontend
+docs
+scripts
+.env*
+!.env.*.example
+*.iml
