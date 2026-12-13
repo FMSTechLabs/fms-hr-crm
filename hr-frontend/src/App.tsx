@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Sidebar from './components/Sidebar'
 import LoginPage from './pages/LoginPage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
 
 // Platform pages
 import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
@@ -23,6 +24,11 @@ import TenantTasksPage     from './pages/tenant/TasksPage'
 import UsersPage    from './pages/tenant/admin/UsersPage'
 import TeamsPage    from './pages/tenant/admin/TeamsPage'
 import SettingsPage from './pages/tenant/admin/SettingsPage'
+
+// AI Calling Centre
+import VoiceProvidersPage from './pages/tenant/voice/ProvidersPage'
+import CallHistoryPage    from './pages/tenant/voice/CallHistoryPage'
+import CallDetailsPage    from './pages/tenant/voice/CallDetailsPage'
 
 function AppRoutes() {
   const { user, loading } = useAuth()
@@ -52,6 +58,7 @@ function AppRoutes() {
       <main style={{ flex: 1, background: '#f1f5f9', overflowY: 'auto' }}>
         <Routes>
           <Route path="/" element={<Navigate to={defaultPath} replace />} />
+          <Route path="/change-password" element={<ChangePasswordPage />} />
 
           {/* ── Platform ──────────────────────────────────────────── */}
           <Route path="/platform/dashboard"     element={<PlatformDashboardPage />} />
@@ -73,6 +80,11 @@ function AppRoutes() {
           <Route path="/tenant/admin/users"    element={<UsersPage />} />
           <Route path="/tenant/admin/teams"    element={<TeamsPage />} />
           <Route path="/tenant/admin/settings" element={<SettingsPage />} />
+
+          {/* ── AI Calling Centre (admin) ─────────────────────────── */}
+          <Route path="/tenant/voice/providers" element={<VoiceProvidersPage />} />
+          <Route path="/tenant/voice/calls"     element={<CallHistoryPage />} />
+          <Route path="/tenant/voice/calls/:callId" element={<CallDetailsPage />} />
 
           <Route path="*" element={<Navigate to={defaultPath} replace />} />
         </Routes>

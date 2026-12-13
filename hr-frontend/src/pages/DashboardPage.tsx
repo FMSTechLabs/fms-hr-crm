@@ -27,7 +27,7 @@ export default function DashboardPage() {
   useEffect(() => {
     api.get<DashboardStats>('/api/dashboard/stats')
       .then((res) => setData(res.data))
-      .catch(() => setError('Could not load dashboard — is hr-lead-service running?'))
+      .catch(() => setError('Could not load the dashboard. Is the HR CRM app running on port 8080?'))
       .finally(() => setLoading(false))
   }, [])
 

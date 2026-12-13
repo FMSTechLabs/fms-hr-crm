@@ -12,6 +12,8 @@ export function getAccessToken() {
 }
 
 const api = axios.create({
+  // Set per environment in .env.development / .env.preprod / .env.production
+  baseURL: import.meta.env.VITE_API_BASE_URL || undefined,
   withCredentials: false,
   headers: { 'Content-Type': 'application/json' },
   timeout: 10000, // 10s — prevents requests from hanging indefinitely

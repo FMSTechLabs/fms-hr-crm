@@ -1,0 +1,21 @@
+# In-memory database: nothing to set up, data is lost on restart.
+spring:
+  datasource:
+    url: jdbc:h2:mem:hrcrm;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: none   # H2 reports TEXT columns as CLOB, so Hibernate validation runs on Postgres only
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+app:
+  seed:
+    demo-users: true
+auth:
+  users:
+    force-password-change: false

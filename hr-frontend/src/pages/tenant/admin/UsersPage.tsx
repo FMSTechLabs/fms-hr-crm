@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getUsers, createUser, updateUser, deleteUser, type UserResponse, type TenantUserRole, type UserStatus } from '../../../api/tenantApi'
+import { getUsers, createUser, updateUser, deleteUser, getTeams, type UserResponse, type TeamResponse, type TenantUserRole, type UserStatus } from '../../../api/tenantApi'
 
 const ROLE_COLOR: Record<TenantUserRole, string> = {
   ADMIN:  '#7c3aed',
@@ -21,6 +21,7 @@ export default function UsersPage() {
   const [error,    setError]    = useState('')
   const [success,  setSuccess]  = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [teams,    setTeams]    = useState<TeamResponse[]>([])
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', role: 'AGENT' as TenantUserRole, teamId: '' })
 
   const load = () => {
@@ -32,6 +33,9 @@ export default function UsersPage() {
   }
 
   useEffect(load, [])
+  useEffect(() => { getTeams().then(setTeams).catch(() => {}) }, [])
+
+  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? '—'
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -42,8 +46,10 @@ export default function UsersPage() {
       setShowForm(false)
       setForm({ firstName: '', lastName: '', email: '', password: '', role: 'AGENT', teamId: '' })
       load()
-    } catch {
-      setError('Failed to create user.')
+    } catch (err: unknown) {
+      // e.g. the licence limit message from the server
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      setError(msg ?? 'Failed to create user.')
     }
   }
 
@@ -104,8 +110,11 @@ export default function UsersPage() {
               </select>
             </div>
             <div>
-              <label style={s.label}>Team ID (optional)</label>
-              <input style={s.input} type="number" value={form.teamId} onChange={(e) => setForm((f) => ({ ...f, teamId: e.target.value }))} />
+              <label style={s.label}>Team (optional)</label>
+              <select style={s.input} value={form.teamId} onChange={(e) => setForm((f) => ({ ...f, teamId: e.target.value }))}>
+                <option value="">— none —</option>
+                {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
             </div>
           </div>
           <button style={{ ...s.primaryBtn, marginTop: 14 }} type="submit">Add User</button>
@@ -131,7 +140,7 @@ export default function UsersPage() {
                 <td style={s.td}>
                   <span style={{ color: STATUS_COLOR[u.status], fontWeight: 600, fontSize: 12 }}>● {u.status}</span>
                 </td>
-                <td style={s.td}>{u.teamId ? `Team #${u.teamId}` : '—'}</td>
+                <td style={s.td}>{u.teamId ? teamName(u.teamId) : '—'}</td>
                 <td style={s.td}>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
   getCompanySettings, updateCompanySettings, getOffices, createOffice, deleteOffice,
-  type CompanySettingsResponse, type OfficeLocationResponse,
+  type OfficeLocationResponse,
 } from '../../../api/tenantApi'
 
 export default function SettingsPage() {
-  const [settings, setSettings] = useState<CompanySettingsResponse | null>(null)
   const [offices,  setOffices]  = useState<OfficeLocationResponse[]>([])
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
@@ -21,7 +20,6 @@ export default function SettingsPage() {
     setLoading(true)
     Promise.all([getCompanySettings(true), getOffices(true)])
       .then(([s, o]) => {
-        setSettings(s)
         setOffices(o)
         setSettingsForm({
           companyName: s.companyName ?? '',
@@ -66,7 +64,7 @@ export default function SettingsPage() {
     }
   }
 
-  const handleDeleteOffice = async (id: number) => {
+  const handleDeleteOffice = async (id: string) => {
     if (!confirm('Remove this office location?')) return
     try {
       await deleteOffice(id)
@@ -135,7 +133,7 @@ export default function SettingsPage() {
                   <input
                     style={s.input}
                     required={key === 'name'}
-                    value={(officeForm as Record<string, string>)[key]}
+                    value={(officeForm as unknown as Record<string, string>)[key]}
                     onChange={(e) => setOfficeForm((f) => ({ ...f, [key]: e.target.value }))}
                   />
                 </div>

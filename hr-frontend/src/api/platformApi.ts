@@ -4,7 +4,7 @@ export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'TRIAL' | 'INACTIVE'
 export type TenantPlan   = 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE'
 
 export interface TenantResponse {
-  id: number
+  id: string
   name: string
   plan: TenantPlan
   status: TenantStatus
@@ -45,8 +45,8 @@ export interface PlatformStats {
 }
 
 export interface AuditLogResponse {
-  id: number
-  tenantId?: number
+  id: string
+  tenantId?: string
   actorEmail: string
   action: string
   details?: string
@@ -81,7 +81,7 @@ export const getTenants = async (params?: {
   return data
 }
 
-export const getTenant = async (id: number): Promise<TenantResponse> => {
+export const getTenant = async (id: string): Promise<TenantResponse> => {
   const { data } = await api.get<TenantResponse>(`/api/platform/tenants/${id}`)
   return data
 }
@@ -91,24 +91,24 @@ export const createTenant = async (request: CreateTenantRequest): Promise<Tenant
   return data
 }
 
-export const updateTenant = async (id: number, request: Partial<CreateTenantRequest>): Promise<TenantResponse> => {
+export const updateTenant = async (id: string, request: Partial<CreateTenantRequest>): Promise<TenantResponse> => {
   const { data } = await api.put<TenantResponse>(`/api/platform/tenants/${id}`, request)
   return data
 }
 
-export const suspendTenant = async (id: number): Promise<void> => {
+export const suspendTenant = async (id: string): Promise<void> => {
   await api.put(`/api/platform/tenants/${id}/suspend`)
 }
 
-export const activateTenant = async (id: number): Promise<void> => {
+export const activateTenant = async (id: string): Promise<void> => {
   await api.put(`/api/platform/tenants/${id}/activate`)
 }
 
-export const deactivateTenant = async (id: number): Promise<void> => {
+export const deactivateTenant = async (id: string): Promise<void> => {
   await api.put(`/api/platform/tenants/${id}/deactivate`)
 }
 
-export const deleteTenant = async (id: number): Promise<void> => {
+export const deleteTenant = async (id: string): Promise<void> => {
   await api.delete(`/api/platform/tenants/${id}`)
 }
 
@@ -122,26 +122,27 @@ export const getPlatformStats = async (): Promise<PlatformStats> => {
 // ── Subscriptions ─────────────────────────────────────────────────────────────
 
 export const getSubscriptions = async (): Promise<TenantResponse[]> => {
-  const { data } = await api.get<TenantResponse[]>('/api/platform/subscriptions')
-  return data
+  // The API is paged; the Subscriptions screen shows the first 100 tenants
+  const { data } = await api.get<PageResponse<TenantResponse>>('/api/platform/subscriptions', { params: { size: 100 } })
+  return data.content
 }
 
-export const updateSubscription = async (id: number, request: UpdateSubscriptionRequest): Promise<TenantResponse> => {
+export const updateSubscription = async (id: string, request: UpdateSubscriptionRequest): Promise<TenantResponse> => {
   const { data } = await api.put<TenantResponse>(`/api/platform/tenants/${id}/subscription`, request)
   return data
 }
 
-export const renewSubscription = async (id: number, months: number): Promise<TenantResponse> => {
-  const { data } = await api.post<TenantResponse>(`/api/platform/subscriptions/${id}/renew`, { months })
+export const renewSubscription = async (id: string, months: number): Promise<TenantResponse> => {
+  const { data } = await api.put<TenantResponse>(`/api/platform/tenants/${id}/subscription/renew`, null, { params: { months } })
   return data
 }
 
-export const cancelSubscription = async (id: number): Promise<TenantResponse> => {
-  const { data } = await api.post<TenantResponse>(`/api/platform/subscriptions/${id}/cancel`)
+export const cancelSubscription = async (id: string): Promise<TenantResponse> => {
+  const { data } = await api.put<TenantResponse>(`/api/platform/tenants/${id}/subscription/cancel`)
   return data
 }
 
-export const updateLicense = async (id: number, request: UpdateLicenseRequest): Promise<TenantResponse> => {
+export const updateLicense = async (id: string, request: UpdateLicenseRequest): Promise<TenantResponse> => {
   const { data } = await api.put<TenantResponse>(`/api/platform/tenants/${id}/license`, request)
   return data
 }
@@ -149,7 +150,7 @@ export const updateLicense = async (id: number, request: UpdateLicenseRequest): 
 // ── Audit Logs ─────────────────────────────────────────────────────────────────
 
 export const getAuditLogs = async (params?: {
-  tenantId?: number
+  tenantId?: string
   action?: string
   page?: number
   size?: number
@@ -161,9 +162,9 @@ export const getAuditLogs = async (params?: {
 // ── Support ────────────────────────────────────────────────────────────────────
 
 export const resetUserPassword = async (email: string, newPassword: string): Promise<void> => {
-  await api.post('/api/platform/support/reset-password', { email, newPassword })
+  await api.post('/api/platform/reset-password', { email, newPassword })
 }
 
 export const unlockUser = async (email: string): Promise<void> => {
-  await api.post('/api/platform/support/unlock-user', { email })
+  await api.post('/api/platform/unlock-user', { email })
 }

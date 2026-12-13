@@ -18,8 +18,8 @@ const STATUSES: PropertyStatus[]     = ['AVAILABLE', 'SOLD', 'RENTED', 'UNDER_OF
 
 export default function TenantPropertiesPage() {
   const { user } = useAuth()
-  const role     = user?.role ?? 'VIEWER'
-  const canWrite = role !== 'VIEWER'
+  const role     = user?.role ?? 'TENANT_VIEWER'
+  const canWrite = role !== 'TENANT_VIEWER'
 
   const [properties, setProperties] = useState<PropertyResponse[]>([])
   const [loading,    setLoading]    = useState(true)

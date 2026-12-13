@@ -51,7 +51,7 @@ export default function PlatformDashboardPage() {
     setLoading(true)
     getTenants({ page: p, size: 20, status: s || undefined, search: q || undefined })
       .then((res) => { setTenants(res.content); setTotal(res.totalElements) })
-      .catch(() => setError('Could not load tenants — is hr-platform-service running?'))
+      .catch(() => setError('Could not load tenants. Is the HR CRM app running on port 8080?'))
       .finally(() => setLoading(false))
   }
 

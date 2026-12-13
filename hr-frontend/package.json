@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:preprod": "vite --mode preprod",
     "build": "tsc -b && vite build",
+    "build:preprod": "tsc -b && vite build --mode preprod",
+    "build:prod": "tsc -b && vite build --mode production",
     "lint": "oxlint",
     "preview": "vite preview"
   },

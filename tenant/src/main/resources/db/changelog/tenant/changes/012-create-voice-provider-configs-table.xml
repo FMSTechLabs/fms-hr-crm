@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- AI Calling Centre: one row per configured AI voice provider account.
+         Secrets are NOT stored here: credential_ref / webhook_secret_ref hold the NAME of an env variable. -->
+    <changeSet id="012-create-voice-provider-configs-table" author="system">
+        <createTable tableName="voice_provider_configs">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(120)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="provider_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="telephony_provider" type="VARCHAR(50)"/>
+            <column name="base_url" type="VARCHAR(500)"/>
+            <column name="credential_ref" type="VARCHAR(120)"/>
+            <column name="webhook_secret_ref" type="VARCHAR(120)"/>
+            <column name="provider_agent_id" type="VARCHAR(200)"/>
+            <column name="from_number" type="VARCHAR(20)"/>
+            <column name="caller_number_purpose" type="VARCHAR(50)"/>
+            <column name="settings_json" type="TEXT"/>
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_default" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_concurrent_calls" type="INT" defaultValueNumeric="5">
+                <constraints nullable="false"/>
+            </column>
+            <column name="requests_per_second" type="INT" defaultValueNumeric="5">
+                <constraints nullable="false"/>
+            </column>
+            <column name="connect_timeout_ms" type="INT" defaultValueNumeric="3000">
+                <constraints nullable="false"/>
+            </column>
+            <column name="read_timeout_ms" type="INT" defaultValueNumeric="10000">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <addUniqueConstraint tableName="voice_provider_configs" columnNames="tenant_id, name"
+                             constraintName="uk_voice_provider_configs_tenant_name"/>
+        <createIndex tableName="voice_provider_configs" indexName="idx_voice_provider_configs_tenant">
+            <column name="tenant_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -24,56 +24,57 @@ export interface DashboardResponse {
 }
 
 export interface UserResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
+  authUserId?: string   // auth-service user id: the value stored in assignedAgentId / assignedToId
   firstName: string
   lastName: string
   email: string
   role: TenantUserRole
   status: UserStatus
-  teamId?: number
+  teamId?: string
   createdAt: string
 }
 
 export interface TeamResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
   name: string
   description?: string
-  leadAgentId?: number
+  leadAgentId?: string
   createdAt: string
 }
 
 export interface LeadResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
   firstName: string
   lastName?: string
   email?: string
   phone?: string
   source?: string
   status: LeadStatus
-  assignedAgentId?: number
+  assignedAgentId?: string
   notes?: string
   createdAt: string
   updatedAt?: string
 }
 
 export interface ClientResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
   firstName: string
   lastName?: string
   email?: string
   phone?: string
-  leadId?: number
-  assignedAgentId?: number
+  leadId?: string
+  assignedAgentId?: string
   createdAt: string
 }
 
 export interface PropertyResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
   title: string
   description?: string
   category: PropertyCategory
@@ -84,18 +85,18 @@ export interface PropertyResponse {
   bedrooms?: number
   bathrooms?: number
   areaSqFt?: number
-  ownerId?: number
-  assignedAgentId?: number
+  ownerId?: string
+  assignedAgentId?: string
   createdAt: string
   updatedAt?: string
 }
 
 export interface AppointmentResponse {
-  id: number
-  tenantId: number
-  clientId: number
-  propertyId?: number
-  agentId: number
+  id: string
+  tenantId: string
+  clientId: string
+  propertyId?: string
+  agentId: string
   scheduledAt: string
   status: AppointmentStatus
   notes?: string
@@ -103,35 +104,35 @@ export interface AppointmentResponse {
 }
 
 export interface NoteResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
   entityType: string
-  entityId: number
+  entityId: string
   content: string
-  authorId: number
+  authorId: string
   createdAt: string
 }
 
 export interface TaskResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
   title: string
   description?: string
   status: TaskStatus
-  assignedToId?: number
+  assignedToId?: string
   dueDate?: string
   entityType?: string
-  entityId?: number
+  entityId?: string
   createdAt: string
   updatedAt?: string
 }
 
 export interface DealResponse {
-  id: number
-  tenantId: number
-  propertyId: number
-  clientId: number
-  agentId: number
+  id: string
+  tenantId: string
+  propertyId: string
+  clientId: string
+  agentId: string
   status: DealStatus
   salePrice?: number
   commission?: number
@@ -141,8 +142,8 @@ export interface DealResponse {
 }
 
 export interface CompanySettingsResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
   companyName?: string
   logoUrl?: string
   timezone: string
@@ -152,8 +153,8 @@ export interface CompanySettingsResponse {
 }
 
 export interface OfficeLocationResponse {
-  id: number
-  tenantId: number
+  id: string
+  tenantId: string
   name: string
   address?: string
   city?: string
@@ -161,6 +162,18 @@ export interface OfficeLocationResponse {
   isHeadquarters: boolean
   createdAt: string
 }
+
+// ── Role-aware URL prefixes ───────────────────────────────────────────────────
+
+// Lists: admins see every record in the tenant, agents only their own, viewers read-only.
+const listPrefix = (role: string) =>
+  role === 'TENANT_ADMIN' ? '/api/tenant/admin'
+    : role === 'TENANT_VIEWER' ? '/api/tenant/viewer'
+    : '/api/tenant/agent'
+
+// Single records: viewers use the read-only API, admins and agents the agent API.
+const detailPrefix = (role: string) =>
+  role === 'TENANT_VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 
@@ -173,13 +186,13 @@ export const getDashboard = async (role: string): Promise<DashboardResponse> => 
 // ── Leads ─────────────────────────────────────────────────────────────────────
 
 export const getLeads = async (role: string): Promise<LeadResponse[]> => {
-  const prefix = role === 'VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+  const prefix = listPrefix(role)
   const { data } = await api.get<LeadResponse[]>(`${prefix}/leads`)
   return data
 }
 
-export const getLead = async (id: number, role: string): Promise<LeadResponse> => {
-  const prefix = role === 'VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+export const getLead = async (id: string, role: string): Promise<LeadResponse> => {
+  const prefix = detailPrefix(role)
   const { data } = await api.get<LeadResponse>(`${prefix}/leads/${id}`)
   return data
 }
@@ -191,14 +204,14 @@ export const createLead = async (request: {
   return data
 }
 
-export const updateLead = async (id: number, request: Partial<{
+export const updateLead = async (id: string, request: Partial<{
   firstName: string; lastName: string; email: string; phone: string; source: string; status: LeadStatus; notes: string
 }>): Promise<LeadResponse> => {
   const { data } = await api.put<LeadResponse>(`/api/tenant/agent/leads/${id}`, request)
   return data
 }
 
-export const assignLead = async (leadId: number, agentId: number): Promise<LeadResponse> => {
+export const assignLead = async (leadId: string, agentId: string): Promise<LeadResponse> => {
   const { data } = await api.patch<LeadResponse>(`/api/tenant/admin/leads/${leadId}/assign`, { agentId })
   return data
 }
@@ -206,19 +219,19 @@ export const assignLead = async (leadId: number, agentId: number): Promise<LeadR
 // ── Clients ───────────────────────────────────────────────────────────────────
 
 export const getClients = async (role: string): Promise<ClientResponse[]> => {
-  const prefix = role === 'VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+  const prefix = listPrefix(role)
   const { data } = await api.get<ClientResponse[]>(`${prefix}/clients`)
   return data
 }
 
-export const getClient = async (id: number, role: string): Promise<ClientResponse> => {
-  const prefix = role === 'VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+export const getClient = async (id: string, role: string): Promise<ClientResponse> => {
+  const prefix = detailPrefix(role)
   const { data } = await api.get<ClientResponse>(`${prefix}/clients/${id}`)
   return data
 }
 
 export const createClient = async (request: {
-  firstName: string; lastName?: string; email?: string; phone?: string; leadId?: number
+  firstName: string; lastName?: string; email?: string; phone?: string; leadId?: string
 }): Promise<ClientResponse> => {
   const { data } = await api.post<ClientResponse>('/api/tenant/agent/clients', request)
   return data
@@ -227,29 +240,29 @@ export const createClient = async (request: {
 // ── Properties ────────────────────────────────────────────────────────────────
 
 export const getProperties = async (role: string): Promise<PropertyResponse[]> => {
-  const prefix = role === 'VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+  const prefix = listPrefix(role)
   const { data } = await api.get<PropertyResponse[]>(`${prefix}/properties`)
   return data
 }
 
-export const getProperty = async (id: number, role: string): Promise<PropertyResponse> => {
-  const prefix = role === 'VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+export const getProperty = async (id: string, role: string): Promise<PropertyResponse> => {
+  const prefix = detailPrefix(role)
   const { data } = await api.get<PropertyResponse>(`${prefix}/properties/${id}`)
   return data
 }
 
 export const createProperty = async (request: {
   title: string; description?: string; category: PropertyCategory; price?: number;
-  address?: string; city?: string; bedrooms?: number; bathrooms?: number; areaSqFt?: number; ownerId?: number
+  address?: string; city?: string; bedrooms?: number; bathrooms?: number; areaSqFt?: number; ownerId?: string
 }): Promise<PropertyResponse> => {
   const { data } = await api.post<PropertyResponse>('/api/tenant/agent/properties', request)
   return data
 }
 
-export const updateProperty = async (id: number, request: Partial<{
+export const updateProperty = async (id: string, request: Partial<{
   title: string; description: string; category: PropertyCategory; status: PropertyStatus;
   price: number; address: string; city: string; bedrooms: number; bathrooms: number;
-  areaSqFt: number; ownerId: number; assignedAgentId: number
+  areaSqFt: number; ownerId: string; assignedAgentId: string
 }>): Promise<PropertyResponse> => {
   const { data } = await api.put<PropertyResponse>(`/api/tenant/agent/properties/${id}`, request)
   return data
@@ -258,55 +271,56 @@ export const updateProperty = async (id: number, request: Partial<{
 // ── Appointments ──────────────────────────────────────────────────────────────
 
 export const getAppointments = async (role: string): Promise<AppointmentResponse[]> => {
-  const prefix = role === 'VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+  const prefix = listPrefix(role)
   const { data } = await api.get<AppointmentResponse[]>(`${prefix}/appointments`)
   return data
 }
 
 export const createAppointment = async (request: {
-  clientId: number; propertyId?: number; scheduledAt: string; notes?: string
+  clientId: string; propertyId?: string; scheduledAt: string; notes?: string
 }): Promise<AppointmentResponse> => {
   const { data } = await api.post<AppointmentResponse>('/api/tenant/agent/appointments', request)
   return data
 }
 
-export const updateAppointmentStatus = async (id: number, status: AppointmentStatus): Promise<AppointmentResponse> => {
+export const updateAppointmentStatus = async (id: string, status: AppointmentStatus): Promise<AppointmentResponse> => {
   const { data } = await api.patch<AppointmentResponse>(`/api/tenant/agent/appointments/${id}/status?status=${status}`)
   return data
 }
 
 // ── Notes ─────────────────────────────────────────────────────────────────────
 
-export const getNotes = async (entityType: string, entityId: number): Promise<NoteResponse[]> => {
+export const getNotes = async (entityType: string, entityId: string): Promise<NoteResponse[]> => {
   const { data } = await api.get<NoteResponse[]>(`/api/tenant/agent/notes?entityType=${entityType}&entityId=${entityId}`)
   return data
 }
 
-export const createNote = async (request: { entityType: string; entityId: number; content: string }): Promise<NoteResponse> => {
+export const createNote = async (request: { entityType: string; entityId: string; content: string }): Promise<NoteResponse> => {
   const { data } = await api.post<NoteResponse>('/api/tenant/agent/notes', request)
   return data
 }
 
-export const deleteNote = async (id: number): Promise<void> => {
+export const deleteNote = async (id: string): Promise<void> => {
   await api.delete(`/api/tenant/agent/notes/${id}`)
 }
 
 // ── Tasks ─────────────────────────────────────────────────────────────────────
 
-export const getTasks = async (): Promise<TaskResponse[]> => {
-  const { data } = await api.get<TaskResponse[]>('/api/tenant/agent/tasks')
+export const getTasks = async (role = ''): Promise<TaskResponse[]> => {
+  const prefix = role === 'TENANT_ADMIN' ? '/api/tenant/admin' : '/api/tenant/agent'
+  const { data } = await api.get<TaskResponse[]>(`${prefix}/tasks`)
   return data
 }
 
 export const createTask = async (request: {
-  title: string; description?: string; assignedToId?: number; dueDate?: string; entityType?: string; entityId?: number
+  title: string; description?: string; assignedToId?: string; dueDate?: string; entityType?: string; entityId?: string
 }): Promise<TaskResponse> => {
   const { data } = await api.post<TaskResponse>('/api/tenant/agent/tasks', request)
   return data
 }
 
-export const updateTask = async (id: number, request: Partial<{
-  title: string; description: string; status: TaskStatus; assignedToId: number; dueDate: string
+export const updateTask = async (id: string, request: Partial<{
+  title: string; description: string; status: TaskStatus; assignedToId: string; dueDate: string
 }>): Promise<TaskResponse> => {
   const { data } = await api.put<TaskResponse>(`/api/tenant/agent/tasks/${id}`, request)
   return data
@@ -315,19 +329,19 @@ export const updateTask = async (id: number, request: Partial<{
 // ── Deals ─────────────────────────────────────────────────────────────────────
 
 export const getDeals = async (role: string): Promise<DealResponse[]> => {
-  const prefix = role === 'VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+  const prefix = listPrefix(role)
   const { data } = await api.get<DealResponse[]>(`${prefix}/deals`)
   return data
 }
 
 export const createDeal = async (request: {
-  propertyId: number; clientId: number; salePrice?: number; commission?: number
+  propertyId: string; clientId: string; salePrice?: number; commission?: number
 }): Promise<DealResponse> => {
   const { data } = await api.post<DealResponse>('/api/tenant/agent/deals', request)
   return data
 }
 
-export const updateDeal = async (id: number, request: Partial<{
+export const updateDeal = async (id: string, request: Partial<{
   status: DealStatus; salePrice: number; commission: number
 }>): Promise<DealResponse> => {
   const { data } = await api.put<DealResponse>(`/api/tenant/agent/deals/${id}`, request)
@@ -348,14 +362,14 @@ export const createUser = async (request: {
   return data
 }
 
-export const updateUser = async (id: number, request: Partial<{
-  firstName: string; lastName: string; role: TenantUserRole; status: UserStatus; teamId: number
+export const updateUser = async (id: string, request: Partial<{
+  firstName: string; lastName: string; role: TenantUserRole; status: UserStatus; teamId: string
 }>): Promise<UserResponse> => {
   const { data } = await api.put<UserResponse>(`/api/tenant/admin/users/${id}`, request)
   return data
 }
 
-export const deleteUser = async (id: number): Promise<void> => {
+export const deleteUser = async (id: string): Promise<void> => {
   await api.delete(`/api/tenant/admin/users/${id}`)
 }
 
@@ -366,12 +380,12 @@ export const getTeams = async (): Promise<TeamResponse[]> => {
   return data
 }
 
-export const createTeam = async (request: { name: string; description?: string; leadAgentId?: number }): Promise<TeamResponse> => {
+export const createTeam = async (request: { name: string; description?: string; leadAgentId?: string }): Promise<TeamResponse> => {
   const { data } = await api.post<TeamResponse>('/api/tenant/admin/teams', request)
   return data
 }
 
-export const deleteTeam = async (id: number): Promise<void> => {
+export const deleteTeam = async (id: string): Promise<void> => {
   await api.delete(`/api/tenant/admin/teams/${id}`)
 }
 
@@ -403,6 +417,6 @@ export const createOffice = async (request: {
   return data
 }
 
-export const deleteOffice = async (id: number): Promise<void> => {
+export const deleteOffice = async (id: string): Promise<void> => {
   await api.delete(`/api/tenant/admin/settings/offices/${id}`)
 }

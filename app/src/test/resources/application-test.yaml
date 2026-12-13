@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:tenant-test-${random.uuid};DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+voice:
+  sandbox-enabled: true
+  live-calls-authorized: false
+  calling:
+    worker-enabled: false   # tests run the job worker by hand
+    lead-cooldown-seconds: 0
+
+# Test-only credential values resolved by EnvironmentCredentialResolver
+VOICE_TEST_API_KEY: test-api-key-value-should-never-be-returned
+VOICE_TEST_WEBHOOK_SECRET: test-webhook-secret-value

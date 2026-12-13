@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 const PLATFORM_LINKS = [
@@ -17,6 +17,8 @@ const TENANT_ADMIN_LINKS = [
   { to: '/tenant/appointments',    label: 'Appointments', section: null },
   { to: '/tenant/deals',           label: 'Deals',        section: null },
   { to: '/tenant/tasks',           label: 'Tasks',        section: null },
+  { to: '/tenant/voice/calls',     label: 'Call History', section: 'AI Calling Centre' },
+  { to: '/tenant/voice/providers', label: 'Providers & Pricing', section: 'AI Calling Centre' },
   { to: '/tenant/admin/users',     label: 'Users',        section: 'Admin' },
   { to: '/tenant/admin/teams',     label: 'Teams',        section: 'Admin' },
   { to: '/tenant/admin/settings',  label: 'Settings',     section: 'Admin' },
@@ -30,6 +32,7 @@ const TENANT_AGENT_LINKS = [
   { to: '/tenant/appointments', label: 'Appointments', section: null },
   { to: '/tenant/deals',        label: 'My Deals',     section: null },
   { to: '/tenant/tasks',        label: 'My Tasks',     section: null },
+  { to: '/tenant/voice/calls',  label: 'My AI Calls',  section: 'AI Calling Centre' },
 ]
 
 const TENANT_VIEWER_LINKS = [
@@ -46,11 +49,11 @@ export default function Sidebar() {
   const links = (() => {
     if (user?.userType === 'PLATFORM') return PLATFORM_LINKS.map((l) => ({ ...l, section: null }))
     if (user?.role === 'TENANT_ADMIN') return TENANT_ADMIN_LINKS
-    if (user?.role === 'VIEWER')       return TENANT_VIEWER_LINKS
+    if (user?.role === 'TENANT_VIEWER') return TENANT_VIEWER_LINKS
     return TENANT_AGENT_LINKS
   })()
 
-  let lastSection: string | null = undefined
+  let lastSection: string | null | undefined = undefined
 
   return (
     <aside style={styles.sidebar}>
@@ -95,6 +98,7 @@ export default function Sidebar() {
             <span style={styles.userName}>{user.name}</span>
             <span style={styles.userRole}>{user.role.replace(/_/g, ' ')}</span>
           </div>
+          <Link to="/change-password" style={styles.changePwd}>Change password</Link>
           <button style={styles.logoutBtn} onClick={logout}>
             Logout
           </button>
@@ -188,6 +192,11 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#64748b',
     fontSize: 11,
     textTransform: 'capitalize',
+  },
+  changePwd: {
+    color: '#94a3b8',
+    fontSize: 12,
+    textDecoration: 'none',
   },
   logoutBtn: {
     background: 'none',

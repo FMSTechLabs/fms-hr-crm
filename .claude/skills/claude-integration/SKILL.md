@@ -1,7 +1,7 @@
 ---
 name: claude-integration
 description: >
-  Use this skill whenever adding a new Claude API feature to hr-ai-service.
+  Use this skill whenever adding a new Claude API feature (planned `ai` module of the single app; there is no hr-ai-service).
   Triggers: "add AI feature", "integrate Claude", "new AI endpoint", 
   "call Claude API", "AI-powered", "use Claude for".
 ---

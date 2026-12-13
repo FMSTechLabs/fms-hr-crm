@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export default function LoginPage() {
   const { login } = useAuth()
   const navigate   = useNavigate()
+  const notice     = (useLocation().state as { message?: string } | null)?.message
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState('')
@@ -38,6 +39,7 @@ export default function LoginPage() {
       <div style={styles.card}>
         <h1 style={styles.title}>HR CRM</h1>
         <p style={styles.subtitle}>Sign in to your account</p>
+        {notice && !error && <div style={{ ...styles.alert, background: '#dcfce7', color: '#166534' }}>{notice}</div>}
         {error && <div style={styles.alert}>{error}</div>}
         <form onSubmit={handleSubmit} style={styles.form}>
           <label style={styles.label}>Email</label>
