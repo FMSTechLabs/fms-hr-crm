@@ -137,11 +137,10 @@ built and tested (`./mvnw test`, `npm run build`) before review.
 | 1.4 | Tenant context: `TenantContext`, `TenantContextFilter` with per-request session/membership/tenant checks and cache eviction, Hibernate schema multi-tenancy, connection provider with `search_path` reset, `TenantExecutor` | M |
 | 1.5 | Move tenant entities off the fixed schema; tenant changelog runnable per schema; `TenantMigrationService` with advisory lock and history; voice worker loops tenants; voice webhooks use an opaque key from a platform registry | M |
 | 1.6 | `ProvisioningService` state machine and retry, platform API `POST /tenants` now provisions a schema; Provisioning tab data API | M |
-| 1.7 | **Data migration utility** for existing tenants: copy each tenant's rows from `tenant` into `tenant_<n>`, verify counts and foreign keys per table, switch the tenant over, keep the old `tenant` schema read-only until signed off. Dry-run mode, run per tenant, runbook in `docs/saas/MIGRATION_RUNBOOK.md` | M |
+| 1.7 | ~~Data migration utility~~ **Not needed:** vinay confirmed on 2026-12-15 there is no existing customer data (new application). Old shared `tenant` schema tables are retired by an additive changelog; demo data is re-seeded into a provisioned demo tenant | S |
 | 1.8 | Isolation test suite (all 13 cases in the requirements), including concurrent requests across two tenants on a pool of size 2 and a job running for the right tenant | M |
 
-**Done when:** two provisioned tenants on Postgres pass the isolation suite; existing demo data migrated by the utility
-with matching counts; all existing tests pass; nothing reads tenant data without a tenant context.
+**Done when:** two provisioned tenants on Postgres pass the isolation suite; demo tenant re-seeded into its own schema; all existing tests pass; nothing reads tenant data without a tenant context.
 
 ### Phase 2 – User lifecycle and sessions (L)
 
@@ -212,7 +211,7 @@ final `FUNCTIONALITY.md` and test report.
 | Q1 | Payment provider | **Razorpay** if most customers pay in INR (call pricing is in ₹), **Stripe** for Singapore/international. The gateway interface allows both; build one real adapter first |
 | Q2 | Rename the `auth` schema to `identity`? | **Keep `auth`** as the identity schema and add the new tables there; a rename on a live database buys nothing and adds risk |
 | Q3 | Object storage | **Cloudflare R2** (S3 API, no egress fees) or AWS S3; Render disks are not suitable |
-| Q4 | Is there real customer data in prod or preprod yet? | If not, Phase 1.7 can be a simple re-provision instead of a full copy-and-verify migration, which saves several days |
+| Q4 | Is there real customer data in prod or preprod yet? | **Answered 2026-12-15: no**, so step 1.7 is a re-seed, not a migration |
 | Q5 | Email provider for production | Brevo or Resend over SMTP works today; an API adapter only if you want delivery webhooks |
 | Q6 | Render plan once there are many tenants | Starter (512 MB) is enough for Phase 1–3 testing; plan on Standard (2 GB) before paying customers |
 
