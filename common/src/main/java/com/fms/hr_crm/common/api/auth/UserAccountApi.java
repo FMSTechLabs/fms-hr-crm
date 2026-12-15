@@ -15,4 +15,10 @@ public interface UserAccountApi {
 
     /** Sets a suspended or inactive user back to ACTIVE. */
     void unlockUser(UnlockUserRequest request);
+
+    /**
+     * Sets a login's status. Anything but ACTIVE blocks the next login and refresh and signs the user out
+     * everywhere. A PLATFORM_ADMIN may change any user; a TENANT_ADMIN only tenant users of their own tenant.
+     */
+    void setUserStatus(SetUserStatusRequest request);
 }

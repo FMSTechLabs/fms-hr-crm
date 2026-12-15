@@ -90,7 +90,7 @@ public class AuthService {
         return buildLoginResponse(user, accessToken, refreshToken);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = DisabledException.class)   // keep the revoked token revoked
     public LoginResponse refresh(String refreshTokenStr) {
         var stored = refreshTokenRepository.findByTokenAndRevokedFalse(refreshTokenStr)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired refresh token"));
@@ -107,6 +107,15 @@ public class AuthService {
         // rotate: revoke old, issue new pair
         stored.setRevoked(true);
         refreshTokenRepository.save(stored);
+
+        // A refresh must not outlive a suspension: same checks as login.
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            log.warn("Refresh refused for {} account: {}", user.getStatus(), user.getEmail());
+            throw new DisabledException("Account is " + user.getStatus().name().toLowerCase());
+        }
+        if (user.getUserType() == UserType.TENANT && user.getTenantId() != null) {
+            checkTenantStatus(user.getTenantId(), user.getEmail());
+        }
 
         var newAccessToken = jwtService.generateToken(user);
         var newRefreshToken = issueRefreshToken(user.getId());
@@ -238,6 +247,47 @@ public class AuthService {
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
         log.info("Admin unlocked user {}", email);
+    }
+
+    /**
+     * Changes whether a login may be used. Any status other than ACTIVE revokes every refresh token,
+     * so the user is signed out once their current access token expires.
+     * A PLATFORM_ADMIN may change any user except themselves; a TENANT_ADMIN only tenant users of their own tenant.
+     */
+    @Transactional
+    public void setUserStatus(UUID userId, UserStatus status, String callerEmail) {
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        assertCallerMayManage(user, callerEmail);
+        if (user.getStatus() == status) {
+            log.debug("User {} already {}", user.getEmail(), status);
+            return;
+        }
+        user.setStatus(status);
+        userRepository.save(user);
+        if (status != UserStatus.ACTIVE) {
+            refreshTokenRepository.revokeAllByUserId(user.getId());
+        }
+        log.info("User {} set to {} (by {})", user.getEmail(), status, callerEmail);
+    }
+
+    private void assertCallerMayManage(User target, String callerEmail) {
+        var caller = userRepository.findByEmail(callerEmail)
+                .orElseThrow(() -> new AccessDeniedException("Unknown caller"));
+        if (caller.getId() != null && caller.getId().equals(target.getId())) {
+            throw new AccessDeniedException("You can't change the status of your own account");
+        }
+        if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
+            return;
+        }
+        boolean tenantAdminInOwnTenant = caller.getRole() == UserRole.TENANT_ADMIN
+                && target.getUserType() == UserType.TENANT
+                && caller.getTenantId() != null
+                && caller.getTenantId().equals(target.getTenantId());
+        if (!tenantAdminInOwnTenant) {
+            log.warn("Status change refused: {} ({}) tried to change {}", callerEmail, caller.getRole(), target.getEmail());
+            throw new AccessDeniedException("You may only manage users in your own tenant");
+        }
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

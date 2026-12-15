@@ -1,0 +1,45 @@
+# SaaS implementation status
+
+_Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
+column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
+
+Last updated: 2026-12-15 (Phase 1, step 1.1). Full test run: 235 tests, 0 failures (`sh ./mvnw test`).
+
+## Phase 1 – Multi-tenant foundation
+
+| Step | Requirement | Status | Evidence / notes |
+|---|---|---|---|
+| 1.1 | Deleting a tenant user disables their login (§4.5 defect) | TESTED | `TenantUserLoginLifecycleIntegrationTest.deletedUserCanNeitherLogInNorRefresh`, `UserManagementServiceTest.deleteUser*`, `AuthServiceUserStatusTest` |
+| 1.1 | Suspending a tenant user blocks login; reactivating restores it | TESTED | `TenantUserLoginLifecycleIntegrationTest.suspendedUserIsBlockedAndReactivatedUserGetsBackIn` |
+| 1.1 | Tenant admins can't change platform users or other tenants' users (§4.2) | TESTED | `AuthServiceUserStatusTest.tenantAdminMayNot*` |
+| 1.1 | Refresh refused for inactive/suspended users and tenants (§5) | TESTED | `AuthServiceUserStatusTest.refreshIsRefusedForAnInactiveUserAndTheTokenStaysRevoked` |
+| 1.1 | No public/weak JWT key in preprod or prod (§16 secrets) | TESTED | `JwtSecretGuardTest` |
+| 1.1 | `docs/SAAS_ARCHITECTURE.md`, this status file | IMPLEMENTED | |
+| 1.1b | CI, coverage floor, ArchUnit module rules, dependency scan | NOT_STARTED | |
+| 1.2 | Testcontainers Postgres for integration tests | NOT_STARTED | |
+| 1.3 | Global identity, membership index, sessions (§4.1) | NOT_STARTED | |
+| 1.4 | Tenant context, schema switching, connection safety (§3.2) | NOT_STARTED | |
+| 1.4 | Immediate revocation on suspension/deactivation (§5) | NOT_STARTED | Today an issued access token stays valid up to 15 min |
+| 1.5 | Per-tenant Liquibase with lock and history (§3.4) | NOT_STARTED | |
+| 1.5 | Voice worker and webhooks run per tenant | NOT_STARTED | |
+| 1.6 | Provisioning state machine, idempotent retry (§3.3) | NOT_STARTED | |
+| 1.7 | Retire shared tenant tables, re-seed demo tenant | NOT_STARTED | No existing customer data (confirmed 2026-12-15) |
+| 1.8 | Isolation test suite, 13 cases (§21) | NOT_STARTED | |
+
+## Later phases
+
+| Phase | Area | Status |
+|---|---|---|
+| 2 | Invitations, verification, password reset, lockout, sessions, roles and permissions | NOT_STARTED |
+| 3 | Public registration, onboarding, customer account area | NOT_STARTED |
+| 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | NOT_STARTED |
+| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | NOT_STARTED |
+| 6 | AI Calling Centre phases 3–5 and compliance | NOT_STARTED |
+| 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |
+
+## Known gaps still open
+
+- An access token already issued stays valid for up to 15 minutes after a user or tenant is suspended (fixed in 1.4).
+- Refresh tokens are stored in plain text (Phase 2.4).
+- New users still receive a temporary password by email (Phase 2.1).
+- No login rate limiting or lockout (Phase 2.4).

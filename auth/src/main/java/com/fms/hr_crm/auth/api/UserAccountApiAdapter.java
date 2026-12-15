@@ -1,11 +1,13 @@
 package com.fms.hr_crm.auth.api;
 
 import com.fms.hr_crm.auth.dto.RegisterRequest;
+import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
 import com.fms.hr_crm.auth.service.AuthService;
 import com.fms.hr_crm.common.api.auth.RegisterUserRequest;
 import com.fms.hr_crm.common.api.auth.RegisterUserResponse;
 import com.fms.hr_crm.common.api.auth.ResetPasswordRequest;
+import com.fms.hr_crm.common.api.auth.SetUserStatusRequest;
 import com.fms.hr_crm.common.api.auth.UnlockUserRequest;
 import com.fms.hr_crm.common.api.auth.UserAccountApi;
 import com.fms.hr_crm.common.model.UserRole;
@@ -61,6 +63,12 @@ public class UserAccountApiAdapter implements UserAccountApi {
     public void unlockUser(UnlockUserRequest request) {
         validate(request);
         authService.unlockUser(request.email());
+    }
+
+    @Override
+    public void setUserStatus(SetUserStatusRequest request) {
+        validate(request);
+        authService.setUserStatus(request.userId(), UserStatus.valueOf(request.status()), currentCallerEmail());
     }
 
     private String currentCallerEmail() {

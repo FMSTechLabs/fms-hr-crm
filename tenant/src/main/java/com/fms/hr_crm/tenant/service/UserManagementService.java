@@ -6,6 +6,7 @@ import com.fms.hr_crm.tenant.model.dto.request.UpdateUserRequest;
 import com.fms.hr_crm.tenant.model.dto.response.UserResponse;
 import com.fms.hr_crm.tenant.model.entity.TenantUser;
 import com.fms.hr_crm.tenant.model.enums.TenantUserRole;
+import com.fms.hr_crm.tenant.model.enums.UserStatus;
 import com.fms.hr_crm.tenant.repository.TenantUserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -90,7 +91,10 @@ public class UserManagementService {
         if (request.firstName() != null) user.setFirstName(request.firstName());
         if (request.lastName() != null) user.setLastName(request.lastName());
         if (request.role() != null) user.setRole(request.role());
-        if (request.status() != null) user.setStatus(request.status());
+        if (request.status() != null && request.status() != user.getStatus()) {
+            authProvisionService.syncLoginStatus(user, request.status());
+            user.setStatus(request.status());
+        }
         if (request.teamId() != null) user.setTeamId(request.teamId());
         return UserResponse.from(userRepository.save(user));
     }
@@ -99,6 +103,8 @@ public class UserManagementService {
     public void deleteUser(UUID tenantId, UUID userId) {
         log.info("Deleting user {} for tenant {}", userId, tenantId);
         var user = findOrThrow(tenantId, userId);
+        // Disable the login first: if that fails, the profile stays and nothing is half done.
+        authProvisionService.syncLoginStatus(user, UserStatus.INACTIVE);
         userRepository.delete(user);
     }
 

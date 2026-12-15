@@ -2,6 +2,8 @@ package com.fms.hr_crm.tenant.service;
 
 import com.fms.hr_crm.common.api.auth.UserAccountApi;
 import com.fms.hr_crm.common.api.auth.RegisterUserRequest;
+import com.fms.hr_crm.common.api.auth.SetUserStatusRequest;
+import com.fms.hr_crm.tenant.model.enums.UserStatus;
 import com.fms.hr_crm.common.model.UserType;
 import com.fms.hr_crm.tenant.mapper.RoleMapper;
 import com.fms.hr_crm.tenant.model.entity.TenantUser;
@@ -45,5 +47,16 @@ public class AuthProvisionService {
         return response != null ? response.userId() : null;
     }
 
-
+    /**
+     * Makes the user's login follow their tenant status: anything but ACTIVE blocks login and signs them out.
+     * Does nothing for a profile without a login.
+     */
+    public void syncLoginStatus(TenantUser tenantUser, UserStatus status) {
+        if (tenantUser.getAuthUserId() == null) {
+            log.warn("Tenant user {} has no login to update", tenantUser.getId());
+            return;
+        }
+        log.info("Setting login of {} to {}", tenantUser.getEmail(), status);
+        userAccountApi.setUserStatus(new SetUserStatusRequest(tenantUser.getAuthUserId(), status.name()));
+    }
 }

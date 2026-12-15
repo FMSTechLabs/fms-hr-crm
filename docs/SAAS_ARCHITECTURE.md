@@ -1,0 +1,112 @@
+# SaaS architecture
+
+_Started 2026-12-15 (Phase 1, step 1.1). Each section says whether it is **built** or **target** (designed, not built yet).
+Requirements: `docs/saas/SAAS_REQUIREMENTS.md`. Plan: `DEVELOPMENT_PLAN.md`. Progress: `docs/SAAS_IMPLEMENTATION_STATUS.md`._
+
+## 1. System architecture (built)
+
+One Spring Boot 3.5.4 application (Java 17), a modular monolith:
+
+| Module | Owns |
+|---|---|
+| `common` | Shared enums and the `common.api.*` interfaces modules use to call each other |
+| `auth` | Identity: logins, JWT, refresh tokens, password changes, welcome email |
+| `platform` | Tenants, plans, subscriptions, licences, platform audit, support tools |
+| `tenant` | Tenant CRM (leads, clients, properties, appointments, deals, tasks, notes), tenant users and teams, settings, AI Calling Centre |
+| `lead` | Older recruitment module (API only, not extended) |
+| `app` | The `main` class, configuration, CORS, fallback security, all `@SpringBootTest` tests |
+
+Frontend: React 19 + Vite + TypeScript (`hr-frontend`). Hosting: Render (Docker web service + static site).
+Database: Neon PostgreSQL (one database per environment), H2 for offline work. New capabilities (notifications,
+billing, storage) arrive as new Maven modules, never as separate services.
+
+## 2. Database schema strategy
+
+**Built today: schema per module.** Schemas `auth`, `platform`, `tenant`, `lead`. All tenants share the `tenant`
+schema and are separated by a `tenant_id` column read from the JWT.
+
+**Target: schema per tenant** (Phase 1, steps 1.3–1.7):
+
+| Schema | Contents |
+|---|---|
+| `platform` | Tenants, status history, provisioning runs and steps, tenant schema registry, tenant migration history, plans, plan features, subscriptions, invoices, payments, licence allocations, usage, platform audit, support tickets, feature flags, outbox |
+| `auth` (the identity schema) | Global users (no tenant column), credentials, hashed refresh tokens, sessions, email verifications, password resets, invitations, login history, membership index |
+| `tenant_<n>` | One per tenant: membership profiles, roles, permissions, teams, offices, settings, all CRM records, voice configuration, calls and jobs, notification preferences, tenant audit |
+| `lead` | Unchanged |
+
+The `auth` schema keeps its name (decision Q2 in the plan): renaming a live schema adds risk and no value.
+There is no existing customer data (confirmed 2026-12-15), so the shared `tenant` schema tables are retired and
+the demo tenant is re-seeded into its own schema rather than migrated.
+
+## 3. Tenant isolation (target, Phase 1.4)
+
+1. The JWT filter authenticates the identity. Tokens carry a session id and a membership id, never a schema.
+2. `TenantContextFilter` loads session, membership and tenant status (cached 30 s, evicted on every status change)
+   and rejects the request unless all are ACTIVE.
+3. The schema name comes from the platform tenant registry, is validated against `^tenant_[0-9]{5,10}$`, and is
+   stored in `TenantContext` (ThreadLocal, always cleared in `finally`).
+4. Hibernate `SCHEMA` multi-tenancy over **one shared Hikari pool**. The connection provider sets
+   `search_path` to the tenant schema on borrow and back to an empty schema on release, so a pooled connection can
+   never carry one tenant's schema into another tenant's request; a query without a tenant fails instead of reading
+   the wrong data.
+5. Platform and auth entities keep an explicit `@Table(schema = …)`. Tenant entities have no fixed schema.
+6. Background work (voice job worker, outbox, webhooks, scheduled jobs) runs through `TenantExecutor.runAs(tenant, work)`.
+   Request-supplied tenant ids and schema names are never used for authorization or schema selection.
+
+## 4. Identity architecture
+
+**Built:** one `auth.users` row per login, with `tenant_id`, `role` and `user_type`; BCrypt passwords; access JWT
+(15 min) and refresh tokens (7 days, rotated). **Since step 1.1:** a tenant user's login follows their tenant status
+through `UserAccountApi.setUserStatus` (deleting or suspending a user disables the login and revokes refresh tokens),
+and refresh is refused for any user or tenant that is no longer active.
+
+**Target (1.3, Phase 2):** global identity with normalized email and status, memberships (unique active membership
+per identity and tenant), sessions, invitations with hashed single-use tokens, verification, reset, lockout, MFA-ready.
+
+## 5. Tenant provisioning (target, Phase 1.6)
+
+Recorded state machine `PENDING → PROVISIONING → ACTIVE | FAILED`, then lifecycle states `SUSPENDED`, `DEACTIVATED`,
+`DELETION_PENDING`, `DELETED`. Steps, each idempotent and recorded: allocate number and schema → create schema →
+run tenant changelog under a Postgres advisory lock → seed roles, permissions, settings → owner membership and
+invitation → trial subscription → activation email through the outbox → ACTIVE. Retries resume at the first unfinished
+step and never delete data.
+
+## 6. Authentication (built + target)
+
+Built: `/auth/login`, `/auth/refresh` (rotation, status checks), `/auth/logout`, `/auth/change-password`.
+Target: per-request session check (immediate revocation), switch tenant, revoke sessions, lockout, rate limiting.
+
+**Configuration safety (built, 1.1):** `JwtSecretGuard` stops the app from starting in `preprod` or `prod` when
+`JWT_SECRET` is missing, not Base64, shorter than 256 bits, or equal to the public development key in `application.yaml`.
+
+## 7. Subscription lifecycle and billing (target, Phase 4)
+
+Subscription states TRIAL, ACTIVE, PAST_DUE, GRACE_PERIOD, SUSPENDED, CANCELLED, EXPIRED, independent of tenant
+state. Payments are **manual UPI** for now: the billing page shows a UPI QR for the invoice, the customer enters the
+UTR, a platform admin confirms. The UPI ID is a platform setting. Implemented as `ManualUpiPaymentGateway` behind a
+`PaymentGateway` interface so a gateway can be added later.
+
+## 8. Notifications (target, Phase 5)
+
+A `notification` module with provider-independent email, HTML + text templates, a transactional outbox with retry,
+dead letter and delivery status. Today: welcome email via `@Async` listener after commit (can be lost on restart).
+
+## 9. Files (target, Phase 5)
+
+`StorageProvider` interface with a Supabase Storage adapter: private buckets per environment, tenant id as path
+prefix, signed download URLs, type and size checks, storage counted toward plan limits.
+
+## 10. Security
+
+Built: role checks on every endpoint (401/403), tenant filter from the JWT, per-module error handlers, secrets only
+from environment variables, voice API keys referenced by env var name and never stored. Gaps and fixes are tracked
+in the plan (§1.4) and the status document.
+
+## 11. Deployment
+
+Render: `Dockerfile` (JVM tuned for 512 MB) and `render.yaml` (API + static frontend). Guide: `docs/DEPLOY_RENDER.md`.
+
+## 12. Operational procedures
+
+To be written in Phase 7: tenant migration status and retry, provisioning retry, backup and restore (Neon branches),
+incident and rollback steps.

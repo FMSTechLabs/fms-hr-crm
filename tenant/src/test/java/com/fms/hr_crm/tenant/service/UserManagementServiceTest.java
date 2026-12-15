@@ -3,12 +3,16 @@ package com.fms.hr_crm.tenant.service;
 import com.fms.hr_crm.common.api.tenant.ProvisionTenantUserRequest;
 import com.fms.hr_crm.tenant.model.dto.request.CreateUserRequest;
 import com.fms.hr_crm.tenant.model.entity.TenantUser;
+import com.fms.hr_crm.tenant.model.dto.request.UpdateUserRequest;
 import com.fms.hr_crm.tenant.model.enums.TenantUserRole;
+import com.fms.hr_crm.tenant.model.enums.UserStatus;
+import org.mockito.InOrder;
 import com.fms.hr_crm.tenant.repository.TenantUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,5 +70,56 @@ class UserManagementServiceTest {
         when(repo.existsByAuthUserIdAndTenantId(authId, tenant)).thenReturn(true);
         service.provisionExistingUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN"));
         verify(repo, never()).save(any());
+    }
+
+    private TenantUser existing(UUID id) {
+        var user = TenantUser.builder().tenantId(tenant).authUserId(UUID.randomUUID()).firstName("Ravi").lastName("A")
+                .email("ravi@x.local").role(TenantUserRole.AGENT).status(UserStatus.ACTIVE).build();
+        user.setId(id);
+        when(repo.findByIdAndTenantId(id, tenant)).thenReturn(Optional.of(user));
+        return user;
+    }
+
+    @Test
+    void deleteUserDisablesTheLoginBeforeRemovingTheProfile() {
+        var id = UUID.randomUUID();
+        var user = existing(id);
+
+        service.deleteUser(tenant, id);
+
+        InOrder order = inOrder(auth, repo);
+        order.verify(auth).syncLoginStatus(user, UserStatus.INACTIVE);
+        order.verify(repo).delete(user);
+    }
+
+    @Test
+    void deleteUserKeepsTheProfileWhenTheLoginCannotBeDisabled() {
+        var id = UUID.randomUUID();
+        var user = existing(id);
+        doThrow(new IllegalStateException("auth down")).when(auth).syncLoginStatus(user, UserStatus.INACTIVE);
+
+        assertThatThrownBy(() -> service.deleteUser(tenant, id)).isInstanceOf(IllegalStateException.class);
+        verify(repo, never()).delete(any());
+    }
+
+    @Test
+    void updatingTheStatusAlsoUpdatesTheLogin() {
+        var id = UUID.randomUUID();
+        var user = existing(id);
+
+        service.updateUser(tenant, id, new UpdateUserRequest(null, null, null, UserStatus.SUSPENDED, null));
+
+        verify(auth).syncLoginStatus(user, UserStatus.SUSPENDED);
+        assertThat(user.getStatus()).isEqualTo(UserStatus.SUSPENDED);
+    }
+
+    @Test
+    void updatingOtherFieldsLeavesTheLoginAlone() {
+        var id = UUID.randomUUID();
+        existing(id);
+
+        service.updateUser(tenant, id, new UpdateUserRequest("Ravi", "B", null, UserStatus.ACTIVE, null));
+
+        verify(auth, never()).syncLoginStatus(any(), any());
     }
 }
