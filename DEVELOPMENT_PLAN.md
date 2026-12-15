@@ -168,13 +168,27 @@ support requests, data export request, cancellation request), tenant dashboard f
 ### Phase 4 – Plans, subscriptions, billing (L)
 
 Plans and plan features as data (migrated from today's enum and the licence columns), subscription state machine
-(TRIAL, ACTIVE, PAST_DUE, GRACE_PERIOD, SUSPENDED, CANCELLED, EXPIRED) independent of tenant state, `PaymentGateway`
-interface with a **sandbox adapter** and one real adapter (decision Q1), idempotent webhooks (`payment_events` unique on
-provider event id), invoices with numbering, country-aware tax rules, PDF (OpenPDF), email, history; usage metering
-(daily aggregation + idempotent event counting) and server-side limit enforcement with clear messages; scheduled
-renewal, trial-ending and grace-period jobs.
+(TRIAL, ACTIVE, PAST_DUE, GRACE_PERIOD, SUSPENDED, CANCELLED, EXPIRED) independent of tenant state.
 
-**Done when:** Scenario D passes against the sandbox gateway; real gateway verified in its test mode once keys exist.
+**Payments: manual UPI first (decided by vinay 2026-12-15).** No payment gateway integration for now.
+
+1. Customer picks a plan or a renewal; an invoice is created (status `AWAITING_PAYMENT`).
+2. The billing page shows a **UPI QR code** for the invoice amount: a standard `upi://pay?pa=<UPI ID>&pn=<payee name>&am=<amount>&cu=INR&tn=<invoice no>`
+   link rendered as a QR (works with GPay, PhonePe, Paytm, any bank app), plus the UPI ID as text and an "open in UPI app" link on mobile.
+3. Customer pays in their UPI app, then enters the **UPI transaction id (UTR, 12 digits)**, payment date and optionally a screenshot.
+   The payment becomes `PENDING_VERIFICATION`; the same UTR can't be submitted twice (unique constraint).
+4. Platform finance/admin sees a **Payments to verify** queue, checks the bank statement, and clicks **Confirm** or **Reject** (with reason).
+   Confirm marks the invoice paid, activates or renews the subscription, and emails the receipt; reject notifies the customer.
+5. While a payment is pending verification the subscription is not cut off (grace period applies).
+
+The UPI ID, payee name and the QR on/off switch are **platform settings** (admin screen + env default), not code.
+All of this sits behind the `PaymentGateway` interface as `ManualUpiPaymentGateway`, so Razorpay or Stripe can be added later
+without touching subscription logic. Invoices with numbering, country-aware tax rules (GST for India), PDF (OpenPDF), email,
+history; usage metering (daily aggregation + idempotent event counting) and server-side limit enforcement with clear messages;
+scheduled renewal, trial-ending and grace-period jobs.
+
+**Done when:** Scenario D passes with manual UPI: trial → upgrade → QR shown → UTR submitted → admin confirms → subscription
+active → invoice emailed; duplicate UTR rejected; unconfirmed payment follows the grace-period policy.
 
 ### Phase 5 – Notifications and CRM enhancements (L)
 
@@ -183,7 +197,7 @@ Thymeleaf HTML + text templates, transactional **outbox** with retry, dead lette
 tenant branding, in-app notifications. All account, subscription and CRM emails from the requirements.
 CRM: lead CSV import/export, bulk assign, duplicate detection and merge, activity timeline, Notes screens, client and
 property detail pages, appointment calendar and reminders, deal stages/commission reports, task reminders and filters,
-reports with CSV and Excel export. Document storage abstraction (S3-compatible, decision Q3) with signed URLs, type and
+reports with CSV and Excel export. Document storage abstraction with a **Supabase Storage** adapter (decided 2026-12-15: private buckets per environment, service key only on the backend, tenant id as the path prefix) with signed URLs, type and
 size checks, storage usage counted toward plan limits.
 
 ### Phase 6 – AI Calling Centre completion (M–L)
@@ -208,9 +222,9 @@ final `FUNCTIONALITY.md` and test report.
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | Payment provider | **Razorpay** if most customers pay in INR (call pricing is in ₹), **Stripe** for Singapore/international. The gateway interface allows both; build one real adapter first |
+| Q1 | Payment provider | **Decided 2026-12-15:** manual UPI (QR + customer-entered UTR + admin confirmation), no gateway for now; Razorpay/Stripe can be added behind the same interface later |
 | Q2 | Rename the `auth` schema to `identity`? | **Keep `auth`** as the identity schema and add the new tables there; a rename on a live database buys nothing and adds risk |
-| Q3 | Object storage | **Cloudflare R2** (S3 API, no egress fees) or AWS S3; Render disks are not suitable |
+| Q3 | Object storage | **Decided 2026-12-15: Supabase Storage**, behind `StorageProvider` so it can be swapped |
 | Q4 | Is there real customer data in prod or preprod yet? | **Answered 2026-12-15: no**, so step 1.7 is a re-seed, not a migration |
 | Q5 | Email provider for production | Brevo or Resend over SMTP works today; an API adapter only if you want delivery webhooks |
 | Q6 | Render plan once there are many tenants | Starter (512 MB) is enough for Phase 1–3 testing; plan on Standard (2 GB) before paying customers |
