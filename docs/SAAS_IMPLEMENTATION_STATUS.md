@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-15 (Phase 1, step 1.1). Full test run: 235 tests, 0 failures (`sh ./mvnw test`).
+Last updated: 2026-12-15 (Phase 1, step 1.1b). Full run: 241 tests, 0 failures, line coverage 68.1% (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -15,7 +15,10 @@ Last updated: 2026-12-15 (Phase 1, step 1.1). Full test run: 235 tests, 0 failur
 | 1.1 | Refresh refused for inactive/suspended users and tenants (§5) | TESTED | `AuthServiceUserStatusTest.refreshIsRefusedForAnInactiveUserAndTheTokenStaysRevoked` |
 | 1.1 | No public/weak JWT key in preprod or prod (§16 secrets) | TESTED | `JwtSecretGuardTest` |
 | 1.1 | `docs/SAAS_ARCHITECTURE.md`, this status file | IMPLEMENTED | |
-| 1.1b | CI, coverage floor, ArchUnit module rules, dependency scan | NOT_STARTED | |
+| 1.1b | CI on every PR: backend verify, frontend lint + type check + build, Docker build | BLOCKED | Written as `scripts/ci/github-ci-workflow.yml`; must be copied to `.github/workflows/ci.yml` by someone whose GitHub token has the `workflow` scope |
+| 1.1b | Coverage floor (66% lines, measured 68.1%) | TESTED | `scripts/ci/check-coverage.py` on the merged JaCoCo report |
+| 1.1b | Architecture rules: modules isolated, no field injection, no RestTemplate/WebClient, controllers never return entities | TESTED | `ModuleArchitectureTest` (6 tests) |
+| 1.1b | Dependency vulnerabilities | IMPLEMENTED | Dependabot weekly (Maven, npm, Docker, Actions) + `npm audit --audit-level=high` in CI; fixed 3 high npm advisories (axios, follow-redirects, react-router) with `npm audit fix` |
 | 1.2 | Testcontainers Postgres for integration tests | NOT_STARTED | |
 | 1.3 | Global identity, membership index, sessions (§4.1) | NOT_STARTED | |
 | 1.4 | Tenant context, schema switching, connection safety (§3.2) | NOT_STARTED | |

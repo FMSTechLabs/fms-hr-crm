@@ -131,7 +131,7 @@ built and tested (`./mvnw test`, `npm run build`) before review.
 | Step | Builds | Size |
 |---|---|---|
 | 1.1 | Quick safety fixes: D1 (deleting a tenant user disables the login), D6 (no default JWT secret outside h2/local). Write `docs/SAAS_ARCHITECTURE.md` and `docs/SAAS_IMPLEMENTATION_STATUS.md` | S |
-| 1.1b | Quality gates from §5.3: GitHub Actions CI (backend verify, frontend lint/typecheck/build, Docker build), JaCoCo floor, ArchUnit module rules, OWASP dependency check | S |
+| 1.1b | Quality gates from §5.3: GitHub Actions CI (backend verify, frontend lint/typecheck/build, Docker build), JaCoCo floor, ArchUnit module rules, Dependabot + `npm audit` (OWASP dependency-check skipped: it needs an NVD API key and adds minutes per build) | S |
 | 1.2 | Testcontainers Postgres for integration tests (schema-per-tenant can't be proven on H2 alone); keep H2 for fast tests | S |
 | 1.3 | Identity model: global `users` without tenant, `tenant_membership_index` (unique active membership per user+tenant), `sessions` table, `sid` + membership in the JWT. Old tokens accepted during one release | M |
 | 1.4 | Tenant context: `TenantContext`, `TenantContextFilter` with per-request session/membership/tenant checks and cache eviction, Hibernate schema multi-tenancy, connection provider with `search_path` reset, `TenantExecutor` | M |
@@ -266,7 +266,7 @@ on the provider name in business code.
 | Tests on every PR | Unit tests per service method, `@SpringBootTest` per endpoint, isolation suite on real Postgres (Testcontainers), frontend tests (Vitest + Testing Library) for forms and role-based navigation |
 | CI | GitHub Actions on every PR: `./mvnw verify`, frontend lint + typecheck + tests + build, Docker build; merge blocked if red |
 | Coverage floor | JaCoCo, start at the current level and raise it per phase; new code at least 80% lines on services |
-| Static checks | SpotBugs + Error Prone (or Sonar), OWASP dependency check, `oxlint` and strict TypeScript on the frontend |
+| Static checks | SpotBugs + Error Prone (or Sonar), Dependabot and `npm audit`, `oxlint` and strict TypeScript on the frontend |
 | Architecture rules | ArchUnit tests: no module imports another module's classes, controllers never return entities, tenant entities never declare a fixed schema, no field `@Autowired` |
 | Database safety | Liquibase changes additive only, checked by a test that runs all changelogs on an empty DB and on a copy with data; no raw SQL outside the migration and schema tools |
 | State machines | Tenant, subscription, membership, invitation and call states each have one transition table in code, tested for every allowed and forbidden transition |

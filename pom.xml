@@ -42,6 +42,8 @@
 		<java.version>17</java.version>
 		<spring-cloud.version>2025.0.0</spring-cloud.version>
 		<jjwt.version>0.12.6</jjwt.version>
+		<archunit.version>1.4.1</archunit.version>
+		<jacoco.version>0.8.13</jacoco.version>
 	</properties>
 
 	<dependencyManagement>
@@ -59,6 +61,8 @@
 			<dependency><groupId>com.fms</groupId><artifactId>platform</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>tenant</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>lead</artifactId><version>${project.version}</version></dependency>
+			<!-- Architecture rules in tests -->
+			<dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit</artifactId><version>${archunit.version}</version><scope>test</scope></dependency>
 			<!-- JWT -->
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-api</artifactId><version>${jjwt.version}</version></dependency>
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-impl</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
@@ -144,6 +148,23 @@
 			</plugins>
 		</pluginManagement>
 		<plugins>
+			<!-- Test coverage: per-module reports in target/site/jacoco; the merged report is built in app -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco.version}</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals><goal>prepare-agent</goal></goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>test</phase>
+						<goals><goal>report</goal></goals>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
