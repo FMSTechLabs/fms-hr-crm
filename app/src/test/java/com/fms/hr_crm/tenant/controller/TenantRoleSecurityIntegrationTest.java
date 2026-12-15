@@ -2,19 +2,17 @@ package com.fms.hr_crm.tenant.controller;
 
 import com.fms.hr_crm.common.api.tenant.ProvisionTenantUserRequest;
 import com.fms.hr_crm.common.api.tenant.TenantUserApi;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.annotation.Import;
+import com.fms.hr_crm.support.TestAccess;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.Date;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,24 +23,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("h2")
+@Import(TestAccess.class)
 class TenantRoleSecurityIntegrationTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired TenantUserApi tenantUserApi;
-    @Value("${jwt.secret}") String secret;
+    @Autowired TestAccess access;
 
-    private final UUID tenantId = UUID.randomUUID();
+    private UUID tenantId;
+
+    @BeforeEach
+    void newTenant() {
+        tenantId = access.newTenant();
+    }
 
     private String token(String role) {
-        return "Bearer " + Jwts.builder()
-                .subject(role.toLowerCase() + "@test.local")
-                .claim("userId", UUID.randomUUID().toString())
-                .claim("role", role)
-                .claim("tenantId", tenantId.toString())
-                .claim("userType", "TENANT")
-                .expiration(new Date(System.currentTimeMillis() + 60_000))
-                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret)))
-                .compact();
+        return role.startsWith("PLATFORM_") ? access.platformUser(role).bearer() : access.bearer(role, tenantId);
     }
 
     @Test

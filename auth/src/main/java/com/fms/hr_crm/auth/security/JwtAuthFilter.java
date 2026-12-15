@@ -1,11 +1,11 @@
 package com.fms.hr_crm.auth.security;
 
-import com.fms.hr_crm.auth.repository.UserRepository;
-import com.fms.hr_crm.auth.service.JwtService;
+import com.fms.hr_crm.common.security.AccessTokenVerifier;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -17,51 +17,27 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Extracts Bearer JWT from Authorization header and populates the security context.
- * The JWT subject is the user's email address.
+ * Checks the bearer token with {@link AccessTokenVerifier} (signature, expiry, live session, active user, membership
+ * and tenant) and puts the user's email in the security context as the principal.
  */
 @Component
+@RequiredArgsConstructor
 @Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    private final JwtService jwtService;
-    private final UserRepository userRepository;
-
-    public JwtAuthFilter(JwtService jwtService, UserRepository userRepository) {
-        this.jwtService = jwtService;
-        this.userRepository = userRepository;
-    }
+    private final AccessTokenVerifier accessTokenVerifier;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-
-        var authHeader = request.getHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            filterChain.doFilter(request, response);
-            return;
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            accessTokenVerifier.verify(request.getHeader("Authorization")).ifPresent(token -> {
+                SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                        token.email(), null, List.of(new SimpleGrantedAuthority("ROLE_" + token.role()))));
+                log.debug("Authenticated {} ({}) from JWT", token.email(), token.role());
+            });
         }
-
-        var token = authHeader.substring(7);
-        try {
-            var email = jwtService.extractEmail(token);
-            if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                userRepository.findByEmail(email).ifPresent(user -> {
-                    if (user.getStatus().name().equals("ACTIVE")) {
-                        var auth = new UsernamePasswordAuthenticationToken(
-                                email, null,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
-                        );
-                        SecurityContextHolder.getContext().setAuthentication(auth);
-                        log.debug("Authenticated {} ({}) from JWT", email, user.getRole());
-                    }
-                });
-            }
-        } catch (Exception e) {
-            log.debug("JWT validation failed: {}", e.getMessage());
-        }
-
         filterChain.doFilter(request, response);
     }
 }

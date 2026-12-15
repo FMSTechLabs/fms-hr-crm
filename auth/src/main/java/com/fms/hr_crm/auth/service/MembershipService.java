@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.service;
 
+import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.entity.MembershipStatus;
 import com.fms.hr_crm.auth.entity.TenantMembership;
 import com.fms.hr_crm.auth.entity.User;
@@ -24,6 +25,7 @@ import java.util.Optional;
 public class MembershipService {
 
     private final TenantMembershipRepository membershipRepository;
+    private final SessionAccessCache accessCache;
 
     /**
      * Returns the membership of a tenant user in their tenant, creating it if it does not exist yet
@@ -61,6 +63,7 @@ public class MembershipService {
                 membership.setActivatedAt(LocalDateTime.now());
             }
             membershipRepository.save(membership);
+            accessCache.evictUser(user.getId());
             log.info("Membership of {} in tenant {} is now {}", user.getEmail(), membership.getTenantId(), status);
         });
     }

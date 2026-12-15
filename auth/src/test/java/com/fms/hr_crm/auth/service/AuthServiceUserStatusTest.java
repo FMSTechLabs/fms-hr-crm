@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.service;
 
+import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.entity.MembershipStatus;
 import com.fms.hr_crm.auth.entity.RefreshToken;
 import com.fms.hr_crm.auth.entity.SessionRevokeReason;
@@ -38,10 +39,12 @@ class AuthServiceUserStatusTest {
     private final UUID tenantA = UUID.randomUUID();
     private final UUID tenantB = UUID.randomUUID();
 
+    private final SessionAccessCache accessCache = mock(SessionAccessCache.class);
+
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, refreshTokenRepository, mock(JwtService.class),
-                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), mock(ApplicationEventPublisher.class), membershipService, sessionService, 7, true);
+                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), mock(ApplicationEventPublisher.class), membershipService, sessionService, accessCache, 7, true);
     }
 
     private User user(String email, UserRole role, UserType type, UUID tenantId) {
@@ -68,6 +71,7 @@ class AuthServiceUserStatusTest {
         verify(userRepository).save(agent);
         verify(sessionService).revokeAll(agent.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
         verify(membershipService).setStatus(agent, MembershipStatus.DEACTIVATED);
+        verify(accessCache).evictUser(agent.getId());
     }
 
     @Test
@@ -80,6 +84,7 @@ class AuthServiceUserStatusTest {
 
         assertThat(agent.getStatus()).isEqualTo(UserStatus.ACTIVE);
         verify(sessionService, never()).revokeAll(any(), any());
+        verify(accessCache).evictUser(agent.getId());
     }
 
     @Test

@@ -71,7 +71,7 @@ and refresh is refused for any user or tenant that is no longer active.
   carry `sid` (session) and `mid` (membership); refresh tokens belong to a session and rotate inside it.
   Logout ends that session only; password change or reset and disabling the account end all of them.
 
-**Still to build:** per-request session check (1.4), invitations with hashed single-use tokens, verification,
+**Still to build:** invitations with hashed single-use tokens, verification,
 reset, lockout and MFA (Phase 2).
 
 ## 5. Tenant provisioning (target, Phase 1.6)
@@ -85,7 +85,16 @@ step and never delete data.
 ## 6. Authentication (built + target)
 
 Built: `/auth/login`, `/auth/refresh` (rotation, status checks), `/auth/logout`, `/auth/change-password`.
-Target: per-request session check (immediate revocation), switch tenant, revoke sessions, lockout, rate limiting.
+Target: switch tenant, revoke sessions from a UI, lockout, rate limiting.
+
+**Per-request access check (built, 1.4a):** every module's `JwtAuthFilter` delegates to
+`common.security.AccessTokenVerifier`. It checks the signature and expiry, requires a `sid` claim, and asks auth through
+`SessionAccessApi` whether that session still grants access: session open and unexpired, user ACTIVE, membership ACTIVE,
+tenant ACTIVE or TRIAL. Anything unknown means no. Answers are cached for `auth.session-check.cache-seconds` (default 10)
+in `SessionAccessCache`, which is cleared at once (and again after commit) by logout, password change or reset, user or
+membership status changes, and `TenantStatusChangedEvent` from the platform module. So logout or suspension locks the
+user out on their next request, not when the 15-minute token runs out. The cache is in process, which fits the single
+app instance; more instances would need a shared cache or a broadcast.
 
 **Configuration safety (built, 1.1):** `JwtSecretGuard` stops the app from starting in `preprod` or `prod` when
 `JWT_SECRET` is missing, not Base64, shorter than 256 bits, or equal to the public development key in `application.yaml`.

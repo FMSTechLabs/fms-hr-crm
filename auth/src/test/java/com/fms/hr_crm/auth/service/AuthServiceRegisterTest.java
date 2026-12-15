@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.service;
 
+import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.dto.RegisterRequest;
 import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserType;
@@ -38,7 +39,7 @@ class AuthServiceRegisterTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, mock(RefreshTokenRepository.class), mock(JwtService.class),
-                passwordEncoder, mock(TenantDirectoryApi.class), eventPublisher, membershipService, sessionService, 7, true);
+                passwordEncoder, mock(TenantDirectoryApi.class), eventPublisher, membershipService, sessionService, mock(SessionAccessCache.class), 7, true);
         when(passwordEncoder.encode(any())).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
@@ -133,7 +134,7 @@ class AuthServiceRegisterTest {
     @Test
     void newUserKeepsPasswordWhenNotForced() {
         authService = new AuthService(userRepository, mock(RefreshTokenRepository.class), mock(JwtService.class),
-                passwordEncoder, mock(TenantDirectoryApi.class), eventPublisher, membershipService, sessionService, 7, false);
+                passwordEncoder, mock(TenantDirectoryApi.class), eventPublisher, membershipService, sessionService, mock(SessionAccessCache.class), 7, false);
         caller("owner@x.local", UserRole.PLATFORM_ADMIN, null);
         authService.register(request(UserRole.TENANT_ADMIN, UserType.TENANT, tenantA), "owner@x.local");
 

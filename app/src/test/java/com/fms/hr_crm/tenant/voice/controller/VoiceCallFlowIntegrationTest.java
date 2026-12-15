@@ -10,7 +10,7 @@ import com.fms.hr_crm.tenant.voice.repository.VoiceCallRepository;
 import com.fms.hr_crm.tenant.voice.repository.VoiceJobRepository;
 import com.fms.hr_crm.tenant.voice.service.VoiceProviderConfigService;
 import com.fms.hr_crm.tenant.voice.support.MutableClock;
-import com.fms.hr_crm.tenant.voice.support.TestJwt;
+import com.fms.hr_crm.support.TestAccess;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(VoiceCallFlowIntegrationTest.ClockConfig.class)
+@Import({VoiceCallFlowIntegrationTest.ClockConfig.class, TestAccess.class})
 class VoiceCallFlowIntegrationTest {
 
     private static final String CALLS = "/api/tenant/voice/calls";
@@ -68,16 +68,23 @@ class VoiceCallFlowIntegrationTest {
     @Autowired private VoiceJobRepository jobRepository;
     @Autowired private MockVoiceProviderAdapter mockAdapter;
     @Autowired private VoiceProviderConfigService configService;
+    @Autowired private TestAccess access;
 
-    private final UUID tenant = UUID.randomUUID();
-    private final UUID agentId = UUID.randomUUID();
-    private final String admin = TestJwt.bearer("TENANT_ADMIN", tenant);
-    private final String agent = TestJwt.bearer("TENANT_AGENT", tenant, agentId);
-    private final String otherAgent = TestJwt.bearer("TENANT_AGENT", tenant, UUID.randomUUID());
+    private UUID tenant;
+    private UUID agentId;
+    private String admin;
+    private String agent;
+    private String otherAgent;
     private String configId;
 
     @BeforeEach
     void setUp() throws Exception {
+        tenant = access.newTenant();
+        admin = access.bearer("TENANT_ADMIN", tenant);
+        var agentLogin = access.tenantUser("TENANT_AGENT", tenant);
+        agentId = agentLogin.userId();
+        agent = agentLogin.bearer();
+        otherAgent = access.bearer("TENANT_AGENT", tenant);
         var result = mvc.perform(post("/api/tenant/voice/providers").header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"name":"Sandbox","providerType":"MOCK","webhookSecretRef":"VOICE_TEST_WEBHOOK_SECRET",
@@ -211,13 +218,13 @@ class VoiceCallFlowIntegrationTest {
     void enforcesWhoMayCallWhom() throws Exception {
         var othersLead = lead("9876543212", UUID.randomUUID());
         mvc.perform(startCall(agent, othersLead)).andExpect(status().isForbidden());
-        mvc.perform(startCall(TestJwt.bearer("TENANT_VIEWER", tenant), othersLead)).andExpect(status().isForbidden());
+        mvc.perform(startCall(access.bearer("TENANT_VIEWER", tenant), othersLead)).andExpect(status().isForbidden());
         mvc.perform(post(CALLS).contentType(MediaType.APPLICATION_JSON).content("{\"leadId\":\"" + othersLead + "\"}"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(startCall(admin, lead("12345", null)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("phone")));
         mvc.perform(startCall(admin, UUID.randomUUID())).andExpect(status().isNotFound());
-        mvc.perform(startCall(TestJwt.bearer("TENANT_ADMIN", UUID.randomUUID()), othersLead)).andExpect(status().isNotFound());
+        mvc.perform(startCall(access.bearer("TENANT_ADMIN", access.newTenant()), othersLead)).andExpect(status().isNotFound());
     }
 
     @Test

@@ -17,7 +17,7 @@ import java.util.UUID;
 /**
  * Seeds users on first startup, only while the users table is empty.
  * <ul>
- *   <li>{@code app.seed.demo-users=true} (local, h2): the demo owner, tenant admin and agent.</li>
+ *   <li>{@code app.seed.demo-users=true} (local, h2): the demo platform owner (the platform module adds the demo tenant).</li>
  *   <li>otherwise (preprod, prod): one platform admin from {@code BOOTSTRAP_ADMIN_EMAIL} /
  *       {@code BOOTSTRAP_ADMIN_PASSWORD}, who must change the password on first login.</li>
  * </ul>
@@ -59,9 +59,8 @@ public class DataInitializer implements ApplicationRunner {
 
     private void seedDemoUsers() {
         createUser("owner@hrcrm.local", "Owner123!", "Platform", "Owner", UserRole.PLATFORM_ADMIN, UserType.PLATFORM, null);
-        createUser("admin@demo.local", "Admin123!", "Tenant", "Admin", UserRole.TENANT_ADMIN, UserType.TENANT, UUID.randomUUID());
-        createUser("recruiter@demo.local", "Admin123!", "John", "Doe", UserRole.TENANT_AGENT, UserType.TENANT, UUID.randomUUID());
-        log.warn("Seeded demo users — for local development only");
+        // The demo tenant and its users are created by the platform module (DemoTenantSeeder), inside a real tenant
+        log.warn("Seeded demo platform owner — for local development only");
     }
 
     private void seedBootstrapAdmin() {

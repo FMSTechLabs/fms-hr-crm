@@ -3,19 +3,16 @@ package com.fms.hr_crm.platform.controller;
 import com.fms.hr_crm.platform.model.entity.Tenant;
 import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.repository.TenantRepository;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Import;
+import com.fms.hr_crm.support.TestAccess;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.Date;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,22 +24,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("h2")
+@Import(TestAccess.class)
 class PlatformSecurityIntegrationTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired TenantRepository tenantRepository;
     @Autowired TenantDirectoryApi tenantDirectoryApi;
-    @Value("${jwt.secret}") String secret;
+    @Autowired TestAccess access;
 
     private String token(String role, String userType, UUID tenantId) {
-        var builder = Jwts.builder()
-                .subject(role.toLowerCase() + "@test.local")
-                .claim("userId", UUID.randomUUID().toString())
-                .claim("role", role)
-                .claim("userType", userType)
-                .expiration(new Date(System.currentTimeMillis() + 60_000));
-        if (tenantId != null) builder.claim("tenantId", tenantId.toString());
-        return "Bearer " + builder.signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret))).compact();
+        return "PLATFORM".equals(userType) ? access.platformUser(role).bearer() : access.bearer(role, tenantId);
     }
 
     @Test
@@ -52,7 +43,7 @@ class PlatformSecurityIntegrationTest {
 
     @Test
     void tenantUserCannotReadPlatformApi() throws Exception {
-        mockMvc.perform(get("/api/platform/tenants").header("Authorization", token("TENANT_ADMIN", "TENANT", UUID.randomUUID())))
+        mockMvc.perform(get("/api/platform/tenants").header("Authorization", token("TENANT_ADMIN", "TENANT", access.newTenant())))
                 .andExpect(status().isForbidden());
     }
 

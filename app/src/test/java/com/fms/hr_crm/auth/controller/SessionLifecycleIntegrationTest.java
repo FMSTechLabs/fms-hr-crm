@@ -20,12 +20,15 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Identity, memberships and sessions (SaaS Phase 1.3) on PostgreSQL: each login is a session carried in the token,
- * logout ends only that session, a password change ends all of them, and tenant users get a membership.
+ * Identity, memberships and sessions (SaaS Phase 1.3, 1.4a) on PostgreSQL: each login is a session carried in the
+ * token, logout ends only that session, a password change ends all of them, tenant users get a membership, and every
+ * request re-checks the session, so logout and tenant suspension lock users out at once.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -43,18 +46,50 @@ class SessionLifecycleIntegrationTest {
     @Autowired JdbcTemplate jdbc;
 
     private String adminEmail;
+    private String ownerToken;
+    private String tenantId;
 
     @BeforeEach
     void createTenant() throws Exception {
         var suffix = UUID.randomUUID().toString().substring(0, 8);
         adminEmail = "admin-" + suffix + "@sessions.local";
-        var ownerToken = "Bearer " + json(login(OWNER_EMAIL, OWNER_PASSWORD).andExpect(status().isOk())).get("accessToken").asText();
-        mockMvc.perform(post("/api/platform/tenants").header("Authorization", ownerToken)
+        ownerToken = "Bearer " + json(login(OWNER_EMAIL, OWNER_PASSWORD).andExpect(status().isOk())).get("accessToken").asText();
+        var created = mockMvc.perform(post("/api/platform/tenants").header("Authorization", ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("name", "Sessions " + suffix, "plan", "STARTER",
                                 "adminEmail", adminEmail, "adminFirstName", "Ada", "adminLastName", "Admin",
                                 "adminPassword", TEST_PASSWORD))))
                 .andExpect(status().isCreated());
+        tenantId = json(created).get("id").asText();
+        mockMvc.perform(put("/api/platform/tenants/" + tenantId + "/activate").header("Authorization", ownerToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutLocksTheAccessTokenOutAtOnce() throws Exception {
+        var login = json(login(adminEmail, TEST_PASSWORD).andExpect(status().isOk()));
+        var bearer = "Bearer " + login.get("accessToken").asText();
+        mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", bearer)).andExpect(status().isOk());
+
+        mockMvc.perform(post("/auth/logout").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("refreshToken", login.get("refreshToken").asText()))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void suspendingTheTenantLocksSignedInUsersOutAtOnce() throws Exception {
+        var bearer = "Bearer " + json(login(adminEmail, TEST_PASSWORD).andExpect(status().isOk())).get("accessToken").asText();
+        mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", bearer)).andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/platform/tenants/" + tenantId + "/suspend").header("Authorization", ownerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+
+        mockMvc.perform(put("/api/platform/tenants/" + tenantId + "/activate").header("Authorization", ownerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", bearer)).andExpect(status().isOk());
     }
 
     @Test

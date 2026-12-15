@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.service;
 
+import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.dto.*;
 import com.fms.hr_crm.auth.entity.MembershipStatus;
 import com.fms.hr_crm.auth.entity.RefreshToken;
@@ -44,6 +45,7 @@ public class AuthService {
     private final ApplicationEventPublisher eventPublisher;
     private final MembershipService membershipService;
     private final SessionService sessionService;
+    private final SessionAccessCache accessCache;
     private final long refreshTokenExpirationDays;
     private final boolean forcePasswordChange;
 
@@ -56,6 +58,7 @@ public class AuthService {
             ApplicationEventPublisher eventPublisher,
             MembershipService membershipService,
             SessionService sessionService,
+            SessionAccessCache accessCache,
             @Value("${auth.refresh-token.expiration-days:7}") long refreshTokenExpirationDays,
             @Value("${auth.users.force-password-change:true}") boolean forcePasswordChange) {
         this.userRepository = userRepository;
@@ -66,6 +69,7 @@ public class AuthService {
         this.eventPublisher = eventPublisher;
         this.membershipService = membershipService;
         this.sessionService = sessionService;
+        this.accessCache = accessCache;
         this.refreshTokenExpirationDays = refreshTokenExpirationDays;
         this.forcePasswordChange = forcePasswordChange;
     }
@@ -277,6 +281,7 @@ public class AuthService {
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
         membershipService.setStatus(user, MembershipStatus.ACTIVE);
+        accessCache.evictUser(user.getId());
         log.info("Admin unlocked user {}", email);
     }
 
@@ -297,6 +302,7 @@ public class AuthService {
         user.setStatus(status);
         userRepository.save(user);
         membershipService.setStatus(user, MembershipStatus.fromUserStatus(status));
+        accessCache.evictUser(user.getId());
         if (status != UserStatus.ACTIVE) {
             sessionService.revokeAll(user.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
         }

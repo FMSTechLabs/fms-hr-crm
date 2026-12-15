@@ -1,10 +1,9 @@
 package com.fms.hr_crm.tenant.controller;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import com.fms.hr_crm.support.TestAccess;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
@@ -13,8 +12,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.Date;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,24 +21,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("h2")
+@Import(TestAccess.class)
 class ForbiddenStatusIntegrationTest {
 
     @LocalServerPort int port;
-    @Value("${jwt.secret}") String secret;
+    @Autowired TestAccess access;
 
     @Test
     void agentCallingAdminApiGets403() throws Exception {
-        var token = Jwts.builder()
-                .subject("agent@test.local")
-                .claim("userId", UUID.randomUUID().toString())
-                .claim("role", "TENANT_AGENT")
-                .claim("tenantId", UUID.randomUUID().toString())
-                .claim("userType", "TENANT")
-                .expiration(new Date(System.currentTimeMillis() + 60_000))
-                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret)))
-                .compact();
+        var bearer = access.bearer("TENANT_AGENT", access.newTenant());
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/tenant/admin/users"))
-                .header("Authorization", "Bearer " + token).GET().build();
+                .header("Authorization", bearer).GET().build();
         var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding());
         assertThat(response.statusCode()).isEqualTo(403);
     }

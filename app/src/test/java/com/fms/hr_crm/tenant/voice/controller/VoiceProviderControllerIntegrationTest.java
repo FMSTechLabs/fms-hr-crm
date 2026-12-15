@@ -1,6 +1,8 @@
 package com.fms.hr_crm.tenant.voice.controller;
 
-import com.fms.hr_crm.tenant.voice.support.TestJwt;
+import com.fms.hr_crm.support.TestAccess;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -18,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(TestAccess.class)
 class VoiceProviderControllerIntegrationTest {
 
     private static final String BASE = "/api/tenant/voice/providers";
@@ -25,8 +28,17 @@ class VoiceProviderControllerIntegrationTest {
     @Autowired
     private MockMvc mvc;
 
-    private final UUID tenant = UUID.randomUUID();
-    private final String admin = TestJwt.bearer("TENANT_ADMIN", tenant);
+    @Autowired
+    private TestAccess access;
+
+    private UUID tenant;
+    private String admin;
+
+    @BeforeEach
+    void signIn() {
+        tenant = access.newTenant();
+        admin = access.bearer("TENANT_ADMIN", tenant);
+    }
 
     private String createSandboxConfig(String auth, String name) throws Exception {
         var body = """
@@ -111,11 +123,11 @@ class VoiceProviderControllerIntegrationTest {
 
     @Test
     void nonAdminsGet403AndAnonymousUsersGet401() throws Exception {
-        mvc.perform(get(BASE).header("Authorization", TestJwt.bearer("TENANT_AGENT", tenant)))
+        mvc.perform(get(BASE).header("Authorization", access.bearer("TENANT_AGENT", tenant)))
                 .andExpect(status().isForbidden());
-        mvc.perform(get(BASE + "/types").header("Authorization", TestJwt.bearer("TENANT_VIEWER", tenant)))
+        mvc.perform(get(BASE + "/types").header("Authorization", access.bearer("TENANT_VIEWER", tenant)))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(BASE).header("Authorization", TestJwt.bearer("TENANT_AGENT", tenant))
+        mvc.perform(post(BASE).header("Authorization", access.bearer("TENANT_AGENT", tenant))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\",\"providerType\":\"MOCK\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(get(BASE)).andExpect(status().isUnauthorized());
@@ -124,7 +136,7 @@ class VoiceProviderControllerIntegrationTest {
     @Test
     void tenantsCannotSeeEachOthersConfigurations() throws Exception {
         var id = createSandboxConfig(admin, "Private");
-        var otherAdmin = TestJwt.bearer("TENANT_ADMIN", UUID.randomUUID());
+        var otherAdmin = access.bearer("TENANT_ADMIN", access.newTenant());
 
         mvc.perform(get(BASE + "/" + id).header("Authorization", otherAdmin)).andExpect(status().isNotFound());
         mvc.perform(delete(BASE + "/" + id).header("Authorization", otherAdmin)).andExpect(status().isNotFound());

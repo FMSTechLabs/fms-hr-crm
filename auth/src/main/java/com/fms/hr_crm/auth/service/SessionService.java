@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.service;
 
+import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.dto.ClientInfo;
 import com.fms.hr_crm.auth.entity.SessionRevokeReason;
 import com.fms.hr_crm.auth.entity.TenantMembership;
@@ -29,21 +30,25 @@ public class SessionService {
 
     private final UserSessionRepository sessionRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final SessionAccessCache accessCache;
     private final long sessionDays;
     private final Clock clock;
 
     @Autowired   // two constructors: this one is Spring's; the other is for tests with a fixed clock
     public SessionService(UserSessionRepository sessionRepository,
                           RefreshTokenRepository refreshTokenRepository,
+                          SessionAccessCache accessCache,
                           @Value("${auth.refresh-token.expiration-days:7}") long sessionDays,
                           ObjectProvider<Clock> clock) {
-        this(sessionRepository, refreshTokenRepository, sessionDays, clock.getIfAvailable(Clock::systemDefaultZone));
+        this(sessionRepository, refreshTokenRepository, accessCache, sessionDays,
+                clock.getIfAvailable(Clock::systemDefaultZone));
     }
 
     SessionService(UserSessionRepository sessionRepository, RefreshTokenRepository refreshTokenRepository,
-                   long sessionDays, Clock clock) {
+                   SessionAccessCache accessCache, long sessionDays, Clock clock) {
         this.sessionRepository = sessionRepository;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.accessCache = accessCache;
         this.sessionDays = sessionDays;
         this.clock = clock;
     }
@@ -88,6 +93,7 @@ public class SessionService {
             log.info("Session {} of user {} ended ({})", sessionId, session.getUserId(), reason);
         });
         refreshTokenRepository.revokeAllBySessionId(sessionId);
+        accessCache.evictSession(sessionId);
     }
 
     /** Ends every session of a user and all their refresh tokens (sign out everywhere). */
@@ -95,6 +101,7 @@ public class SessionService {
     public void revokeAll(UUID userId, SessionRevokeReason reason) {
         int ended = sessionRepository.revokeAllByUserId(userId, reason, LocalDateTime.now(clock));
         refreshTokenRepository.revokeAllByUserId(userId);
+        accessCache.evictUser(userId);
         log.info("Ended {} session(s) of user {} ({})", ended, userId, reason);
     }
 }

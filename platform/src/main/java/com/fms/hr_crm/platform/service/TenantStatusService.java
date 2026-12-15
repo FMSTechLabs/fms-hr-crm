@@ -1,5 +1,6 @@
 package com.fms.hr_crm.platform.service;
 
+import com.fms.hr_crm.common.event.TenantStatusChangedEvent;
 import com.fms.hr_crm.platform.event.PlatformAuditEvent;
 import com.fms.hr_crm.platform.mapper.TenantMapper;
 import com.fms.hr_crm.platform.model.dto.TenantResponse;
@@ -67,6 +68,7 @@ public class TenantStatusService {
 
         log.info("Tenant {} ('{}') status changed: {} → {}", id, tenant.getName(), tenant.getStatus(), newStatus);
 
+        publisher.publishEvent(new TenantStatusChangedEvent(id, newStatus.name()));
         publisher.publishEvent(new PlatformAuditEvent(this, id, actor, auditAction,
                 "Tenant '" + tenant.getName() + "' → " + newStatus.name()));
 

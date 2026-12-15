@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-15 (Phase 1, step 1.3). Full run: 260 tests, 0 failures, line coverage 69.7% (`./mvnw verify`).
+Last updated: 2026-12-15 (Phase 1, step 1.4a). Full run: 284 tests, 0 failures, line coverage 70.3% (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -25,7 +25,8 @@ Last updated: 2026-12-15 (Phase 1, step 1.3). Full run: 260 tests, 0 failures, l
 | 1.3 | Login sessions: one per device, IP and user agent, token carries `sid` and `mid`; refresh rotates inside the session (§5) | TESTED | `SessionServiceTest`, `SessionLifecycleIntegrationTest.refreshKeepsTheSameSession`; changelog 005 |
 | 1.3 | Logout ends only that device; password change or reset and account disable end every session (§4.4, §5) | TESTED | `SessionLifecycleIntegrationTest.logoutEndsOnlyThatDevicesSession`, `.changingThePasswordEndsEverySession` |
 | 1.4 | Tenant context, schema switching, connection safety (§3.2) | NOT_STARTED | |
-| 1.4 | Immediate revocation on suspension/deactivation (§5) | NOT_STARTED | Today an issued access token stays valid up to 15 min |
+| 1.4a | Immediate revocation: every request checks the token's session, the user, the membership and the tenant (ACTIVE or TRIAL), in one shared `AccessTokenVerifier` used by all four modules; a 10-second cache is cleared by every logout, password change, status change and tenant suspension; tokens without a session are refused (§5) | TESTED | `AccessTokenVerifierTest`, `SessionAccessServiceTest`, `SessionAccessCacheTest`, `SessionLifecycleIntegrationTest.logoutLocksTheAccessTokenOutAtOnce`, `.suspendingTheTenantLocksSignedInUsersOutAtOnce` |
+| 1.4a | Demo tenant: local and test runs seed a real active "Demo Agency" tenant with admin@demo.local and recruiter@demo.local (they used to point at tenants that didn't exist) | TESTED | `DemoTenantSeederTest`, `AuthSecurityIntegrationTest` |
 | 1.5 | Per-tenant Liquibase with lock and history (§3.4) | NOT_STARTED | |
 | 1.5 | Voice worker and webhooks run per tenant | NOT_STARTED | |
 | 1.6 | Provisioning state machine, idempotent retry (§3.3) | NOT_STARTED | |
@@ -45,7 +46,6 @@ Last updated: 2026-12-15 (Phase 1, step 1.3). Full run: 260 tests, 0 failures, l
 
 ## Known gaps still open
 
-- An access token already issued stays valid for up to 15 minutes after a user or tenant is suspended (fixed in 1.4).
 - Refresh tokens are stored in plain text (Phase 2.4).
 - New users still receive a temporary password by email (Phase 2.1).
 - No login rate limiting or lockout (Phase 2.4).

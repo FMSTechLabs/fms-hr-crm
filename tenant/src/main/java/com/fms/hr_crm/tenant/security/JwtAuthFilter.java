@@ -1,69 +1,42 @@
 package com.fms.hr_crm.tenant.security;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import com.fms.hr_crm.common.security.AccessTokenVerifier;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import javax.crypto.SecretKey;
 import java.io.IOException;
 import java.util.List;
-import java.util.UUID;
 
+/**
+ * Checks the bearer token with {@link AccessTokenVerifier} (signature, expiry and a live session) and stores a
+ * {@link TenantUser} principal. The tenant id always comes from the verified token, never from the request.
+ */
 @Component
+@RequiredArgsConstructor
 @Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-    private final SecretKey secretKey;
-
-    public JwtAuthFilter(@Value("${jwt.secret}") String base64Secret) {
-        this.secretKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
-    }
+    private final AccessTokenVerifier accessTokenVerifier;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        var authHeader = request.getHeader("Authorization");
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            try {
-                Claims claims = Jwts.parser()
-                        .verifyWith(secretKey)
-                        .build()
-                        .parseSignedClaims(authHeader.substring(7))
-                        .getPayload();
-
-                var userIdStr   = claims.get("userId",   String.class);
-                var tenantIdStr = claims.get("tenantId", String.class);
-                var contextUser = new TenantUser(
-                        userIdStr   != null ? UUID.fromString(userIdStr)   : null,
-                        claims.getSubject(),
-                        claims.get("role",     String.class),
-                        tenantIdStr != null ? UUID.fromString(tenantIdStr) : null,
-                        claims.get("userType", String.class)
-                );
-
-                var auth = new UsernamePasswordAuthenticationToken(
-                        contextUser, null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + contextUser.getRole()))
-                );
-                SecurityContextHolder.getContext().setAuthentication(auth);
-                log.debug("Authenticated: {} ({})", contextUser.getEmail(), contextUser.getRole());
-            } catch (Exception e) {
-                log.debug("JWT validation failed: {}", e.getMessage());
-            }
-        }
+        accessTokenVerifier.verify(request.getHeader("Authorization")).ifPresent(token -> {
+            var contextUser = new TenantUser(token.userId(), token.email(), token.role(), token.tenantId(), token.userType());
+            SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                    contextUser, null, List.of(new SimpleGrantedAuthority("ROLE_" + contextUser.getRole()))));
+            log.debug("Authenticated: {} ({})", contextUser.getEmail(), contextUser.getRole());
+        });
         chain.doFilter(request, response);
     }
 }

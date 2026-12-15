@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.service;
 
+import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.dto.ClientInfo;
 import com.fms.hr_crm.auth.entity.SessionRevokeReason;
 import com.fms.hr_crm.auth.entity.TenantMembership;
@@ -27,8 +28,9 @@ class SessionServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-15T10:00:00Z");
     private final UserSessionRepository sessions = mock(UserSessionRepository.class);
     private final RefreshTokenRepository refreshTokens = mock(RefreshTokenRepository.class);
+    private final SessionAccessCache accessCache = mock(SessionAccessCache.class);
     private final SessionService service =
-            new SessionService(sessions, refreshTokens, 7, Clock.fixed(NOW, ZoneOffset.UTC));
+            new SessionService(sessions, refreshTokens, accessCache, 7, Clock.fixed(NOW, ZoneOffset.UTC));
     private final LocalDateTime now = LocalDateTime.ofInstant(NOW, ZoneOffset.UTC);
 
     @BeforeEach
@@ -82,6 +84,7 @@ class SessionServiceTest {
         assertThat(live.getRevokedAt()).isEqualTo(now);
         assertThat(live.getRevokeReason()).isEqualTo(SessionRevokeReason.LOGOUT);
         verify(refreshTokens).revokeAllBySessionId(live.getId());
+        verify(accessCache).evictSession(live.getId());
     }
 
     @Test
@@ -101,6 +104,7 @@ class SessionServiceTest {
         service.revokeAll(userId, SessionRevokeReason.PASSWORD_RESET);
         verify(sessions).revokeAllByUserId(eq(userId), eq(SessionRevokeReason.PASSWORD_RESET), eq(now));
         verify(refreshTokens).revokeAllByUserId(userId);
+        verify(accessCache).evictUser(userId);
     }
 
     private UserSession session(LocalDateTime expiresAt) {

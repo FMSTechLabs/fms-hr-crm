@@ -118,6 +118,7 @@ public class TenantService {
                 "Tenant '" + tenant.getName() + "' permanently deleted"));
 
         tenantRepository.delete(tenant);
+        publisher.publishEvent(new com.fms.hr_crm.common.event.TenantStatusChangedEvent(id, "DELETED"));
         log.info("Tenant {} ('{}') permanently deleted", id, tenant.getName());
     }
 }

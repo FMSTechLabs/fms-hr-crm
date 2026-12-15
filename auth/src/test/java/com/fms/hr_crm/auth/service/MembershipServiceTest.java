@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.service;
 
+import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.entity.MembershipStatus;
 import com.fms.hr_crm.auth.entity.TenantMembership;
 import com.fms.hr_crm.auth.entity.User;
@@ -21,8 +22,9 @@ import static org.mockito.Mockito.*;
 
 class MembershipServiceTest {
 
+    private final SessionAccessCache accessCache = mock(SessionAccessCache.class);
     private final TenantMembershipRepository repository = mock(TenantMembershipRepository.class);
-    private final MembershipService service = new MembershipService(repository);
+    private final MembershipService service = new MembershipService(repository, accessCache);
     private final UUID tenant = UUID.randomUUID();
 
     @BeforeEach
@@ -98,5 +100,6 @@ class MembershipServiceTest {
         assertThat(invited.getStatus()).isEqualTo(MembershipStatus.ACTIVE);
         assertThat(invited.getActivatedAt()).isNotNull();
         verify(repository).save(invited);
+        verify(accessCache).evictUser(user.getId());
     }
 }
