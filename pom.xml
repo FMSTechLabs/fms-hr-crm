@@ -44,6 +44,8 @@
 		<jjwt.version>0.12.6</jjwt.version>
 		<archunit.version>1.4.1</archunit.version>
 		<jacoco.version>0.8.13</jacoco.version>
+		<!-- 1.21.4 talks to Docker Engine 29 (1.21.3 from the Spring Boot BOM uses an API version Docker 29 refuses) -->
+		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
 
 	<dependencyManagement>

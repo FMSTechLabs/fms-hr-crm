@@ -19,7 +19,7 @@ Last updated: 2026-12-15 (Phase 1, step 1.1b). Full run: 241 tests, 0 failures, 
 | 1.1b | Coverage floor (66% lines, measured 68.1%) | TESTED | `scripts/ci/check-coverage.py` on the merged JaCoCo report |
 | 1.1b | Architecture rules: modules isolated, no field injection, no RestTemplate/WebClient, controllers never return entities | TESTED | `ModuleArchitectureTest` (6 tests) |
 | 1.1b | Dependency vulnerabilities | IMPLEMENTED | Dependabot weekly (Maven, npm, Docker, Actions) + `npm audit --audit-level=high` in CI; fixed 3 high npm advisories (axios, follow-redirects, react-router) with `npm audit fix` |
-| 1.2 | Testcontainers Postgres for integration tests | NOT_STARTED | |
+| 1.2 | Integration tests on real PostgreSQL 16 (Testcontainers; needs Docker locally and in CI) | TESTED | `PostgresStartupIntegrationTest`: all module schemas created by Liquibase, entities validated (`ddl-auto: validate`), login and tenant list work. Reuse with `@Import(PostgresTestContainer.class)` + `@ActiveProfiles("pgtest")` |
 | 1.3 | Global identity, membership index, sessions (§4.1) | NOT_STARTED | |
 | 1.4 | Tenant context, schema switching, connection safety (§3.2) | NOT_STARTED | |
 | 1.4 | Immediate revocation on suspension/deactivation (§5) | NOT_STARTED | Today an issued access token stays valid up to 15 min |

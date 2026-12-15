@@ -1,0 +1,18 @@
+# Integration tests on a real PostgreSQL (Testcontainers, see PostgresTestContainer).
+# The datasource URL, user and password come from the container, not from here.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate   # entities must match what Liquibase created, as in preprod/prod
+
+app:
+  seed:
+    demo-users: true       # owner@hrcrm.local etc., for logging in from tests
+
+auth:
+  users:
+    force-password-change: false
+
+voice:
+  calling:
+    worker-enabled: false
