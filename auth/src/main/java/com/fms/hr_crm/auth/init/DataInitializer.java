@@ -23,6 +23,7 @@ import java.util.UUID;
  * </ul>
  */
 @Component
+@org.springframework.core.annotation.Order(100)
 @Slf4j
 public class DataInitializer implements ApplicationRunner {
 

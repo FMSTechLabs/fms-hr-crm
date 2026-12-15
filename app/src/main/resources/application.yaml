@@ -37,6 +37,8 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # Behind Render's proxy: take the client address from X-Forwarded-For (only trusted from private-network proxies)
+  forward-headers-strategy: native
 
 # JWT_SECRET: Base64-encoded 256-bit HMAC key. The auth module signs with it, the other modules verify.
 jwt:

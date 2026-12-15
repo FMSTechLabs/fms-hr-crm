@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-15 (Phase 1, step 1.1b). Full run: 241 tests, 0 failures, line coverage 68.1% (`./mvnw verify`).
+Last updated: 2026-12-15 (Phase 1, step 1.3). Full run: 260 tests, 0 failures, line coverage 69.7% (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -20,7 +20,10 @@ Last updated: 2026-12-15 (Phase 1, step 1.1b). Full run: 241 tests, 0 failures, 
 | 1.1b | Architecture rules: modules isolated, no field injection, no RestTemplate/WebClient, controllers never return entities | TESTED | `ModuleArchitectureTest` (6 tests) |
 | 1.1b | Dependency vulnerabilities | IMPLEMENTED | Dependabot weekly (Maven, npm, Docker, Actions) + `npm audit --audit-level=high` in CI; fixed 3 high npm advisories (axios, follow-redirects, react-router) with `npm audit fix` |
 | 1.2 | Integration tests on real PostgreSQL 16 (Testcontainers; needs Docker locally and in CI) | TESTED | `PostgresStartupIntegrationTest`: all module schemas created by Liquibase, entities validated (`ddl-auto: validate`), login and tenant list work. Reuse with `@Import(PostgresTestContainer.class)` + `@ActiveProfiles("pgtest")` |
-| 1.3 | Global identity, membership index, sessions (§4.1) | NOT_STARTED | |
+| 1.3 | Identity fields: normalized email (unique, case-insensitive login), email verified flag, last login, password changed date (§4.1) | TESTED | `SessionLifecycleIntegrationTest.emailIsMatchedWithoutCaseOrSpaces`; auth changelog 003 |
+| 1.3 | Tenant memberships in `auth.tenant_memberships`, unique per user and tenant, status INVITED/ACTIVE/SUSPENDED/DEACTIVATED, kept in step with tenant admin actions (§4.1, §4.5) | TESTED | `MembershipServiceTest`, `AuthServiceUserStatusTest`, `SessionLifecycleIntegrationTest.loginOpensASession…`; changelog 004; back-fill `IdentityBackfill` |
+| 1.3 | Login sessions: one per device, IP and user agent, token carries `sid` and `mid`; refresh rotates inside the session (§5) | TESTED | `SessionServiceTest`, `SessionLifecycleIntegrationTest.refreshKeepsTheSameSession`; changelog 005 |
+| 1.3 | Logout ends only that device; password change or reset and account disable end every session (§4.4, §5) | TESTED | `SessionLifecycleIntegrationTest.logoutEndsOnlyThatDevicesSession`, `.changingThePasswordEndsEverySession` |
 | 1.4 | Tenant context, schema switching, connection safety (§3.2) | NOT_STARTED | |
 | 1.4 | Immediate revocation on suspension/deactivation (§5) | NOT_STARTED | Today an issued access token stays valid up to 15 min |
 | 1.5 | Per-tenant Liquibase with lock and history (§3.4) | NOT_STARTED | |

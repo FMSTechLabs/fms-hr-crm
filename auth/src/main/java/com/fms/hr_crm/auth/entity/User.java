@@ -31,6 +31,19 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
+    /** Lower-cased, trimmed email: what look-ups and the uniqueness check use. Set through {@link #setEmail}. */
+    @Column(name = "normalized_email", unique = true)
+    private String normalizedEmail;
+
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = false;
+
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
     @Column(nullable = false)
     private String password;
 
@@ -64,6 +77,17 @@ public class User {
     @PreUpdate
     void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+    }
+
+    /** Sets the email as typed and its normalized form together, so they can't drift apart. */
+    public void setEmail(String email) {
+        this.email = email;
+        this.normalizedEmail = normalizeEmail(email);
+    }
+
+    /** Lower-cases and trims an email for look-ups; returns null for null. */
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     /** Convenience — returns "First Last" or falls back to email. */

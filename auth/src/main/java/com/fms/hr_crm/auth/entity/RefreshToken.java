@@ -29,6 +29,10 @@ public class RefreshToken {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
+    /** The login session this token belongs to; NULL only for tokens issued before sessions existed. */
+    @Column(name = "session_id")
+    private UUID sessionId;
+
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 

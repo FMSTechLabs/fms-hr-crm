@@ -1,6 +1,8 @@
 package com.fms.hr_crm.auth.service;
 
+import com.fms.hr_crm.auth.entity.MembershipStatus;
 import com.fms.hr_crm.auth.entity.RefreshToken;
+import com.fms.hr_crm.auth.entity.SessionRevokeReason;
 import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
@@ -29,6 +31,8 @@ class AuthServiceUserStatusTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
+    private final MembershipService membershipService = mock(MembershipService.class);
+    private final SessionService sessionService = mock(SessionService.class);
     private AuthService authService;
 
     private final UUID tenantA = UUID.randomUUID();
@@ -37,7 +41,7 @@ class AuthServiceUserStatusTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, refreshTokenRepository, mock(JwtService.class),
-                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), mock(ApplicationEventPublisher.class), 7, true);
+                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), mock(ApplicationEventPublisher.class), membershipService, sessionService, 7, true);
     }
 
     private User user(String email, UserRole role, UserType type, UUID tenantId) {
@@ -48,7 +52,7 @@ class AuthServiceUserStatusTest {
         user.setUserType(type);
         user.setTenantId(tenantId);
         user.setStatus(UserStatus.ACTIVE);
-        when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+        when(userRepository.findByNormalizedEmail(email)).thenReturn(Optional.of(user));
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
         return user;
     }
@@ -62,7 +66,8 @@ class AuthServiceUserStatusTest {
 
         assertThat(agent.getStatus()).isEqualTo(UserStatus.INACTIVE);
         verify(userRepository).save(agent);
-        verify(refreshTokenRepository).revokeAllByUserId(agent.getId());
+        verify(sessionService).revokeAll(agent.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
+        verify(membershipService).setStatus(agent, MembershipStatus.DEACTIVATED);
     }
 
     @Test
@@ -74,7 +79,7 @@ class AuthServiceUserStatusTest {
         authService.setUserStatus(agent.getId(), UserStatus.ACTIVE, "owner@x.local");
 
         assertThat(agent.getStatus()).isEqualTo(UserStatus.ACTIVE);
-        verify(refreshTokenRepository, never()).revokeAllByUserId(any());
+        verify(sessionService, never()).revokeAll(any(), any());
     }
 
     @Test
@@ -85,7 +90,7 @@ class AuthServiceUserStatusTest {
         assertThatThrownBy(() -> authService.setUserStatus(other.getId(), UserStatus.INACTIVE, "admin@a.local"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(other.getStatus()).isEqualTo(UserStatus.ACTIVE);
-        verify(refreshTokenRepository, never()).revokeAllByUserId(any());
+        verify(sessionService, never()).revokeAll(any(), any());
     }
 
     @Test

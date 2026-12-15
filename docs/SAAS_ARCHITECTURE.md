@@ -60,8 +60,19 @@ the demo tenant is re-seeded into its own schema rather than migrated.
 through `UserAccountApi.setUserStatus` (deleting or suspending a user disables the login and revokes refresh tokens),
 and refresh is refused for any user or tenant that is no longer active.
 
-**Target (1.3, Phase 2):** global identity with normalized email and status, memberships (unique active membership
-per identity and tenant), sessions, invitations with hashed single-use tokens, verification, reset, lockout, MFA-ready.
+**Built in step 1.3 (auth schema):**
+
+- `users` gained `normalized_email` (unique; every look-up uses it, so login ignores case and spaces),
+  `email_verified`, `last_login_at`, `password_changed_at`. `tenant_id` and `role` stay for compatibility.
+- `tenant_memberships`: one row per identity and tenant (unique), with the tenant role and a status
+  (INVITED, ACTIVE, SUSPENDED, DEACTIVATED). A tenant admin suspending or deleting a user changes the membership,
+  not just the login. Missing memberships are created on start-up (`IdentityBackfill`) and at login.
+- `user_sessions`: one per signed-in device, with IP, user agent, expiry and the reason it ended. Access tokens
+  carry `sid` (session) and `mid` (membership); refresh tokens belong to a session and rotate inside it.
+  Logout ends that session only; password change or reset and disabling the account end all of them.
+
+**Still to build:** per-request session check (1.4), invitations with hashed single-use tokens, verification,
+reset, lockout and MFA (Phase 2).
 
 ## 5. Tenant provisioning (target, Phase 1.6)
 

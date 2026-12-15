@@ -1,6 +1,7 @@
 package com.fms.hr_crm.auth.service;
 
 import com.fms.hr_crm.auth.entity.User;
+import com.fms.hr_crm.auth.entity.UserSession;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -23,6 +24,8 @@ import java.util.Date;
  *   <li>{@code role}     — e.g. PLATFORM_OWNER, RECRUITER</li>
  *   <li>{@code tenantId} — null for PLATFORM users</li>
  *   <li>{@code userType} — PLATFORM | TENANT</li>
+ *   <li>{@code sid}      — login session id (revoking the session ends access)</li>
+ *   <li>{@code mid}      — tenant membership id; absent for PLATFORM users</li>
  * </ul>
  */
 @Service
@@ -40,14 +43,16 @@ public class JwtService {
         log.info("JwtService initialised — token TTL {}ms", expirationMs);
     }
 
-    public String generateToken(User user) {
-        log.debug("Generating JWT for {}", user.getEmail());
+    public String generateToken(User user, UserSession session) {
+        log.debug("Generating JWT for {} (session {})", user.getEmail(), session.getId());
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("userId", user.getId())
                 .claim("role", user.getRole().name())
                 .claim("tenantId", user.getTenantId())
                 .claim("userType", user.getUserType().name())
+                .claim("sid", session.getId())
+                .claim("mid", session.getMembershipId())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(secretKey)

@@ -28,6 +28,8 @@ class AuthServiceRegisterTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+    private final MembershipService membershipService = mock(MembershipService.class);
+    private final SessionService sessionService = mock(SessionService.class);
     private AuthService authService;
 
     private final UUID tenantA = UUID.randomUUID();
@@ -36,7 +38,7 @@ class AuthServiceRegisterTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, mock(RefreshTokenRepository.class), mock(JwtService.class),
-                passwordEncoder, mock(TenantDirectoryApi.class), eventPublisher, 7, true);
+                passwordEncoder, mock(TenantDirectoryApi.class), eventPublisher, membershipService, sessionService, 7, true);
         when(passwordEncoder.encode(any())).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
@@ -50,7 +52,7 @@ class AuthServiceRegisterTest {
         user.setEmail(email);
         user.setRole(role);
         user.setTenantId(tenantId);
-        when(userRepository.findByEmail(email)).thenReturn(Optional.of(user));
+        when(userRepository.findByNormalizedEmail(email)).thenReturn(Optional.of(user));
     }
 
     private RegisterRequest request(UserRole role, UserType type, UUID tenantId) {
@@ -96,7 +98,7 @@ class AuthServiceRegisterTest {
     @Test
     void duplicateEmailIsRejected() {
         caller("owner@x.local", UserRole.PLATFORM_ADMIN, null);
-        when(userRepository.existsByEmail("new@x.local")).thenReturn(true);
+        when(userRepository.existsByNormalizedEmail("new@x.local")).thenReturn(true);
         assertThatThrownBy(() -> authService.register(request(UserRole.TENANT_ADMIN, UserType.TENANT, tenantA), "owner@x.local"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
@@ -131,7 +133,7 @@ class AuthServiceRegisterTest {
     @Test
     void newUserKeepsPasswordWhenNotForced() {
         authService = new AuthService(userRepository, mock(RefreshTokenRepository.class), mock(JwtService.class),
-                passwordEncoder, mock(TenantDirectoryApi.class), eventPublisher, 7, false);
+                passwordEncoder, mock(TenantDirectoryApi.class), eventPublisher, membershipService, sessionService, 7, false);
         caller("owner@x.local", UserRole.PLATFORM_ADMIN, null);
         authService.register(request(UserRole.TENANT_ADMIN, UserType.TENANT, tenantA), "owner@x.local");
 

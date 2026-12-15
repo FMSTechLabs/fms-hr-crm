@@ -7,5 +7,8 @@
 
     <include file="db/changelog/auth/changes/001-create-users-table.xml"/>
     <include file="db/changelog/auth/changes/002-create-refresh-tokens-table.xml"/>
+    <include file="db/changelog/auth/changes/003-add-identity-columns-to-users.xml"/>
+    <include file="db/changelog/auth/changes/004-create-tenant-memberships-table.xml"/>
+    <include file="db/changelog/auth/changes/005-create-user-sessions-table.xml"/>
 
 </databaseChangeLog>

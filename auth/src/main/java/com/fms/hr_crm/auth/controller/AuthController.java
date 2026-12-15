@@ -1,11 +1,13 @@
 package com.fms.hr_crm.auth.controller;
 
+import com.fms.hr_crm.auth.dto.ClientInfo;
 import com.fms.hr_crm.auth.dto.LoginRequest;
 import com.fms.hr_crm.auth.dto.LoginResponse;
 import com.fms.hr_crm.auth.dto.RegisterRequest;
 import com.fms.hr_crm.auth.dto.RegisterResponse;
 import com.fms.hr_crm.auth.dto.TokenValidationResponse;
 import com.fms.hr_crm.auth.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -28,8 +30,10 @@ public class AuthController {
 
     /** Login with username + password, returns JWT access token and refresh token. */
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        // remote address honours X-Forwarded-For from the hosting proxy (server.forward-headers-strategy)
+        var client = new ClientInfo(http.getRemoteAddr(), http.getHeader("User-Agent"));
+        return ResponseEntity.ok(authService.login(request, client));
     }
 
     /**

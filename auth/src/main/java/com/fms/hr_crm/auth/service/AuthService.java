@@ -1,7 +1,10 @@
 package com.fms.hr_crm.auth.service;
 
 import com.fms.hr_crm.auth.dto.*;
+import com.fms.hr_crm.auth.entity.MembershipStatus;
 import com.fms.hr_crm.auth.entity.RefreshToken;
+import com.fms.hr_crm.auth.entity.SessionRevokeReason;
+import com.fms.hr_crm.auth.entity.UserSession;
 import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
@@ -22,6 +25,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -38,6 +42,8 @@ public class AuthService {
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final TenantDirectoryApi tenantDirectoryApi;
     private final ApplicationEventPublisher eventPublisher;
+    private final MembershipService membershipService;
+    private final SessionService sessionService;
     private final long refreshTokenExpirationDays;
     private final boolean forcePasswordChange;
 
@@ -48,6 +54,8 @@ public class AuthService {
             org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
             TenantDirectoryApi tenantDirectoryApi,
             ApplicationEventPublisher eventPublisher,
+            MembershipService membershipService,
+            SessionService sessionService,
             @Value("${auth.refresh-token.expiration-days:7}") long refreshTokenExpirationDays,
             @Value("${auth.users.force-password-change:true}") boolean forcePasswordChange) {
         this.userRepository = userRepository;
@@ -56,14 +64,22 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.tenantDirectoryApi = tenantDirectoryApi;
         this.eventPublisher = eventPublisher;
+        this.membershipService = membershipService;
+        this.sessionService = sessionService;
         this.refreshTokenExpirationDays = refreshTokenExpirationDays;
         this.forcePasswordChange = forcePasswordChange;
     }
 
     @Transactional
     public LoginResponse login(LoginRequest request) {
+        return login(request, ClientInfo.UNKNOWN);
+    }
+
+    /** Signs a user in: checks password, account, membership and tenant, then opens a session. */
+    @Transactional
+    public LoginResponse login(LoginRequest request, ClientInfo client) {
         // login field is named "username" in the request but holds an email address
-        var user = userRepository.findByEmail(request.username())
+        var user = findUserByEmail(request.username())
                 .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (user.getStatus() == UserStatus.SUSPENDED) {
@@ -83,8 +99,12 @@ public class AuthService {
             checkTenantStatus(user.getTenantId(), request.username());
         }
 
-        var accessToken = jwtService.generateToken(user);
-        var refreshToken = issueRefreshToken(user.getId());
+        var membership = membershipService.requireActive(user);
+        var session = sessionService.open(user, membership, client);
+        var accessToken = jwtService.generateToken(user, session);
+        var refreshToken = issueRefreshToken(user.getId(), session.getId());
+        user.setLastLoginAt(LocalDateTime.now());
+        userRepository.save(user);
 
         log.info("User {} ({}) logged in", user.getEmail(), user.getUserType());
         return buildLoginResponse(user, accessToken, refreshToken);
@@ -116,9 +136,12 @@ public class AuthService {
         if (user.getUserType() == UserType.TENANT && user.getTenantId() != null) {
             checkTenantStatus(user.getTenantId(), user.getEmail());
         }
+        membershipService.requireActive(user);
+        var session = sessionFor(stored, user);
+        sessionService.touch(session);
 
-        var newAccessToken = jwtService.generateToken(user);
-        var newRefreshToken = issueRefreshToken(user.getId());
+        var newAccessToken = jwtService.generateToken(user, session);
+        var newRefreshToken = issueRefreshToken(user.getId(), session.getId());
 
         log.info("Tokens rotated for {}", user.getEmail());
         return buildLoginResponse(user, newAccessToken, newRefreshToken);
@@ -130,7 +153,10 @@ public class AuthService {
                 .ifPresent(rt -> {
                     rt.setRevoked(true);
                     refreshTokenRepository.save(rt);
-                    log.info("Refresh token revoked for userId {}", rt.getUserId());
+                    if (rt.getSessionId() != null) {
+                        sessionService.revoke(rt.getSessionId(), SessionRevokeReason.LOGOUT);
+                    }
+                    log.info("Signed out userId {}", rt.getUserId());
                 });
     }
 
@@ -161,7 +187,7 @@ public class AuthService {
     @Transactional
     public RegisterResponse register(RegisterRequest request, String callerEmail) {
         assertCallerMayRegister(request, callerEmail);
-        if (userRepository.existsByEmail(request.email())) {
+        if (userRepository.existsByNormalizedEmail(User.normalizeEmail(request.email()))) {
             throw new IllegalArgumentException("Email already registered");
         }
 
@@ -174,8 +200,10 @@ public class AuthService {
         user.setUserType(request.userType());
         user.setTenantId(request.tenantId());
         user.setMustChangePassword(forcePasswordChange);
+        user.setPasswordChangedAt(LocalDateTime.now());
 
         var saved = userRepository.save(user);
+        membershipService.ensureForUser(saved);
         log.info("Registered {} as {} / {} (by {})", request.email(), request.userType(), request.role(), callerEmail);
         eventPublisher.publishEvent(new UserCreatedEvent(
                 saved.getEmail(), saved.getFirstName(), saved.getLastName(), saved.getRole(), saved.getUserType(),
@@ -184,7 +212,7 @@ public class AuthService {
     }
 
     private void assertCallerMayRegister(RegisterRequest request, String callerEmail) {
-        var caller = userRepository.findByEmail(callerEmail)
+        var caller = findUserByEmail(callerEmail)
                 .orElseThrow(() -> new AccessDeniedException("Unknown caller"));
         if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
             return;
@@ -203,7 +231,7 @@ public class AuthService {
 
     @Transactional
     public void changePassword(String email, String currentPassword, String newPassword) {
-        var user = userRepository.findByEmail(email)
+        var user = findUserByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
@@ -212,10 +240,11 @@ public class AuthService {
 
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
+        user.setPasswordChangedAt(LocalDateTime.now());
         userRepository.save(user);
 
         // Invalidate all existing sessions
-        refreshTokenRepository.revokeAllByUserId(user.getId());
+        sessionService.revokeAll(user.getId(), SessionRevokeReason.PASSWORD_CHANGED);
         log.info("Password changed for {}", email);
     }
 
@@ -225,12 +254,13 @@ public class AuthService {
      */
     @Transactional
     public void adminResetPassword(String email, String newPassword) {
-        var user = userRepository.findByEmail(email)
+        var user = findUserByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + email));
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(true);
+        user.setPasswordChangedAt(LocalDateTime.now());
         userRepository.save(user);
-        refreshTokenRepository.revokeAllByUserId(user.getId());
+        sessionService.revokeAll(user.getId(), SessionRevokeReason.PASSWORD_RESET);
         log.info("Admin reset password for {}", email);
     }
 
@@ -239,13 +269,14 @@ public class AuthService {
      */
     @Transactional
     public void unlockUser(String email) {
-        var user = userRepository.findByEmail(email)
+        var user = findUserByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + email));
         if (user.getStatus() == UserStatus.ACTIVE) {
             throw new IllegalStateException("User is already active");
         }
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
+        membershipService.setStatus(user, MembershipStatus.ACTIVE);
         log.info("Admin unlocked user {}", email);
     }
 
@@ -265,14 +296,15 @@ public class AuthService {
         }
         user.setStatus(status);
         userRepository.save(user);
+        membershipService.setStatus(user, MembershipStatus.fromUserStatus(status));
         if (status != UserStatus.ACTIVE) {
-            refreshTokenRepository.revokeAllByUserId(user.getId());
+            sessionService.revokeAll(user.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
         }
         log.info("User {} set to {} (by {})", user.getEmail(), status, callerEmail);
     }
 
     private void assertCallerMayManage(User target, String callerEmail) {
-        var caller = userRepository.findByEmail(callerEmail)
+        var caller = findUserByEmail(callerEmail)
                 .orElseThrow(() -> new AccessDeniedException("Unknown caller"));
         if (caller.getId() != null && caller.getId().equals(target.getId())) {
             throw new AccessDeniedException("You can't change the status of your own account");
@@ -333,10 +365,29 @@ public class AuthService {
         );
     }
 
-    private String issueRefreshToken(UUID userId) {
+    private Optional<User> findUserByEmail(String email) {
+        return userRepository.findByNormalizedEmail(User.normalizeEmail(email));
+    }
+
+    /**
+     * The session a refresh token belongs to, which must still be active. Tokens issued before sessions existed
+     * get a new session, so nobody is signed out by the upgrade.
+     */
+    private UserSession sessionFor(RefreshToken stored, User user) {
+        if (stored.getSessionId() == null) {
+            return sessionService.open(user, membershipService.ensureForUser(user), ClientInfo.UNKNOWN);
+        }
+        return sessionService.findActive(stored.getSessionId()).orElseThrow(() -> {
+            log.warn("Refresh refused for {}: session {} has ended", user.getEmail(), stored.getSessionId());
+            return new DisabledException("Your session has ended. Please sign in again.");
+        });
+    }
+
+    private String issueRefreshToken(UUID userId, UUID sessionId) {
         var rt = new RefreshToken();
         rt.setToken(UUID.randomUUID().toString());
         rt.setUserId(userId);
+        rt.setSessionId(sessionId);
         rt.setExpiresAt(LocalDateTime.now().plusDays(refreshTokenExpirationDays));
         refreshTokenRepository.save(rt);
         return rt.getToken();
