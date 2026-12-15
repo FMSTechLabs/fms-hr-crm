@@ -6,7 +6,7 @@ Current behaviour: [`docs/FUNCTIONALITY.md`](docs/FUNCTIONALITY.md)._
 
 This plan covers Phase 0 (assessment) and breaks Phases 1 to 7 into pull-request-sized steps. Each step has
 what it builds, the tests that prove it, and when the phase counts as done. Work starts on Phase 1 only after
-the open decisions in §4 are settled.
+the open decisions in §4 are settled. §5 covers configurability and the quality gates every phase must pass.
 
 ---
 
@@ -131,6 +131,7 @@ built and tested (`./mvnw test`, `npm run build`) before review.
 | Step | Builds | Size |
 |---|---|---|
 | 1.1 | Quick safety fixes: D1 (deleting a tenant user disables the login), D6 (no default JWT secret outside h2/local). Write `docs/SAAS_ARCHITECTURE.md` and `docs/SAAS_IMPLEMENTATION_STATUS.md` | S |
+| 1.1b | Quality gates from §5.3: GitHub Actions CI (backend verify, frontend lint/typecheck/build, Docker build), JaCoCo floor, ArchUnit module rules, OWASP dependency check | S |
 | 1.2 | Testcontainers Postgres for integration tests (schema-per-tenant can't be proven on H2 alone); keep H2 for fast tests | S |
 | 1.3 | Identity model: global `users` without tenant, `tenant_membership_index` (unique active membership per user+tenant), `sessions` table, `sid` + membership in the JWT. Old tokens accepted during one release | M |
 | 1.4 | Tenant context: `TenantContext`, `TenantContextFilter` with per-request session/membership/tenant checks and cache eviction, Hibernate schema multi-tenancy, connection provider with `search_path` reset, `TenantExecutor` | M |
@@ -215,7 +216,54 @@ final `FUNCTIONALITY.md` and test report.
 | Q5 | Email provider for production | Brevo or Resend over SMTP works today; an API adapter only if you want delivery webhooks |
 | Q6 | Render plan once there are many tenants | Starter (512 MB) is enough for Phase 1–3 testing; plan on Standard (2 GB) before paying customers |
 
-## 5. Ground rules for every phase
+## 5. Built to be configurable and hard to break
+
+Goal agreed with vinay on 2026-12-15: a full SaaS product that is as bug-proof as we can make it and highly
+configurable, so it can be extended later without rewrites.
+
+### 5.1 Configuration instead of code
+
+| What | Where it lives | Changed by |
+|---|---|---|
+| Plans, prices, limits, trial length, feature access | `platform.plans`, `platform.plan_features` | Platform admin screen |
+| Feature flags (global, per plan, per tenant) | `platform.feature_flags`, read through one `FeatureService` | Platform admin screen |
+| Roles and permissions | Permission catalogue in code, role→permission mapping as data per tenant | Tenant admin (custom roles) |
+| Lead pipelines, sources, deal stages, task types | Tenant settings tables | Tenant admin |
+| Email templates and sender, branding | Template table with defaults in code, tenant overrides | Platform / tenant admin |
+| Tax rules by country, invoice numbering | `platform.tax_rules`, `platform.invoice_sequences` | Platform finance |
+| Calling hours, consent rules, retention periods | Tenant calling policy with platform defaults | Tenant admin within platform limits |
+| Token expiries, invitation expiry, lockout thresholds, rate limits | Typed `@ConfigurationProperties` with env overrides | Deploy config |
+
+Rules: no limit, price, role or status list hard-coded in controllers or React; the frontend reads them from the API.
+New providers (payment, email, storage, voice, captcha) plug in through an interface plus a config row, never an `if`
+on the provider name in business code.
+
+### 5.2 Extension points
+
+- Provider interfaces: `PaymentGateway`, `EmailProvider`, `StorageProvider`, `VoiceProviderAdapter` (exists), `CaptchaVerifier`.
+- Domain events published after commit (`TenantProvisioned`, `UserInvited`, `PaymentSucceeded`, `CallCompleted`…) through the outbox,
+  so new features subscribe instead of editing existing services.
+- New business areas arrive as new Maven modules talking through `common.api`, as today.
+- Versioned APIs: breaking changes go to `/v2`, old routes stay until their consumers move.
+
+### 5.3 Keeping bugs out
+
+| Gate | How |
+|---|---|
+| Tests on every PR | Unit tests per service method, `@SpringBootTest` per endpoint, isolation suite on real Postgres (Testcontainers), frontend tests (Vitest + Testing Library) for forms and role-based navigation |
+| CI | GitHub Actions on every PR: `./mvnw verify`, frontend lint + typecheck + tests + build, Docker build; merge blocked if red |
+| Coverage floor | JaCoCo, start at the current level and raise it per phase; new code at least 80% lines on services |
+| Static checks | SpotBugs + Error Prone (or Sonar), OWASP dependency check, `oxlint` and strict TypeScript on the frontend |
+| Architecture rules | ArchUnit tests: no module imports another module's classes, controllers never return entities, tenant entities never declare a fixed schema, no field `@Autowired` |
+| Database safety | Liquibase changes additive only, checked by a test that runs all changelogs on an empty DB and on a copy with data; no raw SQL outside the migration and schema tools |
+| State machines | Tenant, subscription, membership, invitation and call states each have one transition table in code, tested for every allowed and forbidden transition |
+| Idempotency | Webhooks and jobs keyed by external event id with unique constraints; duplicate tests for each |
+| End-to-end | Playwright tests for scenarios A–E in the requirements, run against the Docker image in CI |
+| Release safety | Preprod on its own Neon branch gets every change first; smoke test after each Render deploy; Neon branch snapshot before each prod migration |
+
+Bug-free code can't be guaranteed. These gates make bugs unlikely to reach prod, and easy to find and roll back when one does.
+
+## 6. Ground rules for every phase
 
 - No destructive operation on preprod/prod databases, no live payments and no live AI calls without explicit approval.
 - Additive Liquibase changes only; the old `tenant` schema is kept until the migration is signed off.
