@@ -181,7 +181,7 @@ Plans and plan features as data (migrated from today's enum and the licence colu
    Confirm marks the invoice paid, activates or renews the subscription, and emails the receipt; reject notifies the customer.
 5. While a payment is pending verification the subscription is not cut off (grace period applies).
 
-The UPI ID, payee name and the QR on/off switch are **platform settings** (admin screen + env default), not code.
+The UPI ID, payee name and the QR on/off switch are **platform settings** (admin screen + env default), not code. Initial UPI ID: `vinay.panwar95@icici` (confirmed by vinay 2026-12-16), set as the default value of the setting.
 All of this sits behind the `PaymentGateway` interface as `ManualUpiPaymentGateway`, so Razorpay or Stripe can be added later
 without touching subscription logic. Invoices with numbering, country-aware tax rules (GST for India), PDF (OpenPDF), email,
 history; usage metering (daily aggregation + idempotent event counting) and server-side limit enforcement with clear messages;
