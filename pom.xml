@@ -41,6 +41,8 @@
 		<java.version>17</java.version>
 		<spring-cloud.version>2025.0.0</spring-cloud.version>
 		<jjwt.version>0.12.6</jjwt.version>
+		<!-- not in the Spring Boot BOM; no transitive dependencies -->
+		<bucket4j.version>8.23.0</bucket4j.version>
 		<archunit.version>1.4.1</archunit.version>
 		<jacoco.version>0.8.13</jacoco.version>
 		<!-- 1.21.4 talks to Docker Engine 29 (1.21.3 from the Spring Boot BOM uses an API version Docker 29 refuses) -->
@@ -67,6 +69,8 @@
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-api</artifactId><version>${jjwt.version}</version></dependency>
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-impl</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
+			<!-- Rate limiting of the public auth endpoints (in memory, single instance) -->
+			<dependency><groupId>com.bucket4j</groupId><artifactId>bucket4j_jdk17-core</artifactId><version>${bucket4j.version}</version></dependency>
 		</dependencies>
 	</dependencyManagement>
 

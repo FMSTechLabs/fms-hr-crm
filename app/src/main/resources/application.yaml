@@ -56,6 +56,7 @@ auth:
     expiration-ms: 900000       # 15 minutes
   refresh-token:
     expiration-days: 7
+    reuse-grace: 30s           # a replaced token arriving later than this ends the session (stolen token)
   users:
     # New users created by an admin must set their own password on first login.
     force-password-change: true
@@ -81,6 +82,17 @@ app:
     reset-link-expiry: 1h
     verify-link-expiry: 24h
     links-per-hour: 3          # most reset or verification emails per user per hour
+  # Lockout after failed sign-ins (Phase 2.4)
+  login-protection:
+    max-failures: 5
+    lock-duration: 15m
+  # Requests per client address to the public auth endpoints (Phase 2.4, in memory)
+  rate-limit:
+    enabled: true
+    login:       { requests: 10, period: 1m }
+    refresh:     { requests: 30, period: 1m }
+    email-links: { requests: 5,  period: 15m }   # forgot password, send verification
+    link-tokens: { requests: 20, period: 15m }   # reset, verify, invitation preview and accept
   seed:
     demo-users: false
   bootstrap:

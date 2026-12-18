@@ -9,13 +9,17 @@ import com.fms.hr_crm.auth.entity.UserSession;
 import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
-import com.fms.hr_crm.auth.repository.RefreshTokenRepository;
+import com.fms.hr_crm.auth.entity.LoginOutcome;
+import com.fms.hr_crm.auth.entity.TenantMembership;
+import com.fms.hr_crm.auth.login.LoginAttemptService;
+import com.fms.hr_crm.auth.login.RefreshTokenService;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,7 +36,8 @@ public class AuthService {
             "This user has not accepted their invitation yet: resend or revoke the invitation instead";
 
     private final UserRepository userRepository;
-    private final RefreshTokenRepository refreshTokenRepository;
+    private final RefreshTokenService refreshTokens;
+    private final LoginAttemptService loginAttempts;
     private final JwtService jwtService;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final TenantDirectoryApi tenantDirectoryApi;
@@ -40,12 +45,12 @@ public class AuthService {
     private final MembershipService membershipService;
     private final SessionService sessionService;
     private final SessionAccessCache accessCache;
-    private final long refreshTokenExpirationDays;
     private final boolean forcePasswordChange;
 
     public AuthService(
             UserRepository userRepository,
-            RefreshTokenRepository refreshTokenRepository,
+            RefreshTokenService refreshTokens,
+            LoginAttemptService loginAttempts,
             JwtService jwtService,
             org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
             TenantDirectoryApi tenantDirectoryApi,
@@ -53,10 +58,10 @@ public class AuthService {
             MembershipService membershipService,
             SessionService sessionService,
             SessionAccessCache accessCache,
-            @Value("${auth.refresh-token.expiration-days:7}") long refreshTokenExpirationDays,
             @Value("${auth.users.force-password-change:true}") boolean forcePasswordChange) {
         this.userRepository = userRepository;
-        this.refreshTokenRepository = refreshTokenRepository;
+        this.refreshTokens = refreshTokens;
+        this.loginAttempts = loginAttempts;
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.tenantDirectoryApi = tenantDirectoryApi;
@@ -64,7 +69,6 @@ public class AuthService {
         this.membershipService = membershipService;
         this.sessionService = sessionService;
         this.accessCache = accessCache;
-        this.refreshTokenExpirationDays = refreshTokenExpirationDays;
         this.forcePasswordChange = forcePasswordChange;
     }
 
@@ -73,28 +77,47 @@ public class AuthService {
         return login(request, ClientInfo.UNKNOWN);
     }
 
-    /** Signs a user in: checks password, account, membership and tenant, then opens a session. */
-    @Transactional
+    /**
+     * Signs a user in: checks lockout, password, account, membership and tenant, then opens a session. Every attempt
+     * goes into the login history; the transaction keeps those records when sign-in is refused.
+     */
+    @Transactional(noRollbackFor = AuthenticationException.class)
     public LoginResponse login(LoginRequest request, ClientInfo client) {
         // login field is named "username" in the request but holds an email address
-        var user = findUserByEmail(request.username())
-                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
-
-        refuseUnlessActive(user);
-        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            log.warn("Failed login attempt for: {}", request.username());
+        var user = findUserByEmail(request.username()).orElse(null);
+        if (user == null || user.getStatus() == UserStatus.DELETED) {
+            loginAttempts.record(null, request.username(), LoginOutcome.UNKNOWN_EMAIL, client);
             throw new BadCredentialsException("Invalid email or password");
         }
-
-        // For TENANT users, verify their tenant is not suspended or inactive
-        if (user.getUserType() == UserType.TENANT && user.getTenantId() != null) {
-            checkTenantStatus(user.getTenantId(), request.username());
+        loginAttempts.assertNotLockedOut(user, client);
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+            log.warn("Failed login attempt for: {}", request.username());
+            loginAttempts.wrongPassword(user, client);
+            throw new BadCredentialsException("Invalid email or password");
+        }
+        // checked after the password, so the answer says nothing about an account to someone without it
+        try {
+            refuseUnlessActive(user);
+        } catch (AuthenticationException e) {
+            loginAttempts.record(user.getId(), user.getEmail(), LoginOutcome.ACCOUNT_BLOCKED, client);
+            throw e;
         }
 
-        var membership = membershipService.requireActive(user);
+        Optional<TenantMembership> membership;
+        try {
+            // For TENANT users, verify their tenant is not suspended or inactive
+            if (user.getUserType() == UserType.TENANT && user.getTenantId() != null) {
+                checkTenantStatus(user.getTenantId(), request.username());
+            }
+            membership = membershipService.requireActive(user);
+        } catch (AuthenticationException e) {
+            loginAttempts.record(user.getId(), user.getEmail(), LoginOutcome.ORGANISATION_BLOCKED, client);
+            throw e;
+        }
         var session = sessionService.open(user, membership, client);
         var accessToken = jwtService.generateToken(user, session);
-        var refreshToken = issueRefreshToken(user.getId(), session.getId());
+        var refreshToken = refreshTokens.issue(user.getId(), session.getId());
+        loginAttempts.succeeded(user, client);
         user.setLastLoginAt(LocalDateTime.now());
         userRepository.save(user);
 
@@ -102,23 +125,13 @@ public class AuthService {
         return buildLoginResponse(user, accessToken, refreshToken);
     }
 
-    @Transactional(noRollbackFor = DisabledException.class)   // keep the revoked token revoked
+    // keep the used token used, and a session ended for a stolen token ended
+    @Transactional(noRollbackFor = {DisabledException.class, IllegalArgumentException.class})
     public LoginResponse refresh(String refreshTokenStr) {
-        var stored = refreshTokenRepository.findByTokenAndRevokedFalse(refreshTokenStr)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired refresh token"));
-
-        if (stored.getExpiresAt().isBefore(LocalDateTime.now())) {
-            stored.setRevoked(true);
-            refreshTokenRepository.save(stored);
-            throw new IllegalArgumentException("Refresh token has expired");
-        }
-
+        // rotate: the old token is used up here, a new pair is issued below
+        var stored = refreshTokens.consume(refreshTokenStr);
         var user = userRepository.findById(stored.getUserId())
                 .orElseThrow(() -> new IllegalStateException("User not found"));
-
-        // rotate: revoke old, issue new pair
-        stored.setRevoked(true);
-        refreshTokenRepository.save(stored);
 
         // A refresh must not outlive a suspension: same checks as login.
         if (user.getStatus() != UserStatus.ACTIVE) {
@@ -133,7 +146,7 @@ public class AuthService {
         sessionService.touch(session);
 
         var newAccessToken = jwtService.generateToken(user, session);
-        var newRefreshToken = issueRefreshToken(user.getId(), session.getId());
+        var newRefreshToken = refreshTokens.issue(user.getId(), session.getId());
 
         log.info("Tokens rotated for {}", user.getEmail());
         return buildLoginResponse(user, newAccessToken, newRefreshToken);
@@ -141,10 +154,8 @@ public class AuthService {
 
     @Transactional
     public void logout(String refreshTokenStr) {
-        refreshTokenRepository.findByTokenAndRevokedFalse(refreshTokenStr)
+        refreshTokens.revoke(refreshTokenStr)
                 .ifPresent(rt -> {
-                    rt.setRevoked(true);
-                    refreshTokenRepository.save(rt);
                     if (rt.getSessionId() != null) {
                         sessionService.revoke(rt.getSessionId(), SessionRevokeReason.LOGOUT);
                     }
@@ -210,7 +221,13 @@ public class AuthService {
         var user = findUserByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + email));
         if (user.getStatus() == UserStatus.ACTIVE) {
-            throw new IllegalStateException("User is already active");
+            if (user.getLockedUntil() == null) {
+                throw new IllegalStateException("User is already active");
+            }
+            loginAttempts.clearLockout(user);
+            userRepository.save(user);
+            log.info("Admin ended the sign-in lockout of {}", email);
+            return;
         }
         if (user.getStatus() == UserStatus.INVITED) {
             throw new IllegalStateException(NOT_ACCEPTED_YET);
@@ -219,6 +236,7 @@ public class AuthService {
             throw new IllegalStateException("A deleted user cannot be unlocked");
         }
         user.setStatus(UserStatus.ACTIVE);
+        loginAttempts.clearLockout(user);
         userRepository.save(user);
         membershipService.setStatus(user, MembershipStatus.ACTIVE);
         accessCache.evictUser(user.getId());
@@ -365,13 +383,4 @@ public class AuthService {
         });
     }
 
-    private String issueRefreshToken(UUID userId, UUID sessionId) {
-        var rt = new RefreshToken();
-        rt.setToken(UUID.randomUUID().toString());
-        rt.setUserId(userId);
-        rt.setSessionId(sessionId);
-        rt.setExpiresAt(LocalDateTime.now().plusDays(refreshTokenExpirationDays));
-        refreshTokenRepository.save(rt);
-        return rt.getToken();
-    }
 }

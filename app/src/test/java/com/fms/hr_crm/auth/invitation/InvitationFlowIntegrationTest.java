@@ -61,7 +61,7 @@ class InvitationFlowIntegrationTest {
                 .andExpect(jsonPath("$.status").value("INVITED"))
                 .andReturn().getResponse().getContentAsString();
         var profileId = objectMapper.readTree(userId).get("id").asText();
-        login(email, PASSWORD).andExpect(status().isForbidden());
+        login(email, PASSWORD).andExpect(status().isUnauthorized());   // no password yet: the answer reveals nothing
 
         var token = inbox.token(email);
         mockMvc.perform(post("/auth/invitations/preview").contentType(MediaType.APPLICATION_JSON)
@@ -163,7 +163,7 @@ class InvitationFlowIntegrationTest {
                         .content(json(Map.of("email", email, "firstName", "Second", "lastName", "Admin"))))
                 .andExpect(status().isCreated());
 
-        login(email, PASSWORD).andExpect(status().isForbidden());
+        login(email, PASSWORD).andExpect(status().isUnauthorized());   // no password yet: the answer reveals nothing
         inbox.accept(email, PASSWORD);
         var bearer = "Bearer " + objectMapper.readTree(login(email, PASSWORD).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString()).get("accessToken").asText();

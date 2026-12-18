@@ -65,6 +65,14 @@ public class User {
     @Column(nullable = false, length = 25)
     private UserStatus status = UserStatus.ACTIVE;
 
+    /** Failed sign-ins in a row; reset by a successful one. */
+    @Column(name = "failed_login_count", nullable = false)
+    private int failedLoginCount;
+
+    /** Set after too many failed sign-ins; sign-in is refused until then. */
+    @Column(name = "locked_until")
+    private LocalDateTime lockedUntil;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 

@@ -1,6 +1,7 @@
 package com.fms.hr_crm.auth.config;
 
 import com.fms.hr_crm.common.security.SecurityChainOrder;
+import com.fms.hr_crm.auth.ratelimit.AuthRateLimitFilter;
 import com.fms.hr_crm.auth.security.JwtAuthFilter;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,7 +32,8 @@ public class SecurityConfig {
 
     @Bean
     @Order(SecurityChainOrder.AUTH)
-    public SecurityFilterChain authSecurityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
+    public SecurityFilterChain authSecurityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter,
+                                                       AuthRateLimitFilter rateLimitFilter) throws Exception {
         http
             .securityMatcher("/auth/**")
             .cors(Customizer.withDefaults())
@@ -47,7 +49,8 @@ public class SecurityConfig {
             )
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(jwtAuthFilter, AuthRateLimitFilter.class);
         return http.build();
     }
 

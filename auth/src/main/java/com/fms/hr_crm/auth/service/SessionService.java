@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -94,6 +96,38 @@ public class SessionService {
         });
         refreshTokenRepository.revokeAllBySessionId(sessionId);
         accessCache.evictSession(sessionId);
+    }
+
+    /** The user's signed-in devices, most recently used first. */
+    public List<UserSession> listActive(UUID userId) {
+        var now = LocalDateTime.now(clock);
+        return sessionRepository.findAllByUserIdAndRevokedAtIsNull(userId).stream()
+                .filter(session -> session.isActiveAt(now))
+                .sorted(Comparator.comparing(UserSession::getLastUsedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+    }
+
+    /**
+     * Ends one of the user's own sessions.
+     *
+     * @throws java.util.NoSuchElementException when the session is not theirs or already ended
+     */
+    @Transactional
+    public void revokeOwn(UUID userId, UUID sessionId) {
+        sessionRepository.findById(sessionId)
+                .filter(session -> session.getUserId().equals(userId) && session.getRevokedAt() == null)
+                .orElseThrow(() -> new java.util.NoSuchElementException("Session not found"));
+        revoke(sessionId, SessionRevokeReason.REVOKED_BY_USER);
+    }
+
+    /** Ends every session of the user except the one in use (sign out other devices); returns how many. */
+    @Transactional
+    public int revokeOthers(UUID userId, UUID currentSessionId) {
+        var others = listActive(userId).stream().filter(s -> !s.getId().equals(currentSessionId)).toList();
+        others.forEach(session -> revoke(session.getId(), SessionRevokeReason.REVOKED_BY_USER));
+        log.info("User {} signed out {} other session(s)", userId, others.size());
+        return others.size();
     }
 
     /** Ends every session of a user and all their refresh tokens (sign out everywhere). */

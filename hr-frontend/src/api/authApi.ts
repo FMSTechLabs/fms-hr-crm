@@ -1,4 +1,4 @@
-import api, { setAccessToken } from './axios'
+import api, { refreshSession, setAccessToken } from './axios'
 
 export interface UserInfo {
   id: string
@@ -75,10 +75,8 @@ export const restoreSession = async (): Promise<UserInfo | null> => {
     return null
   }
   try {
-    const { data } = await api.post<LoginResponse>('/auth/refresh', { refreshToken })
-    setAccessToken(data.accessToken)
-    localStorage.setItem('refreshToken', data.refreshToken)
-    return data.user
+    const data = await refreshSession()
+    return data.user as UserInfo
   } catch {
     setAccessToken(null)
     localStorage.removeItem('refreshToken')

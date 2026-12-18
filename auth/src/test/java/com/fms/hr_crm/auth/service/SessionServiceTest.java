@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -113,5 +114,47 @@ class SessionServiceTest {
         session.setExpiresAt(expiresAt);
         when(sessions.findById(session.getId())).thenReturn(Optional.of(session));
         return session;
+    }
+
+    @Test
+    void listActiveShowsLiveSessionsMostRecentFirst() {
+        var userId = UUID.randomUUID();
+        var older = session(now.plusDays(1));
+        older.setLastUsedAt(now.minusHours(2));
+        var newer = session(now.plusDays(1));
+        newer.setLastUsedAt(now.minusMinutes(1));
+        var expired = session(now.minusSeconds(1));
+        when(sessions.findAllByUserIdAndRevokedAtIsNull(userId)).thenReturn(List.of(older, expired, newer));
+
+        assertThat(service.listActive(userId)).containsExactly(newer, older);
+    }
+
+    @Test
+    void usersCanEndOnlyTheirOwnSessions() {
+        var userId = UUID.randomUUID();
+        var mine = session(now.plusDays(1));
+        mine.setUserId(userId);
+        var theirs = session(now.plusDays(1));
+        theirs.setUserId(UUID.randomUUID());
+
+        service.revokeOwn(userId, mine.getId());
+        assertThat(mine.getRevokeReason()).isEqualTo(SessionRevokeReason.REVOKED_BY_USER);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.revokeOwn(userId, theirs.getId()))
+                .isInstanceOf(java.util.NoSuchElementException.class);
+        assertThat(theirs.getRevokedAt()).isNull();
+    }
+
+    @Test
+    void revokeOthersKeepsTheCurrentSession() {
+        var userId = UUID.randomUUID();
+        var current = session(now.plusDays(1));
+        current.setUserId(userId);
+        var other = session(now.plusDays(1));
+        other.setUserId(userId);
+        when(sessions.findAllByUserIdAndRevokedAtIsNull(userId)).thenReturn(List.of(current, other));
+
+        assertThat(service.revokeOthers(userId, current.getId())).isEqualTo(1);
+        assertThat(current.getRevokedAt()).isNull();
+        assertThat(other.getRevokedAt()).isEqualTo(now);
     }
 }

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 2.4 (D2): refresh tokens are stored only as a SHA-256 hash. Plain-text tokens cannot be
+         converted, so they are removed: everyone signs in once more after this change. -->
+    <changeSet id="9-1" author="hr-crm">
+        <delete tableName="refresh_tokens"/>
+        <dropColumn tableName="refresh_tokens" columnName="token"/>
+        <addColumn tableName="refresh_tokens">
+            <column name="token_hash" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_refresh_tokens_token_hash"/>
+            </column>
+            <!-- set when the token was swapped for a new one; a reuse long after that means it was stolen -->
+            <column name="replaced_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- Lockout after repeated failed sign-ins -->
+    <changeSet id="9-2" author="hr-crm">
+        <addColumn tableName="users">
+            <column name="failed_login_count" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="locked_until" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- Login history: every sign-in attempt, for the user and for support -->
+    <changeSet id="9-3" author="hr-crm">
+        <createTable tableName="login_events">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <!-- NULL when the address has no account -->
+            <column name="user_id" type="UUID"/>
+            <column name="email" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="outcome" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ip_address" type="VARCHAR(64)"/>
+            <column name="user_agent" type="VARCHAR(512)"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="login_events" indexName="idx_login_events_user_created">
+            <column name="user_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

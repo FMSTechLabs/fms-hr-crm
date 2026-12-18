@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-18 (Phase 2, step 2.3). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-18 (Phase 2, step 2.4). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -67,6 +67,13 @@ Last updated: 2026-12-18 (Phase 2, step 2.3). Full run: see the step 2.1 commit 
 | 2.3 | Soft delete: login anonymised (`deleted-<id>@deleted.invalid`, unusable password, `deleted_at`), membership ended, every session ended; tenant profile kept as DELETED and anonymised so records keep their link; hidden from lists, lookups, licence counts and the dashboard; the address can be invited again | TESTED | `TenantUserLoginLifecycleIntegrationTest.deletedUserIsHiddenAndTheAddressCanBeInvitedAgain`, `UserManagementServiceTest` |
 | 2.3 | Last-admin protection: the only active admin of a tenant cannot be deleted, demoted, suspended or deactivated (409) | TESTED | `TenantUserLoginLifecycleIntegrationTest.theOnlyActiveAdminCannotBeRemoved`; becomes "last owner" with the TENANT_OWNER role in 2.5 |
 | 2.3 | PENDING_VERIFICATION and LOCKED are defined and refused at sign-in but nothing sets them yet | PARTIAL | public sign-up is not in scope; LOCKED will be set by platform support (2.4 adds timed lockout after failed sign-ins) |
+| 2.4 | D2: refresh tokens are random 256-bit values stored only as SHA-256 (`token_hash`); old plain-text tokens were removed by auth 009, so everyone signs in once after the upgrade | TESTED | `SessionSecurityIntegrationTest.refreshTokensAreStoredHashedAndRotate`, `RefreshTokenServiceTest` |
+| 2.4 | Stolen refresh token: a replaced token that comes back later than `auth.refresh-token.reuse-grace` (30 s) ends the whole session; within the grace (a second tab) it is only refused. The web app shares one refresh between parallel calls and picks up a token another tab swapped | TESTED | `SessionSecurityIntegrationTest.aStolenRefreshTokenEndsTheSession` |
+| 2.4 | My sessions: `GET /auth/sessions`, `DELETE /auth/sessions/{id}` (own only, else 404), `POST /auth/sessions/revoke-others`, `POST /auth/logout-all` | TESTED | `SessionSecurityIntegrationTest.usersSeeAndEndTheirOwnSessions`, `SessionServiceTest` |
+| 2.4 | Login history: every attempt (success, wrong password, unknown email, locked out, account or organisation blocked) with address and browser; `GET /auth/login-history` shows the latest 20 | TESTED | `SessionSecurityIntegrationTest.repeatedWrongPasswordsLockTheAccountForAWhile`, `LoginAttemptServiceTest` |
+| 2.4 | Lockout: 5 wrong passwords in a row lock sign-in for 15 min (429 with the wait); support's unlock ends it early. Account status is now only revealed after a correct password | TESTED | same test; `InvitationFlowIntegrationTest` now expects 401 for an invited user |
+| 2.4 | D7: Bucket4j rate limits per client address on login, refresh, forgot password, send verification, reset, verify and invitation preview/accept (429 + `Retry-After`), in memory for one instance; off in the h2/test profiles | TESTED | `AuthRateLimitIntegrationTest`, `AuthRateLimitFilterTest` |
+| 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases
 

@@ -10,7 +10,8 @@ import java.util.UUID;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
-    Optional<RefreshToken> findByTokenAndRevokedFalse(String token);
+    /** Revoked tokens too, so that a replayed token can be recognised. */
+    Optional<RefreshToken> findByTokenHash(String tokenHash);
 
     @Modifying
     @Query("UPDATE RefreshToken rt SET rt.revoked = true WHERE rt.userId = :userId")

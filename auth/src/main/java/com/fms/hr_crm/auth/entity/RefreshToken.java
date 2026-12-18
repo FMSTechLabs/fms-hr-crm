@@ -23,8 +23,13 @@ public class RefreshToken {
     @UuidGenerator(style = UuidGenerator.Style.TIME)
     private UUID id;
 
-    @Column(nullable = false, unique = true)
-    private String token;
+    /** SHA-256 of the token; the token itself is only ever in the client's hands. */
+    @Column(name = "token_hash", nullable = false, unique = true, length = 64)
+    private String tokenHash;
+
+    /** When this token was swapped for a new one at refresh. */
+    @Column(name = "replaced_at")
+    private LocalDateTime replacedAt;
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;

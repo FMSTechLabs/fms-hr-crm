@@ -7,7 +7,6 @@ import com.fms.hr_crm.auth.entity.SessionRevokeReason;
 import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
-import com.fms.hr_crm.auth.repository.RefreshTokenRepository;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import com.fms.hr_crm.common.model.UserRole;
@@ -30,7 +29,7 @@ import static org.mockito.Mockito.*;
 class AuthServiceUserStatusTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
-    private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
+    private final com.fms.hr_crm.auth.login.RefreshTokenService refreshTokens = mock(com.fms.hr_crm.auth.login.RefreshTokenService.class);
     private final MembershipService membershipService = mock(MembershipService.class);
     private final SessionService sessionService = mock(SessionService.class);
     private AuthService authService;
@@ -42,8 +41,8 @@ class AuthServiceUserStatusTest {
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, refreshTokenRepository, mock(JwtService.class),
-                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), new UserAdministrationPolicy(userRepository), membershipService, sessionService, accessCache, 7, true);
+        authService = new AuthService(userRepository, refreshTokens, mock(com.fms.hr_crm.auth.login.LoginAttemptService.class), mock(JwtService.class),
+                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), new UserAdministrationPolicy(userRepository), membershipService, sessionService, accessCache, true);
     }
 
     private User user(String email, UserRole role, UserType type, UUID tenantId) {
@@ -124,17 +123,16 @@ class AuthServiceUserStatusTest {
     }
 
     @Test
-    void refreshIsRefusedForAnInactiveUserAndTheTokenStaysRevoked() {
+    void refreshIsRefusedForAnInactiveUserAndNoNewTokenIsIssued() {
         var agent = user("agent@a.local", UserRole.TENANT_AGENT, UserType.TENANT, tenantA);
         agent.setStatus(UserStatus.DEACTIVATED);
         var token = new RefreshToken();
-        token.setToken("rt");
         token.setUserId(agent.getId());
         token.setExpiresAt(LocalDateTime.now().plusDays(1));
-        when(refreshTokenRepository.findByTokenAndRevokedFalse("rt")).thenReturn(Optional.of(token));
+        when(refreshTokens.consume("rt")).thenReturn(token);
 
         assertThatThrownBy(() -> authService.refresh("rt")).isInstanceOf(DisabledException.class);
-        assertThat(token.isRevoked()).isTrue();
+        verify(refreshTokens, never()).issue(any(), any());
     }
 
     @Test

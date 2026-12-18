@@ -16,6 +16,8 @@ spring:
 app:
   seed:
     demo-users: true
+  rate-limit:
+    enabled: false         # local runs and tests sign in many times from one address
 auth:
   users:
     force-password-change: false
