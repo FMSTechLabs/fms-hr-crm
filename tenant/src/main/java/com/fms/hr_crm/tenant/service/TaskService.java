@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateTaskRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateTaskRequest;
 import com.fms.hr_crm.tenant.model.dto.response.TaskResponse;
@@ -76,6 +77,6 @@ public class TaskService {
 
     private Task findOrThrow(UUID tenantId, UUID taskId) {
         return taskRepository.findByIdAndTenantId(taskId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Task not found: " + taskId));
+                .orElseThrow(() -> new ResourceNotFoundException("Task", taskId));
     }
 }

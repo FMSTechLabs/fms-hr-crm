@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateLeadRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateLeadRequest;
 import com.fms.hr_crm.tenant.model.dto.response.LeadResponse;
@@ -86,6 +87,6 @@ public class LeadService {
 
     private Lead findOrThrow(UUID tenantId, UUID leadId) {
         return leadRepository.findByIdAndTenantId(leadId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Lead not found: " + leadId));
+                .orElseThrow(() -> new ResourceNotFoundException("Lead", leadId));
     }
 }

@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateNoteRequest;
 import com.fms.hr_crm.tenant.model.dto.response.NoteResponse;
 import com.fms.hr_crm.tenant.model.entity.Note;
@@ -43,7 +44,7 @@ public class NoteService {
     public void deleteNote(UUID tenantId, UUID noteId) {
         log.info("Deleting note {} for tenant {}", noteId, tenantId);
         var note = noteRepository.findByIdAndTenantId(noteId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Note not found: " + noteId));
+                .orElseThrow(() -> new ResourceNotFoundException("Note", noteId));
         noteRepository.delete(note);
     }
 }

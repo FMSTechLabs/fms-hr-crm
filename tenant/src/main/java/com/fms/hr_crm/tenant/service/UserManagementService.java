@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.common.api.tenant.ProvisionTenantUserRequest;
 import com.fms.hr_crm.tenant.model.dto.request.CreateUserRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateUserRequest;
@@ -116,6 +117,6 @@ public class UserManagementService {
 
     private TenantUser findOrThrow(UUID tenantId, UUID userId) {
         return userRepository.findByIdAndTenantId(userId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+                .orElseThrow(() -> new ResourceNotFoundException("User", userId));
     }
 }

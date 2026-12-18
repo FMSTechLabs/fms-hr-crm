@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-18 (Phase 1, step 1.7). Full run: 346 tests, 0 failures, line coverage 77.1% (`./mvnw verify`).
+Last updated: 2026-12-18 (Phase 1, step 1.8). Full run: 358 tests, 0 failures, line coverage 81.5% (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -40,7 +40,9 @@ Last updated: 2026-12-18 (Phase 1, step 1.7). Full run: 346 tests, 0 failures, l
 | 1.7 | Demo tenant re-seeded: on a database seeded before 1.5, `DemoTenantSeeder` puts the demo users' profiles into the demo tenant's own schema (idempotent; local and h2 only). New `UserAccountApi.findUserIdByEmail` | TESTED | `DemoTenantSeederTest`, `UserAccountApiAdapterTest` |
 | 1.7 | Tenants created before 1.6 get a completed provisioning record at start-up (`ProvisioningRecordBackfill`) | TESTED | `TenantProvisioningServiceTest`, `ProvisioningRecordBackfillTest` |
 | 1.7 | Retired tables in schema `tenant` and the old `lead` schema dropped by `shared/002-drop-retired-tables.xml` on databases that still have them (vinay approved 2026-12-18: no data) | TESTED | `RetiredTablesDropIntegrationTest` (Postgres) |
-| 1.8 | Isolation test suite, 13 cases (§21) | NOT_STARTED | |
+| 1.8 | Isolation suite, all 13 multi-tenancy cases of §21, on Postgres with two provisioned tenants and a connection pool of 2: own records visible; other tenant's leads, clients, properties, deals, tasks, notes, teams, offices and voice providers cannot be read, updated or deleted; tenant id or schema name in query, header or body ignored; 40 concurrent requests never mix; reused connections never keep a tenant schema and no-tenant work cannot reach tenant tables; background work runs in the right tenant; tenant suspension and membership deactivation block the next request; a user with memberships in two tenants only reaches the one of their session | TESTED | `TenantIsolationIntegrationTest` |
+| 1.8 | Records missing from the current tenant (including other tenants' ids) answer 404 instead of 400 (`ResourceNotFoundException`) | TESTED | `TenantIsolationIntegrationTest` |
+| 1.8 | Note: the session's tenant comes from the user's home tenant; choosing between memberships (switch tenant) is Phase 2 | NOT_STARTED | |
 
 ## Later phases
 

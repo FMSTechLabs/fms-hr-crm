@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateTeamRequest;
 import com.fms.hr_crm.tenant.model.dto.response.TeamResponse;
 import com.fms.hr_crm.tenant.model.entity.Team;
@@ -61,6 +62,6 @@ public class TeamService {
 
     private Team findOrThrow(UUID tenantId, UUID teamId) {
         return teamRepository.findByIdAndTenantId(teamId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Team not found: " + teamId));
+                .orElseThrow(() -> new ResourceNotFoundException("Team", teamId));
     }
 }

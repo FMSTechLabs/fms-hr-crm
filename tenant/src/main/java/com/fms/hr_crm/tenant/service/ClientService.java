@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateClientRequest;
 import com.fms.hr_crm.tenant.model.dto.response.ClientResponse;
 import com.fms.hr_crm.tenant.model.entity.Client;
@@ -59,6 +60,6 @@ public class ClientService {
 
     private Client findOrThrow(UUID tenantId, UUID clientId) {
         return clientRepository.findByIdAndTenantId(clientId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Client not found: " + clientId));
+                .orElseThrow(() -> new ResourceNotFoundException("Client", clientId));
     }
 }

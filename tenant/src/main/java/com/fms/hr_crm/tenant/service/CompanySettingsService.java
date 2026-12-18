@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateOfficeLocationRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateCompanySettingsRequest;
 import com.fms.hr_crm.tenant.model.dto.response.CompanySettingsResponse;
@@ -68,7 +69,7 @@ public class CompanySettingsService {
     public void deleteOffice(UUID tenantId, UUID officeId) {
         log.info("Deleting office {} for tenant {}", officeId, tenantId);
         var office = officeLocationRepository.findByIdAndTenantId(officeId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Office location not found: " + officeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Office location", officeId));
         officeLocationRepository.delete(office);
     }
 }
