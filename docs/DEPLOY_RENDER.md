@@ -27,7 +27,7 @@ Render only hosts the app. The Blueprint deploys from the `master` branch, so me
 
    | Variable | Service | Value |
    |---|---|---|
-   | `DB_USER`, `DB_PASS` | api | From Neon (step 1) |
+   | `DB_PASS` | api | From Neon (step 1); URL and user are in `application-prod.yaml` |
    | `BOOTSTRAP_ADMIN_PASSWORD` | api | First platform admin's password |
    | `MAIL_USERNAME`, `MAIL_PASSWORD` | api | SMTP login, or leave blank for now |
 

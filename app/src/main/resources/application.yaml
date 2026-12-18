@@ -3,7 +3,7 @@
 #
 # Configuration rule: plain settings (URLs, ports, flags, names) live in these application files, per environment in
 # application-<profile>.yaml. Only secrets come from environment variables (.env.<profile> locally, the host's
-# dashboard in the cloud): DB_USER, DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD, BOOTSTRAP_ADMIN_PASSWORD and
+# dashboard in the cloud): DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD, BOOTSTRAP_ADMIN_PASSWORD and
 # the VOICE_*_SECRET / VOICE_*_API_KEY values. Any setting can still be overridden by Spring's usual environment
 # variable names (e.g. APP_MAIL_ENABLED) in an emergency, but do not rely on that.
 spring:

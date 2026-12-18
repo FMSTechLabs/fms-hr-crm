@@ -22,7 +22,7 @@ if [ "$ENV_NAME" != h2 ]; then
     exit 1
   fi
   set -a; . "$ENV_FILE"; set +a
-  for v in DB_USER DB_PASS; do
+  for v in DB_PASS; do
     eval "val=\${$v}"
     [ -n "$val" ] || { echo "$v is empty in $ENV_FILE"; exit 1; }
   done

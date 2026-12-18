@@ -1,9 +1,12 @@
-# preprod environment. Secrets (DB_USER, DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD,
+# preprod environment. Secrets (DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD,
 # BOOTSTRAP_ADMIN_PASSWORD, VOICE_SANDBOX_WEBHOOK_SECRET): .env.preprod or the host's environment.
 spring:
   datasource:
     # Neon console → project → branch "preprod" → Connect → Java, DIRECT host (not "-pooler")
-    url: jdbc:postgresql://CHANGE-ME-preprod-host.neon.tech/hrcrm?sslmode=require
+    url: jdbc:postgresql://CHANGE-ME-preprod-host.neon.tech/hrcrm?sslmode=require   # no preprod yet
+    username: CHANGE-ME
+    hikari:
+      minimum-idle: 0                       # 0 lets Neon scale to zero when idle
   mail:
     host: smtp-relay.brevo.com
 

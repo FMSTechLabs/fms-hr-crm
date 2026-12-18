@@ -4,14 +4,14 @@
 
 | Env       | Spring profile | Backend env file | Database                  | Frontend (Vite) file  |
 |-----------|----------------|------------------|---------------------------|-----------------------|
-| local     | `local`        | `.env.local`     | Neon branch `dev`         | `hr-frontend/.env.development` |
-| pre-prod  | `preprod`      | `.env.preprod`   | Neon branch `preprod`     | `hr-frontend/.env.preprod`     |
-| prod      | `prod`         | `.env.prod`      | Neon branch `main`        | `hr-frontend/.env.production`  |
+| local     | `local`        | `.env.local`     | local Docker Postgres (to be set up) | `hr-frontend/.env.development` |
+| pre-prod  | `preprod`      | `.env.preprod`   | not set up yet            | `hr-frontend/.env.preprod`     |
+| prod      | `prod`         | `.env.prod`      | Neon, database `hr-crm` (Singapore) | `hr-frontend/.env.production`  |
 | offline   | `h2`           | none             | in-memory H2 (lost on restart) | `hr-frontend/.env.development` |
 
 - **Rule:** plain settings (database URL, frontend and webhook URLs, SMTP host, sender, flags) are
   committed in `app/src/main/resources/application-<env>.yaml`. Only secrets are environment
-  variables: `DB_USER`, `DB_PASS`, `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
+  variables: `DB_PASS`, `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
   `BOOTSTRAP_ADMIN_PASSWORD`, `VOICE_SANDBOX_WEBHOOK_SECRET` and provider keys `VOICE_<NAME>_API_KEY`.
 - Backend env files (secrets only) live in the repo root and are **git-ignored**. Copy the matching
   `.env.<env>.example` and fill it in. On a server set the same variables in the host's environment.
@@ -48,8 +48,9 @@ Databases created before the modular-monolith change have old `auth_svc`, `platf
 Connection string: Neon console → branch → **Connect** → choose the **direct** host (not the
 `-pooler` one, because Hikari already pools and Liquibase needs a real session). Convert
 `postgresql://USER:PASS@HOST/hrcrm?sslmode=require` into `spring.datasource.url:
-jdbc:postgresql://HOST/hrcrm?sslmode=require` in `application-<env>.yaml`, and `DB_USER=USER`,
-`DB_PASS=PASS` in the env file.
+jdbc:postgresql://HOST/hrcrm?sslmode=require` and `spring.datasource.username: USER` in
+`application-<env>.yaml`, and `DB_PASS=PASS` in the env file. Use the direct host even though Neon shows the
+`-pooler` one first: every request sets its tenant's schema on the connection, which the pooler does not keep.
 
 `spring.datasource.hikari.minimum-idle: 0` lets Neon suspend the compute when idle (saves free-tier hours); the first
 request after a pause takes a few seconds.

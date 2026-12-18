@@ -60,7 +60,7 @@ It uses Claude API for AI features (lead scoring, call summaries, resume parsing
 ## Environment variables
 - `ANTHROPIC_API_KEY` — Claude API key (never hardcode, never log)
 - Rule: only secrets are environment variables; URLs, flags and other plain settings live in `application-<profile>.yaml`
-- `DB_USER`, `DB_PASS` — PostgreSQL credentials (the URL is `spring.datasource.url` in the profile file)
+- `DB_PASS` — PostgreSQL password (URL and user are `spring.datasource.*` in the profile file)
 - `JWT_SECRET` — Base64-encoded 256-bit HMAC key; `auth` signs with it, every module verifies
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` — calling service
 - `WHATSAPP_TOKEN` — Meta WhatsApp API token

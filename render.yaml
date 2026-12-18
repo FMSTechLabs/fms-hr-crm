@@ -21,9 +21,7 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
-      # ── Database credentials (Neon "main" branch; the URL is in application-prod.yaml) ──
-      - key: DB_USER
-        sync: false
+      # ── Database password (URL and user are in application-prod.yaml) ──
       - key: DB_PASS
         sync: false
       # ── Security ────────────────────────────────────────────────────────────

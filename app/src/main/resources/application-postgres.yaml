@@ -1,15 +1,14 @@
 # Postgres (Neon) datasource. Pulled in by the local, preprod and prod profiles (see spring.profiles.group in
-# application.yaml). The URL and pool sizes are set per environment in application-<profile>.yaml; only the
-# credentials come from the environment (DB_USER, DB_PASS).
+# application.yaml). URL, user and minimum-idle are set per environment in application-<profile>.yaml; only the
+# password comes from the environment (DB_PASS). Note: this group profile is applied AFTER the environment profile,
+# so a key set here would override the environment's value: keep per-environment keys out of this file.
 # One database: shared schemas auth, platform, tenant, plus one schema per tenant, each created on first start.
 spring:
   datasource:
-    username: ${DB_USER}
     password: ${DB_PASS}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
-      minimum-idle: 0                       # 0 lets Neon scale to zero when idle
       idle-timeout: 120000
       connection-timeout: 30000             # Neon can take a few seconds to wake up
       pool-name: hr-crm-pool

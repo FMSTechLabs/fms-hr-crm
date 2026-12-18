@@ -1,9 +1,11 @@
-# prod environment. Secrets (DB_USER, DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD,
+# prod environment. Secrets (DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD,
 # BOOTSTRAP_ADMIN_PASSWORD, VOICE_SANDBOX_WEBHOOK_SECRET): the host's environment (Render dashboard) or .env.prod.
 spring:
   datasource:
-    # Neon console → project → branch "main" → Connect → Java, DIRECT host (not "-pooler")
-    url: jdbc:postgresql://CHANGE-ME-prod-host.neon.tech/hrcrm?sslmode=require
+    # Neon, DIRECT host (no "-pooler"): each request sets the tenant's schema on its connection, which Neon's
+    # pooler (PgBouncer, transaction mode) would not keep, and Liquibase needs a real session too.
+    url: jdbc:postgresql://ep-proud-queen-biu1dthn.c-5.ap-southeast-1.aws.neon.tech/hr-crm?sslmode=require
+    username: neondb_owner
     hikari:
       minimum-idle: 1
   mail:
