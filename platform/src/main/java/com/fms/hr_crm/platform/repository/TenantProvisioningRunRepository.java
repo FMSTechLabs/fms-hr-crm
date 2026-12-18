@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface TenantProvisioningRunRepository extends JpaRepository<TenantProvisioningRun, UUID> {
 
     Optional<TenantProvisioningRun> findByTenantId(UUID tenantId);
+
+    boolean existsByTenantId(UUID tenantId);
 }

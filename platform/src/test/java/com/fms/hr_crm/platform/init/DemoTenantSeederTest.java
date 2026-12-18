@@ -64,9 +64,28 @@ class DemoTenantSeederTest {
     }
 
     @Test
-    void doesNothingWhenTenantsExist() {
+    void doesNothingWhenOtherTenantsExist() {
         when(tenantRepository.count()).thenReturn(1L);
+        when(tenantRepository.findByName("Demo Agency")).thenReturn(java.util.Optional.empty());
         seeder(true).run(new DefaultApplicationArguments());
         verifyNoInteractions(tenantService, userAccountApi);
+    }
+
+    @Test
+    void reseedsTheDemoProfilesIntoAnExistingDemoTenant() {
+        var tenant = new com.fms.hr_crm.platform.model.entity.Tenant();
+        tenant.setId(UUID.randomUUID());
+        var adminId = UUID.randomUUID();
+        when(tenantRepository.count()).thenReturn(1L);
+        when(tenantRepository.findByName("Demo Agency")).thenReturn(java.util.Optional.of(tenant));
+        when(userAccountApi.findUserIdByEmail("admin@demo.local")).thenReturn(java.util.Optional.of(adminId));
+        when(userAccountApi.findUserIdByEmail("recruiter@demo.local")).thenReturn(java.util.Optional.empty());
+
+        seeder(true).run(new DefaultApplicationArguments());
+
+        verify(tenantUserApi).provisionTenantUser(new ProvisionTenantUserRequest(tenant.getId(), adminId,
+                "admin@demo.local", "Tenant", "Admin", "ADMIN"));
+        verifyNoMoreInteractions(tenantUserApi);
+        verifyNoInteractions(tenantService);
     }
 }

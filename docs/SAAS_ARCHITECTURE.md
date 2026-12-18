@@ -55,8 +55,10 @@ the demo tenant is re-seeded into its own schema rather than migrated.
    run in every tenant schema
    (`TenantSchemaMigrator`): when platform
    creates a tenant (`TenantSchemaApi`) and for all tenants at start-up. The module's shared `tenant` schema keeps
-   cross-tenant tables (`db.changelog-shared.xml`: webhook routes) and a reference copy of the tenant tables, which
-   Hibernate's start-up validation reads through `getAnyConnection()`; requests never use it. Module calls into the
+   cross-tenant tables (`db.changelog-shared.xml`: webhook routes) and, from before step 1.5, the retired shared
+   tenant tables (not migrated, read or written; to be dropped once approved). The empty reference copy of the tenant
+   tables lives in schema `tenant_template` (`TenantSchemas.REFERENCE`); Hibernate's start-up validation reads it
+   through `getAnyConnection()`, and requests never use it. Module calls into the
    tenant module run as the named tenant in a new transaction, so they get a connection in that schema.
 6. Background work (voice job worker, outbox, webhooks, scheduled jobs) runs through `TenantExecutor.runAs(tenant, work)`.
    The voice worker visits each ACTIVE/TRIAL tenant in turn. Voice webhooks carry a random route key

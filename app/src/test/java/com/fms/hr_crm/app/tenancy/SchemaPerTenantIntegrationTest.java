@@ -39,9 +39,13 @@ class SchemaPerTenantIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mockMvc;
 
+    private static String safe(String schema) {
+        return TenantSchemas.REFERENCE.equals(schema) ? schema : TenantSchemas.requireValid(schema);
+    }
+
     private int rows(String schema, String table) {
         // test-only check of where rows landed; schema names come from TenantSchemas, never from input
-        return jdbc.queryForObject("select count(*) from " + TenantSchemas.requireValid(schema) + "." + table, Integer.class);
+        return jdbc.queryForObject("select count(*) from " + safe(schema) + "." + table, Integer.class);
     }
 
     private String schemaHibernateUses() {
@@ -95,6 +99,8 @@ class SchemaPerTenantIntegrationTest {
 
         assertThat(rows(TenantSchemas.forTenant(tenantA), "leads")).isEqualTo(1);
         assertThat(rows(TenantSchemas.forTenant(tenantB), "leads")).isZero();
+        // the reference copy never receives tenant data
+        assertThat(rows(TenantSchemas.REFERENCE, "leads")).isZero();
         mockMvc.perform(get("/api/tenant/admin/leads").header("Authorization", access.bearer("TENANT_ADMIN", tenantB)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));

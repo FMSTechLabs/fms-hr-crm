@@ -33,8 +33,19 @@ import static org.mockito.Mockito.when;
 class UserAccountApiAdapterTest {
 
     private final AuthService authService = mock(AuthService.class);
-    private final UserAccountApiAdapter adapter =
-            new UserAccountApiAdapter(authService, Validation.buildDefaultValidatorFactory().getValidator());
+    private final com.fms.hr_crm.auth.repository.UserRepository userRepository =
+            mock(com.fms.hr_crm.auth.repository.UserRepository.class);
+    private final UserAccountApiAdapter adapter = new UserAccountApiAdapter(authService, userRepository,
+            Validation.buildDefaultValidatorFactory().getValidator());
+
+    @Test
+    void findsTheUserIdByEmail() {
+        var user = new com.fms.hr_crm.auth.entity.User();
+        user.setId(UUID.randomUUID());
+        when(userRepository.findByEmail("a@x.local")).thenReturn(java.util.Optional.of(user));
+        assertThat(adapter.findUserIdByEmail("a@x.local")).contains(user.getId());
+        assertThat(adapter.findUserIdByEmail("missing@x.local")).isEmpty();
+    }
 
     @AfterEach
     void clearSecurityContext() {

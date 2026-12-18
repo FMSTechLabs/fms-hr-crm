@@ -17,6 +17,8 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
     boolean existsByName(String name);
 
+    java.util.Optional<Tenant> findByName(String name);
+
     Page<Tenant> findByStatus(TenantStatus status, Pageable pageable);
 
     @Query("select t.id from Tenant t")

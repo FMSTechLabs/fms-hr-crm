@@ -151,6 +151,39 @@ public class TenantProvisioningService {
         return provision(tenantId, adminPassword);
     }
 
+    /**
+     * Gives a tenant created before provisioning was recorded (step 1.6) a completed provisioning record, so every
+     * tenant has one. Does nothing if it has one or is mid-provisioning.
+     *
+     * @return whether a record was created
+     */
+    public boolean recordExisting(UUID tenantId) {
+        return Boolean.TRUE.equals(newTransaction.execute(status -> {
+            if (runRepository.existsByTenantId(tenantId)) {
+                return false;
+            }
+            var tenant = tenantHelper.findOrThrow(tenantId);
+            if (tenant.getStatus() == TenantStatus.PROVISIONING || tenant.getStatus() == TenantStatus.PROVISIONING_FAILED) {
+                return false;
+            }
+            var run = new TenantProvisioningRun();
+            run.setTenantId(tenantId);
+            run.setStatus(ProvisioningRunStatus.SUCCEEDED);
+            run.setTargetStatus(tenant.getStatus());
+            run.setAdminEmail(tenant.getAdminEmail());
+            run.setAdminFirstName("");
+            run.setAdminLastName("");
+            run.setStartedAt(tenant.getCreatedAt());
+            run.setCompletedAt(tenant.getCreatedAt());
+            run = runRepository.save(run);
+            for (var step : ProvisioningStep.values()) {
+                stepRepository.save(new TenantProvisioningStepRecord(run.getId(), step));
+            }
+            log.info("Recorded provisioning of existing tenant {}", tenantId);
+            return true;
+        }));
+    }
+
     /** The tenant's provisioning state, for the platform UI. */
     public ProvisioningStatusResponse status(UUID tenantId) {
         var run = findRun(tenantId);

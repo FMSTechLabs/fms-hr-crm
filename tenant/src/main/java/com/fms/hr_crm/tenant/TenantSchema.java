@@ -6,7 +6,8 @@ package com.fms.hr_crm.tenant;
  *   <li>Each tenant's tables live in that tenant's own schema ({@code tenant_<id>}); the entities name no schema and
  *       follow the current tenant. {@link #CHANGELOG} creates them and runs in every tenant schema.</li>
  *   <li>{@link #NAME} is the module's shared schema: tables that span tenants ({@link #SHARED_CHANGELOG}, e.g. webhook
- *       routes) and a reference copy of the tenant tables that Hibernate validates the entities against.</li>
+ *       routes). It still holds the retired tenant tables from before step 1.5 (unused, kept until a planned drop).
+ *       Hibernate validates the entities against {@code TenantSchemas.REFERENCE}.</li>
  * </ul>
  */
 public final class TenantSchema {

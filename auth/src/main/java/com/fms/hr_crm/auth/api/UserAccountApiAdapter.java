@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.api;
 
+import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.auth.dto.RegisterRequest;
 import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
@@ -34,7 +35,13 @@ import java.util.stream.Collectors;
 public class UserAccountApiAdapter implements UserAccountApi {
 
     private final AuthService authService;
+    private final UserRepository userRepository;
     private final Validator validator;
+
+    @Override
+    public java.util.Optional<java.util.UUID> findUserIdByEmail(String email) {
+        return userRepository.findByEmail(email).map(com.fms.hr_crm.auth.entity.User::getId);
+    }
 
     @Override
     public RegisterUserResponse registerUser(RegisterUserRequest request) {

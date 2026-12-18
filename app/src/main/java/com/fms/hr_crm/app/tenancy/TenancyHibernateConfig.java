@@ -2,7 +2,7 @@ package com.fms.hr_crm.app.tenancy;
 
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.cfg.AvailableSettings;
-import org.springframework.beans.factory.annotation.Value;
+import com.fms.hr_crm.common.tenant.TenantSchemas;
 import org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,8 +16,8 @@ public class TenancyHibernateConfig {
 
     @Bean
     SchemaPerTenantConnectionProvider schemaPerTenantConnectionProvider(
-            DataSource dataSource, @Value("${app.tenancy.reference-schema:tenant}") String referenceSchema) {
-        return new SchemaPerTenantConnectionProvider(dataSource, referenceSchema);
+            DataSource dataSource) {
+        return new SchemaPerTenantConnectionProvider(dataSource, TenantSchemas.REFERENCE);
     }
 
     @Bean

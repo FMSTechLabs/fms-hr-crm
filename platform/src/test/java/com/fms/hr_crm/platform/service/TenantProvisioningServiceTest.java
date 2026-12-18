@@ -193,4 +193,32 @@ class TenantProvisioningServiceTest {
         assertThat(TenantProvisioningService.describe(new RuntimeException("x".repeat(900)))).hasSize(500);
         assertThat(TenantProvisioningService.describe(new IllegalStateException())).isEqualTo("IllegalStateException");
     }
+
+    @Test
+    void anExistingTenantGetsACompletedRecordOnce() {
+        tenant.setStatus(TenantStatus.ACTIVE);
+        tenant.setAdminEmail("old@acme.local");
+        when(runs.existsByTenantId(tenant.getId())).thenReturn(false);
+        when(runs.save(any())).thenAnswer(i -> {
+            TenantProvisioningRun saved = i.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        assertThat(service.recordExisting(tenant.getId())).isTrue();
+
+        verify(runs).save(argThat(r -> r.getStatus() == ProvisioningRunStatus.SUCCEEDED
+                && r.getTargetStatus() == TenantStatus.ACTIVE && "old@acme.local".equals(r.getAdminEmail())));
+        assertThat(recorded).hasSize(ProvisioningStep.values().length);
+
+        when(runs.existsByTenantId(tenant.getId())).thenReturn(true);
+        assertThat(service.recordExisting(tenant.getId())).isFalse();
+    }
+
+    @Test
+    void aTenantBeingProvisionedIsNotBackfilled() {
+        when(runs.existsByTenantId(tenant.getId())).thenReturn(false);
+        assertThat(service.recordExisting(tenant.getId())).isFalse();
+        verify(runs, never()).save(any());
+    }
 }

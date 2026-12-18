@@ -10,6 +10,9 @@ public interface UserAccountApi {
     /** Creates a login and sends the welcome email after commit; returns the new auth user id. */
     RegisterUserResponse registerUser(RegisterUserRequest request);
 
+    /** The auth user id of the login with this email, if there is one. */
+    java.util.Optional<java.util.UUID> findUserIdByEmail(String email);
+
     /** Sets a new password without the current one and signs the user out everywhere. */
     void adminResetPassword(ResetPasswordRequest request);
 
