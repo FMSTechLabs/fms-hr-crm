@@ -24,6 +24,14 @@ class TenantUserProvisionServiceTest {
     }
 
     @Test
+    void theFirstAdminBecomesTheOwner() {
+        var tenant = UUID.randomUUID();
+        var authId = UUID.randomUUID();
+        service.createAdminProfile(tenant, authId, "o@x.local", "Olu", "O");
+        verify(client).provisionTenantUser(new ProvisionTenantUserRequest(tenant, authId, "o@x.local", "Olu", "O", "OWNER", true));
+    }
+
+    @Test
     void tenantServiceFailureDoesNotBreakTenantCreation() {
         doThrow(new RuntimeException("down")).when(client).provisionTenantUser(any());
         assertThatCode(() -> service.provisionAdminProfile(UUID.randomUUID(), UUID.randomUUID(), "a@x.local", "A", "B"))

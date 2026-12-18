@@ -137,23 +137,39 @@ class TenantUserLoginLifecycleIntegrationTest {
     }
 
     @Test
-    void theOnlyActiveAdminCannotBeRemoved() throws Exception {
+    void theFirstAdminIsTheOwnerAndTheOnlyOwnerCannotBeRemoved() throws Exception {
+        mockMvc.perform(get("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken))
+                .andExpect(jsonPath("$.role").value("OWNER"));
         mockMvc.perform(delete("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken))
                 .andExpect(status().isConflict());
         mockMvc.perform(put("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "AGENT"))))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "ADMIN"))))
                 .andExpect(status().isConflict());
         mockMvc.perform(put("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("status", "SUSPENDED"))))
                 .andExpect(status().isConflict());
 
-        // with a second admin, the first one may step down
+        // once someone else is an owner, that owner may make the first one an admin (nobody changes their own role)
         mockMvc.perform(put("/api/tenant/admin/users/" + agentId).header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "OWNER"))))
+                .andExpect(status().isOk());
+        var secondOwner = token(login(agentEmail, TEST_PASSWORD).andExpect(status().isOk()));
+        mockMvc.perform(put("/api/tenant/admin/users/" + adminId).header("Authorization", secondOwner)
                         .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "ADMIN"))))
                 .andExpect(status().isOk());
-        mockMvc.perform(put("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "AGENT"))))
+    }
+
+    @Test
+    void aRoleChangeReachesTheLoginAndSignsTheUserOut() throws Exception {
+        var agentSession = token(login(agentEmail, TEST_PASSWORD).andExpect(status().isOk()));
+        mockMvc.perform(put("/api/tenant/admin/users/" + agentId).header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "VIEWER"))))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/api/tenant/viewer/leads").header("Authorization", agentSession))
+                .andExpect(status().isUnauthorized());
+        var viewer = objectMapper.readTree(login(agentEmail, TEST_PASSWORD).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        org.assertj.core.api.Assertions.assertThat(viewer.get("user").get("role").asText()).isEqualTo("TENANT_VIEWER");
     }
 
     private ResultActions login(String email, String password) throws Exception {

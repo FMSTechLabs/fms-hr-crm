@@ -33,13 +33,13 @@ public class ViewerController {
 
     @GetMapping("/leads")
     public List<LeadResponse> listLeads(@AuthenticationPrincipal TenantUser currentTenantUser) {
-        return leadService.listLeads(currentTenantUser.getTenantId());
+        return leadService.listVisibleLeads(currentTenantUser);
     }
 
     @GetMapping("/leads/{leadId}")
     public LeadResponse getLead(@AuthenticationPrincipal TenantUser currentTenantUser,
                                 @PathVariable UUID leadId) {
-        return leadService.getLead(currentTenantUser.getTenantId(), leadId);
+        return leadService.getVisibleLead(currentTenantUser, leadId);
     }
 
     @GetMapping("/clients")

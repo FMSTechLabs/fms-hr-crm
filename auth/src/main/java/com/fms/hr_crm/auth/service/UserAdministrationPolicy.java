@@ -4,6 +4,8 @@ import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserType;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.common.model.UserRole;
+import com.fms.hr_crm.common.security.Permission;
+import com.fms.hr_crm.common.security.RolePermissions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -22,20 +24,18 @@ import java.util.UUID;
 @Slf4j
 public class UserAdministrationPolicy {
 
-    private static final Set<UserRole> TENANT_ROLES =
-            EnumSet.of(UserRole.TENANT_ADMIN, UserRole.TENANT_AGENT, UserRole.TENANT_VIEWER);
-
     private final UserRepository userRepository;
 
     /** Throws {@link AccessDeniedException} unless the caller may create a user of this type and role in the tenant. */
     public void assertMayCreate(String callerEmail, UserType userType, UserRole role, UUID tenantId) {
         var caller = caller(callerEmail);
-        if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
+        if (RolePermissions.of(caller.getRole()).contains(Permission.PLATFORM_USERS_MANAGE)) {
             return;
         }
-        boolean tenantAdminInOwnTenant = caller.getRole() == UserRole.TENANT_ADMIN
+        boolean tenantAdminInOwnTenant = RolePermissions.of(caller.getRole()).contains(Permission.USERS_CREATE)
                 && userType == UserType.TENANT
-                && TENANT_ROLES.contains(role)
+                && role != null && UserRole.TENANT_ROLES.contains(role)
+                && (role != UserRole.TENANT_OWNER || caller.getRole() == UserRole.TENANT_OWNER)
                 && caller.getTenantId() != null
                 && caller.getTenantId().equals(tenantId);
         if (!tenantAdminInOwnTenant) {
@@ -51,16 +51,27 @@ public class UserAdministrationPolicy {
         if (caller.getId() != null && caller.getId().equals(target.getId())) {
             throw new AccessDeniedException("You can't change the status of your own account");
         }
-        if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
+        if (RolePermissions.of(caller.getRole()).contains(Permission.PLATFORM_USERS_MANAGE)) {
             return;
         }
-        boolean tenantAdminInOwnTenant = caller.getRole() == UserRole.TENANT_ADMIN
+        // only an owner may change an owner
+        boolean tenantAdminInOwnTenant = RolePermissions.of(caller.getRole()).contains(Permission.USERS_UPDATE)
+                && (target.getRole() != UserRole.TENANT_OWNER || caller.getRole() == UserRole.TENANT_OWNER)
                 && target.getUserType() == UserType.TENANT
                 && caller.getTenantId() != null
                 && caller.getTenantId().equals(target.getTenantId());
         if (!tenantAdminInOwnTenant) {
             log.warn("User change refused: {} ({}) tried to change {}", callerEmail, caller.getRole(), target.getEmail());
             throw new AccessDeniedException("You may only manage users in your own tenant");
+        }
+    }
+
+    /** Only an owner (or the platform) may give the owner role. */
+    public void assertMayAssign(String callerEmail, UserRole role) {
+        var caller = caller(callerEmail);
+        if (role == UserRole.TENANT_OWNER && caller.getRole() != UserRole.TENANT_OWNER
+                && !RolePermissions.of(caller.getRole()).contains(Permission.PLATFORM_USERS_MANAGE)) {
+            throw new AccessDeniedException("Only an owner can make someone an owner");
         }
     }
 

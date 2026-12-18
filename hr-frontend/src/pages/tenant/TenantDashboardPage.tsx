@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { getDashboard, type DashboardResponse } from '../../api/tenantApi'
+import { managesTenant } from '../../auth/roles'
 
 function StatCard({ label, value, color, to }: { label: string; value: number; color: string; to?: string }) {
   const navigate = useNavigate()
@@ -54,7 +55,7 @@ export default function TenantDashboardPage() {
             <StatCard label="Closed Won"    value={stats.closedDeals}     color="#22c55e" to="/tenant/deals" />
           </div>
 
-          {user?.role === 'TENANT_ADMIN' && (
+          {managesTenant(user?.role) && (
             <div style={s.quickLinks}>
               <h3 style={s.subHeading}>Admin Quick Actions</h3>
               <div style={s.linkGrid}>

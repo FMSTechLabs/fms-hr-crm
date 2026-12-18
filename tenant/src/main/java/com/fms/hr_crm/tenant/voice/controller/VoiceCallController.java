@@ -27,7 +27,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/tenant/voice/calls")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('TENANT_ADMIN', 'TENANT_AGENT')")
+@PreAuthorize("hasAuthority('AI_CALLS_VIEW')")
 public class VoiceCallController {
 
     private final VoiceCallService service;

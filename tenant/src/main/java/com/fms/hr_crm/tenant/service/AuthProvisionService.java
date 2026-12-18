@@ -65,6 +65,17 @@ public class AuthProvisionService {
         return tenantUser.getAuthUserId();
     }
 
+    /** Gives the login the role that matches the profile's; the user's sessions end. */
+    public void syncLoginRole(TenantUser tenantUser, TenantUserRole role) {
+        if (tenantUser.getAuthUserId() == null) {
+            log.warn("Tenant user {} has no login to update", tenantUser.getId());
+            return;
+        }
+        var loginRole = roleMapper.toUserRole(role).name();
+        log.info("Setting login role of {} to {}", tenantUser.getEmail(), loginRole);
+        userAccountApi.setUserRole(tenantUser.getAuthUserId(), loginRole);
+    }
+
     /** Soft-deletes the login: anonymised, can never sign in again. */
     public void deleteLogin(TenantUser tenantUser) {
         if (tenantUser.getAuthUserId() == null) {

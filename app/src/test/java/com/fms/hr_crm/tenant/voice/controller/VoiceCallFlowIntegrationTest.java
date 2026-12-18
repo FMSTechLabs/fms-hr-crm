@@ -85,10 +85,10 @@ class VoiceCallFlowIntegrationTest {
     void setUp() throws Exception {
         tenant = access.newTenant();
         admin = access.bearer("TENANT_ADMIN", tenant);
-        var agentLogin = access.tenantUser("TENANT_AGENT", tenant);
+        var agentLogin = access.tenantUser("SALES_AGENT", tenant);
         agentId = agentLogin.userId();
         agent = agentLogin.bearer();
-        otherAgent = access.bearer("TENANT_AGENT", tenant);
+        otherAgent = access.bearer("SALES_AGENT", tenant);
         var result = mvc.perform(post("/api/tenant/voice/providers").header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"name":"Sandbox","providerType":"MOCK","webhookSecretRef":"VOICE_TEST_WEBHOOK_SECRET",

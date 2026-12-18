@@ -8,5 +8,7 @@ public enum SessionRevokeReason {
     ACCOUNT_DISABLED,
     MEMBERSHIP_ENDED,
     REVOKED_BY_USER,
-    REFRESH_TOKEN_REUSED
+    REFRESH_TOKEN_REUSED,
+    /** The user's role changed; they sign in again to get it in their token. */
+    ROLE_CHANGED
 }

@@ -24,7 +24,7 @@ import java.util.UUID;
 
 /**
  * Local development and tests only ({@code app.seed.demo-users=true}): creates the "Demo Agency" tenant, active,
- * with {@code admin@demo.local} (TENANT_ADMIN) and {@code recruiter@demo.local} (TENANT_AGENT), through the same
+ * with {@code admin@demo.local} (TENANT_OWNER) and {@code recruiter@demo.local} (SALES_AGENT), through the same
  * services the platform UI uses, so the demo users belong to a real tenant. Runs once on an empty platform schema,
  * after auth has seeded the platform owner, acting as that owner.
  * <p>
@@ -91,7 +91,7 @@ public class DemoTenantSeeder implements ApplicationRunner {
         userAccountApi.acceptInvitationForSeed(adminId, DEMO_PASSWORD);
 
         var agent = userAccountApi.registerUser(new RegisterUserRequest("recruiter@demo.local", DEMO_PASSWORD,
-                "John", "Doe", "TENANT_AGENT", "TENANT", tenant.id(), tenant.name()));
+                "John", "Doe", "SALES_AGENT", "TENANT", tenant.id(), tenant.name()));
         tenantUserApi.provisionTenantUser(new ProvisionTenantUserRequest(tenant.id(), agent.userId(),
                 "recruiter@demo.local", "John", "Doe", "AGENT", false));
         log.warn("Seeded demo tenant 'Demo Agency' ({}) with admin@demo.local and recruiter@demo.local "
@@ -100,7 +100,7 @@ public class DemoTenantSeeder implements ApplicationRunner {
 
     private void reseedProfiles() {
         var tenantId = tenantRepository.findByName(DEMO_TENANT).orElseThrow().getId();
-        reseedProfile(tenantId, "admin@demo.local", "Tenant", "Admin", "ADMIN");
+        reseedProfile(tenantId, "admin@demo.local", "Tenant", "Admin", "OWNER");
         reseedProfile(tenantId, "recruiter@demo.local", "John", "Doe", "AGENT");
     }
 

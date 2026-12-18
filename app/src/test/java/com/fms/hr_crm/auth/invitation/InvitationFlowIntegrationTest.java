@@ -68,7 +68,7 @@ class InvitationFlowIntegrationTest {
                         .content(json(Map.of("token", token))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(email))
-                .andExpect(jsonPath("$.role").value("TENANT_AGENT"))
+                .andExpect(jsonPath("$.role").value("SALES_AGENT"))
                 .andExpect(jsonPath("$.workspaceName").isNotEmpty());
 
         accept(token, PASSWORD, false).andExpect(status().isBadRequest());

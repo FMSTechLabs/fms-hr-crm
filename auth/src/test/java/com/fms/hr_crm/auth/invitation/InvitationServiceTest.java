@@ -73,7 +73,7 @@ class InvitationServiceTest {
     }
 
     private InviteUserRequest request() {
-        return new InviteUserRequest("ravi@x.local", "Ravi", "A", "TENANT_AGENT", "TENANT", tenant);
+        return new InviteUserRequest("ravi@x.local", "Ravi", "A", "SALES_AGENT", "TENANT", tenant);
     }
 
     // ── invite ──
@@ -104,7 +104,7 @@ class InvitationServiceTest {
     @Test
     void inviteIsRefusedWhenThePolicySaysNo() {
         doThrow(new AccessDeniedException("no")).when(policy)
-                .assertMayCreate("agent@x.local", UserType.TENANT, UserRole.TENANT_AGENT, tenant);
+                .assertMayCreate("agent@x.local", UserType.TENANT, UserRole.SALES_AGENT, tenant);
         assertThatThrownBy(() -> service.invite(request(), "agent@x.local")).isInstanceOf(AccessDeniedException.class);
         verify(users, never()).save(any());
         verifyNoInteractions(events);
@@ -129,7 +129,7 @@ class InvitationServiceTest {
 
     @Test
     void tenantUsersNeedATenant() {
-        var request = new InviteUserRequest("ravi@x.local", "Ravi", "A", "TENANT_AGENT", "TENANT", null);
+        var request = new InviteUserRequest("ravi@x.local", "Ravi", "A", "SALES_AGENT", "TENANT", null);
         assertThatThrownBy(() -> service.invite(request, "admin@x.local")).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -140,7 +140,7 @@ class InvitationServiceTest {
         user.setId(UUID.randomUUID());
         user.setEmail("ravi@x.local");
         user.setFirstName("Ravi");
-        user.setRole(UserRole.TENANT_AGENT);
+        user.setRole(UserRole.SALES_AGENT);
         user.setUserType(UserType.TENANT);
         user.setTenantId(tenant);
         user.setStatus(UserStatus.INVITED);
@@ -223,7 +223,7 @@ class InvitationServiceTest {
         var preview = service.preview("tok");
         assertThat(preview.email()).isEqualTo("ravi@x.local");
         assertThat(preview.workspaceName()).isEqualTo("Acme");
-        assertThat(preview.role()).isEqualTo("TENANT_AGENT");
+        assertThat(preview.role()).isEqualTo("SALES_AGENT");
     }
 
     @Test

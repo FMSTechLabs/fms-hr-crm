@@ -36,7 +36,7 @@ class MembershipServiceTest {
         var user = new User();
         user.setId(UUID.randomUUID());
         user.setEmail("agent@a.local");
-        user.setRole(UserRole.TENANT_AGENT);
+        user.setRole(UserRole.SALES_AGENT);
         user.setUserType(UserType.TENANT);
         user.setTenantId(tenant);
         user.setStatus(status);
@@ -57,7 +57,7 @@ class MembershipServiceTest {
         var membership = service.ensureForUser(user).orElseThrow();
         assertThat(membership.getTenantId()).isEqualTo(tenant);
         assertThat(membership.getUserId()).isEqualTo(user.getId());
-        assertThat(membership.getRole()).isEqualTo(UserRole.TENANT_AGENT);
+        assertThat(membership.getRole()).isEqualTo(UserRole.SALES_AGENT);
         assertThat(membership.getStatus()).isEqualTo(MembershipStatus.ACTIVE);
         assertThat(membership.getActivatedAt()).isNotNull();
     }

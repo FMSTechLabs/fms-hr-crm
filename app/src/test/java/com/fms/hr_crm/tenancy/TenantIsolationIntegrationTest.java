@@ -78,8 +78,8 @@ class TenantIsolationIntegrationTest {
     void twoTenantsWithData() throws Exception {
         tenantA = access.newTenant();
         tenantB = access.newTenant();
-        agentA = access.bearer("TENANT_AGENT", tenantA);
-        agentB = access.bearer("TENANT_AGENT", tenantB);
+        agentA = access.bearer("SALES_AGENT", tenantA);
+        agentB = access.bearer("SALES_AGENT", tenantB);
         adminA = access.bearer("TENANT_ADMIN", tenantA);
         adminB = access.bearer("TENANT_ADMIN", tenantB);
         a = records(agentA, adminA, "Asha");
@@ -232,7 +232,7 @@ class TenantIsolationIntegrationTest {
     // 12
     @Test
     void deactivatingAMembershipBlocksTheUser() throws Exception {
-        var login = access.tenantUser("TENANT_AGENT", tenantA);
+        var login = access.tenantUser("SALES_AGENT", tenantA);
         expect(get("/api/tenant/agent/leads"), login.bearer(), 200);
 
         membershipService.setStatus(userRepository.findById(login.userId()).orElseThrow(), MembershipStatus.DEACTIVATED);
@@ -244,11 +244,11 @@ class TenantIsolationIntegrationTest {
     // 13
     @Test
     void aUserOfTwoTenantsOnlyReachesTheMembershipOfTheirSession() throws Exception {
-        var login = access.tenantUser("TENANT_AGENT", tenantA);
+        var login = access.tenantUser("SALES_AGENT", tenantA);
         var membershipInB = new TenantMembership();
         membershipInB.setUserId(login.userId());
         membershipInB.setTenantId(tenantB);
-        membershipInB.setRole(com.fms.hr_crm.common.model.UserRole.TENANT_AGENT);
+        membershipInB.setRole(com.fms.hr_crm.common.model.UserRole.SALES_AGENT);
         membershipInB.setStatus(MembershipStatus.ACTIVE);
         membershipRepository.save(membershipInB);
 

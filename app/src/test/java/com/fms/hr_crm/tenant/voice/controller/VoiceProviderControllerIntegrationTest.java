@@ -123,11 +123,11 @@ class VoiceProviderControllerIntegrationTest {
 
     @Test
     void nonAdminsGet403AndAnonymousUsersGet401() throws Exception {
-        mvc.perform(get(BASE).header("Authorization", access.bearer("TENANT_AGENT", tenant)))
+        mvc.perform(get(BASE).header("Authorization", access.bearer("SALES_AGENT", tenant)))
                 .andExpect(status().isForbidden());
         mvc.perform(get(BASE + "/types").header("Authorization", access.bearer("TENANT_VIEWER", tenant)))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(BASE).header("Authorization", access.bearer("TENANT_AGENT", tenant))
+        mvc.perform(post(BASE).header("Authorization", access.bearer("SALES_AGENT", tenant))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\",\"providerType\":\"MOCK\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(get(BASE)).andExpect(status().isUnauthorized());

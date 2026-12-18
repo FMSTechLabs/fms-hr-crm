@@ -7,6 +7,8 @@ import com.fms.hr_crm.tenant.model.dto.response.LeadResponse;
 import com.fms.hr_crm.tenant.model.entity.Lead;
 import com.fms.hr_crm.tenant.model.enums.LeadStatus;
 import com.fms.hr_crm.tenant.repository.LeadRepository;
+import com.fms.hr_crm.tenant.security.RecordAccess;
+import com.fms.hr_crm.tenant.security.TenantUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,19 +23,29 @@ import java.util.UUID;
 public class LeadService {
 
     private final LeadRepository leadRepository;
+    private final RecordAccess recordAccess;
 
-    public List<LeadResponse> listLeads(UUID tenantId) {
-        log.debug("Listing leads for tenant {}", tenantId);
-        return leadRepository.findAllByTenantId(tenantId).stream()
-                .map(LeadResponse::from)
-                .toList();
+    /** The leads the user may see: all, their team's or their own (record-level rule). */
+    public List<LeadResponse> listVisibleLeads(TenantUser user) {
+        var leads = recordAccess.visibleAssignees(user)
+                .map(ids -> leadRepository.findAllByTenantIdAndAssignedAgentIdIn(user.getTenantId(), ids))
+                .orElseGet(() -> leadRepository.findAllByTenantId(user.getTenantId()));
+        return leads.stream().map(LeadResponse::from).toList();
     }
 
-    public List<LeadResponse> listMyLeads(UUID tenantId, UUID agentId) {
-        return leadRepository.findAllByTenantIdAndAssignedAgentId(tenantId, agentId).stream()
-                .map(LeadResponse::from)
-                .toList();
+    /** One lead, if the user may see it; otherwise 404, so other people's leads stay invisible. */
+    public LeadResponse getVisibleLead(TenantUser user, UUID leadId) {
+        return LeadResponse.from(findVisibleOrThrow(user, leadId));
     }
+
+    /** Updates a lead the user may see. */
+    @Transactional
+    public LeadResponse updateVisibleLead(TenantUser user, UUID leadId, UpdateLeadRequest request) {
+        findVisibleOrThrow(user, leadId);
+        return updateLead(user.getTenantId(), leadId, request);
+    }
+
+
 
     public LeadResponse getLead(UUID tenantId, UUID leadId) {
         return LeadResponse.from(findOrThrow(tenantId, leadId));
@@ -83,6 +95,14 @@ public class LeadService {
         log.info("Deleting lead {} for tenant {}", leadId, tenantId);
         var lead = findOrThrow(tenantId, leadId);
         leadRepository.delete(lead);
+    }
+
+    private Lead findVisibleOrThrow(TenantUser user, UUID leadId) {
+        var lead = findOrThrow(user.getTenantId(), leadId);
+        if (!recordAccess.canSee(user, lead.getAssignedAgentId())) {
+            throw new ResourceNotFoundException("Lead", leadId);
+        }
+        return lead;
     }
 
     private Lead findOrThrow(UUID tenantId, UUID leadId) {

@@ -17,7 +17,9 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * Security for the tenant module's URLs only (the tenant CRM and AI Calling Centre). Other modules own their own chains;
+ * Security for the tenant module's URLs only. Every endpoint needs a permission (see
+ * {@link TenantEndpointPermissions}); the role only decides which permissions a user has.
+ * (the tenant CRM and AI Calling Centre). Other modules own their own chains;
  * CORS comes from the app's shared {@code corsConfigurationSource} bean.
  */
 @Configuration
@@ -31,16 +33,12 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/tenant/admin/**").hasRole("TENANT_ADMIN")
-                .requestMatchers("/api/tenant/agent/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT")
+            .authorizeHttpRequests(auth -> {
                 // AI Calling Centre. Provider webhooks carry no user JWT; they are verified per provider instead.
-                .requestMatchers(HttpMethod.POST, "/api/tenant/voice/webhooks/**").permitAll()
-                .requestMatchers("/api/tenant/voice/calls/**", "/api/tenant/voice/calls").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT")
-                .requestMatchers("/api/tenant/voice/**").hasRole("TENANT_ADMIN")
-                .requestMatchers("/api/tenant/viewer/**").hasAnyRole("TENANT_ADMIN", "TENANT_AGENT", "TENANT_VIEWER")
-                .anyRequest().authenticated()
-            )
+                auth.requestMatchers(HttpMethod.POST, "/api/tenant/voice/webhooks/**").permitAll();
+                TenantEndpointPermissions.apply(auth);
+                auth.anyRequest().authenticated();
+            })
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

@@ -43,8 +43,8 @@ public class SecurityConfig {
                 .requestMatchers("/auth/login", "/auth/refresh", "/auth/validate", "/auth/logout",
                         "/auth/invitations/preview", "/auth/invitations/accept",
                         "/auth/password/forgot", "/auth/password/reset", "/auth/email/verify").permitAll()
-                // Only admins may create users; AuthService also checks tenant admins stay inside their tenant
-                .requestMatchers("/auth/register").hasAnyRole("PLATFORM_ADMIN", "TENANT_ADMIN")
+                // Only admins may create users; UserAdministrationPolicy also keeps tenant admins inside their tenant
+                .requestMatchers("/auth/register").hasAnyAuthority("PLATFORM_USERS_MANAGE", "USERS_CREATE")
                 .anyRequest().authenticated()
             )
             .exceptionHandling(e -> e

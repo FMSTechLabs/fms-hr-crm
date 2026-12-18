@@ -58,7 +58,7 @@ public class InvitationService {
     /** Creates a login that cannot sign in yet, with an invitation; the email goes out after commit. */
     @Transactional
     public InviteUserResponse invite(InviteUserRequest request, String callerEmail) {
-        var role = UserRole.valueOf(request.role());
+        var role = UserRole.parse(request.role());
         var userType = UserType.valueOf(request.userType());
         if ((userType == UserType.TENANT) != (request.tenantId() != null)) {
             throw new IllegalArgumentException("Tenant users need a tenant; platform staff must have none");

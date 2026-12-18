@@ -26,7 +26,7 @@ class TenantContextFilterTest {
     }
 
     private static VerifiedToken token(UUID tenantId, String userType) {
-        return new VerifiedToken("u@a.local", UUID.randomUUID(), "TENANT_AGENT", tenantId, userType,
+        return new VerifiedToken("u@a.local", UUID.randomUUID(), "SALES_AGENT", tenantId, userType,
                 UUID.randomUUID(), UUID.randomUUID());
     }
 

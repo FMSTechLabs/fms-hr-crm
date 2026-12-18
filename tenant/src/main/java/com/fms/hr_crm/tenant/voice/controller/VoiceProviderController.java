@@ -22,7 +22,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/tenant/voice/providers")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('TENANT_ADMIN')")
+@PreAuthorize("hasAuthority('AI_SETTINGS_MANAGE')")
 public class VoiceProviderController {
 
     private final VoiceProviderConfigService service;

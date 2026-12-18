@@ -18,7 +18,7 @@ class InvitationEmailListenerTest {
     private final AccountEmailComposer accountComposer = mock(AccountEmailComposer.class);
     private final InvitationEmailListener listener = new InvitationEmailListener(composer, accountComposer, sender);
 
-    private final InvitationSentEvent sent = new InvitationSentEvent("a@x.local", "A", "Acme", UserRole.TENANT_AGENT,
+    private final InvitationSentEvent sent = new InvitationSentEvent("a@x.local", "A", "Acme", UserRole.SALES_AGENT,
             "t", LocalDateTime.now());
 
     @Test

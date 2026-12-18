@@ -54,7 +54,7 @@ class DemoTenantSeederTest {
         verify(tenantStatusService).activate(tenantId, "owner@hrcrm.local");
         verify(userAccountApi).acceptInvitationForSeed(eq(adminId), any());
         verify(userAccountApi).registerUser(argThat((RegisterUserRequest r) ->
-                r.email().equals("recruiter@demo.local") && r.role().equals("TENANT_AGENT") && tenantId.equals(r.tenantId())));
+                r.email().equals("recruiter@demo.local") && r.role().equals("SALES_AGENT") && tenantId.equals(r.tenantId())));
         verify(tenantUserApi).provisionTenantUser(new ProvisionTenantUserRequest(tenantId, agentId,
                 "recruiter@demo.local", "John", "Doe", "AGENT", false));
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
@@ -87,7 +87,7 @@ class DemoTenantSeederTest {
         seeder(true).run(new DefaultApplicationArguments());
 
         verify(tenantUserApi).provisionTenantUser(new ProvisionTenantUserRequest(tenant.getId(), adminId,
-                "admin@demo.local", "Tenant", "Admin", "ADMIN", false));
+                "admin@demo.local", "Tenant", "Admin", "OWNER", false));
         verifyNoMoreInteractions(tenantUserApi);
         verifyNoInteractions(tenantService);
     }

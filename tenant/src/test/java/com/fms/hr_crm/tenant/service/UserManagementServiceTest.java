@@ -26,7 +26,11 @@ class UserManagementServiceTest {
     private final TenantUserRepository repo = mock(TenantUserRepository.class);
     private final AuthProvisionService auth = mock(AuthProvisionService.class);
     private final LicenseGuard guard = mock(LicenseGuard.class);
-    private final UserManagementService service = new UserManagementService(repo, auth, guard);
+    private final com.fms.hr_crm.tenant.repository.CustomRoleRepository customRoles =
+            mock(com.fms.hr_crm.tenant.repository.CustomRoleRepository.class);
+    private final com.fms.hr_crm.tenant.security.TenantAccessResolver accessResolver =
+            mock(com.fms.hr_crm.tenant.security.TenantAccessResolver.class);
+    private final UserManagementService service = new UserManagementService(repo, auth, guard, customRoles, accessResolver);
     private final UUID tenant = UUID.randomUUID();
 
     @BeforeEach
@@ -125,7 +129,7 @@ class UserManagementServiceTest {
         var id = UUID.randomUUID();
         var admin = existing(id);
         admin.setRole(TenantUserRole.ADMIN);
-        when(repo.countByTenantIdAndRoleAndStatus(tenant, TenantUserRole.ADMIN, UserStatus.ACTIVE)).thenReturn(1L);
+        when(repo.countByTenantIdAndRoleInAndStatus(eq(tenant), any(), eq(UserStatus.ACTIVE))).thenReturn(1L);
 
         assertThatThrownBy(() -> service.deleteUser(tenant, id)).hasMessageContaining("only active admin");
         assertThatThrownBy(() -> service.updateUser(tenant, id,
@@ -134,9 +138,60 @@ class UserManagementServiceTest {
                 new UpdateUserRequest(null, null, null, UserStatus.SUSPENDED, null))).hasMessageContaining("only active admin");
         verifyNoInteractions(auth);
 
-        when(repo.countByTenantIdAndRoleAndStatus(tenant, TenantUserRole.ADMIN, UserStatus.ACTIVE)).thenReturn(2L);
+        when(repo.countByTenantIdAndRoleInAndStatus(eq(tenant), any(), eq(UserStatus.ACTIVE))).thenReturn(2L);
         service.updateUser(tenant, id, new UpdateUserRequest(null, null, null, UserStatus.SUSPENDED, null));
         verify(auth).syncLoginStatus(admin, UserStatus.SUSPENDED);
+    }
+
+    @Test
+    void theOnlyOwnerStaysAnOwner() {
+        var id = UUID.randomUUID();
+        var owner = existing(id);
+        owner.setRole(TenantUserRole.OWNER);
+        when(repo.countByTenantIdAndRoleAndStatus(tenant, TenantUserRole.OWNER, UserStatus.ACTIVE)).thenReturn(1L);
+        when(repo.countByTenantIdAndRoleInAndStatus(eq(tenant), any(), eq(UserStatus.ACTIVE))).thenReturn(3L);
+
+        assertThatThrownBy(() -> service.updateUser(tenant, id,
+                new UpdateUserRequest(null, null, TenantUserRole.ADMIN, null, null))).hasMessageContaining("only owner");
+        assertThatThrownBy(() -> service.deleteUser(tenant, id)).hasMessageContaining("only owner");
+        verifyNoInteractions(auth);
+    }
+
+    @Test
+    void aRoleChangeChecksSeatsUpdatesTheLoginAndDropsTheCustomRole() {
+        var id = UUID.randomUUID();
+        var user = existing(id);
+        user.setCustomRoleId(UUID.randomUUID());
+
+        service.updateUser(tenant, id, new UpdateUserRequest(null, null, TenantUserRole.VIEWER, null, null));
+
+        verify(guard).assertCanChange(tenant, TenantUserRole.AGENT, TenantUserRole.VIEWER);
+        verify(auth).syncLoginRole(user, TenantUserRole.VIEWER);
+        assertThat(user.getRole()).isEqualTo(TenantUserRole.VIEWER);
+        assertThat(user.getCustomRoleId()).isNull();
+        verify(accessResolver).evictTenant(tenant);
+    }
+
+    @Test
+    void aCustomRoleMustMatchTheUsersRole() {
+        var id = UUID.randomUUID();
+        var user = existing(id);
+        var agentRole = new com.fms.hr_crm.tenant.model.entity.CustomRole();
+        agentRole.setId(UUID.randomUUID());
+        agentRole.setName("Junior agent");
+        agentRole.setBaseRole(TenantUserRole.AGENT);
+        var viewerRole = new com.fms.hr_crm.tenant.model.entity.CustomRole();
+        viewerRole.setId(UUID.randomUUID());
+        viewerRole.setName("Auditor");
+        viewerRole.setBaseRole(TenantUserRole.VIEWER);
+        when(customRoles.findByIdAndTenantId(agentRole.getId(), tenant)).thenReturn(Optional.of(agentRole));
+        when(customRoles.findByIdAndTenantId(viewerRole.getId(), tenant)).thenReturn(Optional.of(viewerRole));
+
+        assertThat(service.setCustomRole(tenant, id, agentRole.getId()).customRoleId()).isEqualTo(agentRole.getId());
+        assertThatThrownBy(() -> service.setCustomRole(tenant, id, viewerRole.getId()))
+                .isInstanceOf(IllegalArgumentException.class);
+        service.setCustomRole(tenant, id, null);
+        assertThat(user.getCustomRoleId()).isNull();
     }
 
     @Test

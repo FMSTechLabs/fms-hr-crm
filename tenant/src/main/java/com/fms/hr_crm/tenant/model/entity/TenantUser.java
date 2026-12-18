@@ -49,4 +49,8 @@ public class TenantUser extends BaseEntity {
 
     @Column(name = "team_id")
     private UUID teamId;
+
+    /** Optional custom role that narrows {@link #role}; see {@link CustomRole}. */
+    @Column(name = "custom_role_id")
+    private UUID customRoleId;
 }

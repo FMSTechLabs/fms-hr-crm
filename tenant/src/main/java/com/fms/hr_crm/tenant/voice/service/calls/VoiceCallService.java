@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fms.hr_crm.tenant.model.entity.Lead;
 import com.fms.hr_crm.tenant.repository.LeadRepository;
+import com.fms.hr_crm.tenant.security.RecordAccess;
 import com.fms.hr_crm.tenant.security.TenantUser;
 import com.fms.hr_crm.tenant.voice.config.VoiceCallingProperties;
 import com.fms.hr_crm.tenant.voice.exception.VoiceCallConflictException;
@@ -78,6 +79,7 @@ public class VoiceCallService {
     private final VoiceCallingProperties properties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final RecordAccess recordAccess;
 
     /** Queues an AI call to a lead. The same Idempotency-Key always returns the same call. */
     @Transactional
@@ -148,10 +150,8 @@ public class VoiceCallService {
         Specification<VoiceCall> spec = (root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
             predicates.add(cb.equal(root.get("tenantId"), tenantId));
-            if (user.isAgent()) {
-                predicates.add(cb.or(cb.equal(root.get("leadAgentId"), user.getUserId()),
-                        cb.equal(root.get("initiatedByUserId"), user.getUserId())));
-            }
+            recordAccess.visibleAssignees(user).ifPresent(ids -> predicates.add(cb.or(
+                    root.get("leadAgentId").in(ids), cb.equal(root.get("initiatedByUserId"), user.getUserId()))));
             if (leadId != null) predicates.add(cb.equal(root.get("leadId"), leadId));
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (providerType != null) predicates.add(cb.equal(root.get("providerType"), providerType));
@@ -202,19 +202,15 @@ public class VoiceCallService {
     }
 
     private void assertCanCall(TenantUser user, Lead lead) {
-        if (user.isTenantAdmin()) {
-            return;
+        if (!recordAccess.canSee(user, lead.getAssignedAgentId())) {
+            throw new AccessDeniedException("You can only call leads you are allowed to see");
         }
-        if (user.isAgent() && user.getUserId() != null && user.getUserId().equals(lead.getAssignedAgentId())) {
-            return;
-        }
-        throw new AccessDeniedException("You can only call leads assigned to you");
     }
 
     private VoiceCall findAccessible(TenantUser user, UUID callId) {
         var call = callRepository.findByIdAndTenantId(callId, user.getTenantId())
                 .orElseThrow(() -> new VoiceResourceNotFoundException("Voice call", callId));
-        if (user.isAgent() && !(user.getUserId().equals(call.getLeadAgentId()) || user.getUserId().equals(call.getInitiatedByUserId()))) {
+        if (!recordAccess.canSee(user, call.getLeadAgentId()) && !user.getUserId().equals(call.getInitiatedByUserId())) {
             throw new VoiceResourceNotFoundException("Voice call", callId); // don't reveal other agents' calls
         }
         return call;

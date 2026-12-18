@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import { getUsers, createUser, updateUser, deleteUser, getTeams, resendInvitation, revokeInvitation, type UserResponse, type TeamResponse, type TenantUserRole, type UserStatus } from '../../../api/tenantApi'
 
 const ROLE_COLOR: Record<TenantUserRole, string> = {
-  ADMIN:  '#7c3aed',
-  AGENT:  '#3b82f6',
-  VIEWER: '#64748b',
+  OWNER:   '#be185d',
+  ADMIN:   '#7c3aed',
+  MANAGER: '#0891b2',
+  AGENT:   '#3b82f6',
+  FINANCE: '#ca8a04',
+  VIEWER:  '#64748b',
 }
 
 const STATUS_COLOR: Record<UserStatus, string> = {
@@ -14,7 +17,7 @@ const STATUS_COLOR: Record<UserStatus, string> = {
   SUSPENDED: '#ef4444',
 }
 
-const ROLES: TenantUserRole[] = ['ADMIN', 'AGENT', 'VIEWER']
+const ROLES: TenantUserRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'AGENT', 'FINANCE', 'VIEWER']
 
 export default function UsersPage() {
   const [users,    setUsers]    = useState<UserResponse[]>([])

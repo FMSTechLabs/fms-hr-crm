@@ -93,7 +93,7 @@ class SchemaPerTenantIntegrationTest {
         var tenantA = access.newTenant();
         var tenantB = access.newTenant();
 
-        mockMvc.perform(post("/api/tenant/agent/leads").header("Authorization", access.bearer("TENANT_AGENT", tenantA))
+        mockMvc.perform(post("/api/tenant/agent/leads").header("Authorization", access.bearer("SALES_AGENT", tenantA))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"firstName\":\"Asha\",\"phone\":\"9876500001\"}"))
                 .andExpect(status().isCreated());
 

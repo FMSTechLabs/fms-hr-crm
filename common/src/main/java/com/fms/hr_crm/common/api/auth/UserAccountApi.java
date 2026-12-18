@@ -37,6 +37,12 @@ public interface UserAccountApi {
      */
     void deleteUser(java.util.UUID userId);
 
+    /**
+     * Changes a tenant user's role (a {@link com.fms.hr_crm.common.model.UserRole} name). Their sessions end so the new
+     * role takes effect. Same caller rules as {@link #setUserStatus}; only an owner may give the owner role.
+     */
+    void setUserRole(java.util.UUID userId, String role);
+
     /** Sets a new password without the current one and signs the user out everywhere. */
     void adminResetPassword(ResetPasswordRequest request);
 

@@ -23,16 +23,16 @@ class LicenseGuardTest {
     @Test
     void refusesAgentWhenRecruiterLimitReached() {
         when(platform.getTenantLicense(tenant)).thenReturn(new TenantLicenseResponse(tenant, 2, null));
-        when(users.countByTenantIdAndRoleAndStatusNot(tenant, TenantUserRole.AGENT, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(2L);
+        when(users.countByTenantIdAndRoleInAndStatusNot(tenant, LicenseGuard.RECRUITER_SEATS, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(2L);
         assertThatThrownBy(() -> guard.assertCanAdd(tenant, TenantUserRole.AGENT))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("2 agents");
+                .hasMessageContaining("2 sales users");
     }
 
     @Test
     void refusesViewerWhenViewerLimitReached() {
         when(platform.getTenantLicense(tenant)).thenReturn(new TenantLicenseResponse(tenant, null, 1));
-        when(users.countByTenantIdAndRoleAndStatusNot(tenant, TenantUserRole.VIEWER, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(1L);
+        when(users.countByTenantIdAndRoleInAndStatusNot(tenant, LicenseGuard.VIEWER_SEATS, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(1L);
         assertThatThrownBy(() -> guard.assertCanAdd(tenant, TenantUserRole.VIEWER))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -40,14 +40,26 @@ class LicenseGuardTest {
     @Test
     void allowsWhenUnderLimitOrUnlimited() {
         when(platform.getTenantLicense(tenant)).thenReturn(new TenantLicenseResponse(tenant, 3, null));
-        when(users.countByTenantIdAndRoleAndStatusNot(tenant, TenantUserRole.AGENT, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(2L);
-        when(users.countByTenantIdAndRoleAndStatusNot(tenant, TenantUserRole.VIEWER, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(50L);
+        when(users.countByTenantIdAndRoleInAndStatusNot(tenant, LicenseGuard.RECRUITER_SEATS, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(2L);
+        when(users.countByTenantIdAndRoleInAndStatusNot(tenant, LicenseGuard.VIEWER_SEATS, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(50L);
         assertThatCode(() -> guard.assertCanAdd(tenant, TenantUserRole.AGENT)).doesNotThrowAnyException();
         assertThatCode(() -> guard.assertCanAdd(tenant, TenantUserRole.VIEWER)).doesNotThrowAnyException();
     }
 
     @Test
+    void managersShareRecruiterSeatsAndMovesWithinAGroupNeedNoSeat() {
+        when(platform.getTenantLicense(tenant)).thenReturn(new TenantLicenseResponse(tenant, 2, 1));
+        when(users.countByTenantIdAndRoleInAndStatusNot(tenant, LicenseGuard.RECRUITER_SEATS, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(2L);
+        assertThatThrownBy(() -> guard.assertCanAdd(tenant, TenantUserRole.MANAGER)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> guard.assertCanChange(tenant, TenantUserRole.VIEWER, TenantUserRole.AGENT))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatCode(() -> guard.assertCanChange(tenant, TenantUserRole.AGENT, TenantUserRole.MANAGER)).doesNotThrowAnyException();
+        assertThatCode(() -> guard.assertCanChange(tenant, TenantUserRole.AGENT, TenantUserRole.ADMIN)).doesNotThrowAnyException();
+    }
+
+    @Test
     void adminsAreNotLimitedAndPlatformIsNotCalled() {
+        guard.assertCanAdd(tenant, TenantUserRole.OWNER);
         guard.assertCanAdd(tenant, TenantUserRole.ADMIN);
         verify(platform, never()).getTenantLicense(any());
     }

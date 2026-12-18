@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import LeadCallPanel from '../../components/voice/LeadCallPanel'
 import { getLeads, createLead, updateLead, assignLead, getUsers, type LeadResponse, type LeadStatus, type UserResponse } from '../../api/tenantApi'
+import { isReadOnly, managesTenant } from '../../auth/roles'
 
 const STATUS_COLOR: Record<LeadStatus, string> = {
   NEW:         '#64748b',
@@ -18,8 +19,8 @@ const STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'NE
 export default function TenantLeadsPage() {
   const { user } = useAuth()
   const role = user?.role ?? 'TENANT_VIEWER'
-  const canWrite = role !== 'TENANT_VIEWER'
-  const isAdmin  = role === 'TENANT_ADMIN'
+  const canWrite = !isReadOnly(role)
+  const isAdmin  = managesTenant(role)
 
   const [leads,     setLeads]     = useState<LeadResponse[]>([])
   const [users,     setUsers]     = useState<UserResponse[]>([])

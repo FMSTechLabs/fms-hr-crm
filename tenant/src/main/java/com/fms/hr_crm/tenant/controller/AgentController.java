@@ -35,13 +35,13 @@ public class AgentController {
 
     @GetMapping("/leads")
     public List<LeadResponse> listLeads(@AuthenticationPrincipal TenantUser currentTenantUser) {
-        return leadService.listMyLeads(currentTenantUser.getTenantId(), currentTenantUser.getUserId());
+        return leadService.listVisibleLeads(currentTenantUser);
     }
 
     @GetMapping("/leads/{leadId}")
     public LeadResponse getLead(@AuthenticationPrincipal TenantUser currentTenantUser,
                                 @PathVariable UUID leadId) {
-        return leadService.getLead(currentTenantUser.getTenantId(), leadId);
+        return leadService.getVisibleLead(currentTenantUser, leadId);
     }
 
     @PostMapping("/leads")
@@ -55,7 +55,7 @@ public class AgentController {
     public LeadResponse updateLead(@AuthenticationPrincipal TenantUser currentTenantUser,
                                    @PathVariable UUID leadId,
                                    @RequestBody UpdateLeadRequest request) {
-        return leadService.updateLead(currentTenantUser.getTenantId(), leadId, request);
+        return leadService.updateVisibleLead(currentTenantUser, leadId, request);
     }
 
     // ── Clients ────────────────────────────────────────────────────────────────

@@ -29,7 +29,7 @@ class AccessTokenVerifierTest {
         var builder = Jwts.builder()
                 .subject("agent@a.local")
                 .claim("userId", userId.toString())
-                .claim("role", "TENANT_AGENT")
+                .claim("role", "SALES_AGENT")
                 .claim("tenantId", tenantId.toString())
                 .claim("userType", "TENANT")
                 .claim("mid", membershipId.toString())
@@ -44,7 +44,7 @@ class AccessTokenVerifierTest {
 
         var token = verifier.verify(bearer(SECRET, sessionId, 60_000)).orElseThrow();
 
-        assertThat(token).isEqualTo(new VerifiedToken("agent@a.local", userId, "TENANT_AGENT", tenantId, "TENANT",
+        assertThat(token).isEqualTo(new VerifiedToken("agent@a.local", userId, "SALES_AGENT", tenantId, "TENANT",
                 sessionId, membershipId));
     }
 

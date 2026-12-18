@@ -17,10 +17,12 @@ public record UserResponse(
         TenantUserRole role,
         UserStatus status,
         UUID teamId,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        UUID customRoleId
 ) {
     public static UserResponse from(TenantUser tenantUser) {
         return new UserResponse(tenantUser.getId(), tenantUser.getTenantId(), tenantUser.getAuthUserId(), tenantUser.getFirstName(), tenantUser.getLastName(),
-                tenantUser.getEmail(), tenantUser.getRole(), tenantUser.getStatus(), tenantUser.getTeamId(), tenantUser.getCreatedAt());
+                tenantUser.getEmail(), tenantUser.getRole(), tenantUser.getStatus(), tenantUser.getTeamId(), tenantUser.getCreatedAt(),
+                tenantUser.getCustomRoleId());
     }
 }

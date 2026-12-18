@@ -19,10 +19,10 @@ class AuthProvisionServiceTest {
     private final AuthProvisionService service = new AuthProvisionService(client);
 
     @Test
-    void inviteFirstAdminInvitesATenantAdminAndReturnsTheId() {
+    void inviteFirstAdminInvitesTheTenantOwnerAndReturnsTheId() {
         var tenant = UUID.randomUUID();
         var id = UUID.randomUUID();
-        when(client.inviteUser(argThat(r -> r.role().equals("TENANT_ADMIN") && r.userType().equals("TENANT")
+        when(client.inviteUser(argThat(r -> r.role().equals("TENANT_OWNER") && r.userType().equals("TENANT")
                 && tenant.equals(r.tenantId()) && r.email().equals("a@acme.local"))))
                 .thenReturn(new InviteUserResponse(id, LocalDateTime.now()));
         assertThat(service.inviteFirstAdmin(tenant, "a@acme.local", "A", "B")).isEqualTo(id);

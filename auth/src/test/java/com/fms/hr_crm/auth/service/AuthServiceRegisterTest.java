@@ -66,14 +66,14 @@ class AuthServiceRegisterTest {
     @Test
     void tenantAdminMayCreateTenantUsersInOwnTenant() {
         caller("admin@a.local", UserRole.TENANT_ADMIN, tenantA);
-        var response = authService.register(request(UserRole.TENANT_AGENT, UserType.TENANT, tenantA), "admin@a.local");
+        var response = authService.register(request(UserRole.SALES_AGENT, UserType.TENANT, tenantA), "admin@a.local");
         assertThat(response.userId()).isNotNull();
     }
 
     @Test
     void tenantAdminMayNotCreateUsersInAnotherTenant() {
         caller("admin@a.local", UserRole.TENANT_ADMIN, tenantA);
-        assertThatThrownBy(() -> authService.register(request(UserRole.TENANT_AGENT, UserType.TENANT, tenantB), "admin@a.local"))
+        assertThatThrownBy(() -> authService.register(request(UserRole.SALES_AGENT, UserType.TENANT, tenantB), "admin@a.local"))
                 .isInstanceOf(AccessDeniedException.class);
         verify(userRepository, never()).save(any());
     }
@@ -87,8 +87,8 @@ class AuthServiceRegisterTest {
 
     @Test
     void agentMayNotCreateUsers() {
-        caller("agent@a.local", UserRole.TENANT_AGENT, tenantA);
-        assertThatThrownBy(() -> authService.register(request(UserRole.TENANT_AGENT, UserType.TENANT, tenantA), "agent@a.local"))
+        caller("agent@a.local", UserRole.SALES_AGENT, tenantA);
+        assertThatThrownBy(() -> authService.register(request(UserRole.SALES_AGENT, UserType.TENANT, tenantA), "agent@a.local"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 

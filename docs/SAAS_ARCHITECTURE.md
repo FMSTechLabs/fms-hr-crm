@@ -93,7 +93,7 @@ reset, lockout and MFA (Phase 2).
 order, each in its own transaction with its completion recorded in `platform.tenant_provisioning_steps`:
 
 1. `CREATE_SCHEMA`: schema `tenant_<id hex>` and every per-tenant changelog (`TenantSchemaApi`).
-2. `CREATE_ADMIN_LOGIN`: the first TENANT_ADMIN in auth (`UserAccountApi`); the new user id is stored on the run.
+2. `CREATE_ADMIN_LOGIN`: the first TENANT_OWNER in auth (`UserAccountApi`); the new user id is stored on the run.
 3. `CREATE_ADMIN_PROFILE`: their profile in the tenant schema (`TenantUserApi`, skips an existing one).
 4. `ACTIVATE`: the target status (TRIAL), run SUCCEEDED, `TenantStatusChangedEvent` clears the access cache.
 
@@ -155,3 +155,13 @@ Render: `Dockerfile` (JVM tuned for 512 MB) and `render.yaml` (API + static fron
 
 To be written in Phase 7: tenant migration status and retry, provisioning retry, backup and restore (Neon branches),
 incident and rollback steps.
+
+
+## Roles and permissions (Phase 2.5)
+
+- Login roles live in `common.model.UserRole`; permissions in `common.security.Permission`; the default mapping in
+  `common.security.RolePermissions`. Every JWT filter turns the role into authorities: `ROLE_<role>` plus each permission.
+- Endpoints are secured by permission. Tenant rules: `tenant/config/TenantEndpointPermissions`.
+- The tenant module also resolves a user's custom role and data scope (`TenantAccessResolver`, cached 60 s, evicted on change).
+  A custom role is stored in the tenant schema and only narrows its base role, so auth's coarser checks stay safe.
+- Record scope (`DataScope` ALL / TEAM / OWN) is applied in services through `RecordAccess`; out-of-scope records are 404.

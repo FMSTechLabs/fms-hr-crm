@@ -56,7 +56,7 @@ public class UserAccountApiAdapter implements UserAccountApi {
                 request.password(),
                 request.firstName(),
                 request.lastName(),
-                request.role() != null ? UserRole.valueOf(request.role()) : null,
+                request.role() != null ? UserRole.parse(request.role()) : null,
                 request.userType() != null ? UserType.valueOf(request.userType()) : null,
                 request.tenantId(),
                 request.tenantName());
@@ -87,6 +87,11 @@ public class UserAccountApiAdapter implements UserAccountApi {
     @Override
     public void revokeInvitation(java.util.UUID userId) {
         invitationService.revoke(userId, currentCallerEmail());
+    }
+
+    @Override
+    public void setUserRole(java.util.UUID userId, String role) {
+        authService.setUserRole(userId, UserRole.parse(role), currentCallerEmail());
     }
 
     @Override

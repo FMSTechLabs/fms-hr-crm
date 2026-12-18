@@ -121,7 +121,7 @@ public class AdminController {
 
     @GetMapping("/leads")
     public List<LeadResponse> listAllLeads(@AuthenticationPrincipal TenantUser currentTenantUser) {
-        return leadService.listLeads(currentTenantUser.getTenantId());
+        return leadService.listVisibleLeads(currentTenantUser);
     }
 
     @GetMapping("/clients")

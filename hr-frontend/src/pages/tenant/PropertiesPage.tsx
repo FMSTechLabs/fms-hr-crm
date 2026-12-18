@@ -1,3 +1,4 @@
+import { isReadOnly } from '../../auth/roles'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -19,7 +20,7 @@ const STATUSES: PropertyStatus[]     = ['AVAILABLE', 'SOLD', 'RENTED', 'UNDER_OF
 export default function TenantPropertiesPage() {
   const { user } = useAuth()
   const role     = user?.role ?? 'TENANT_VIEWER'
-  const canWrite = role !== 'TENANT_VIEWER'
+  const canWrite = !isReadOnly(role)
 
   const [properties, setProperties] = useState<PropertyResponse[]>([])
   const [loading,    setLoading]    = useState(true)

@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,13 +49,19 @@ class TenantRoleSecurityIntegrationTest {
 
     @Test
     void agentCannotUseAdminApi() throws Exception {
-        mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", token("TENANT_AGENT")))
+        mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", token("SALES_AGENT")))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void viewerCannotUseAgentApi() throws Exception {
-        mockMvc.perform(get("/api/tenant/agent/leads").header("Authorization", token("TENANT_VIEWER")))
+    void viewerCannotChangeAnythingThroughTheAgentApi() throws Exception {
+        mockMvc.perform(post("/api/tenant/agent/leads").header("Authorization", token("TENANT_VIEWER"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"X\",\"phone\":\"1\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/tenant/agent/deals/" + java.util.UUID.randomUUID())
+                        .header("Authorization", token("TENANT_VIEWER"))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -72,7 +79,7 @@ class TenantRoleSecurityIntegrationTest {
 
     @Test
     void agentCreatesLeadWithoutStatus() throws Exception {
-        mockMvc.perform(post("/api/tenant/agent/leads").header("Authorization", token("TENANT_AGENT"))
+        mockMvc.perform(post("/api/tenant/agent/leads").header("Authorization", token("SALES_AGENT"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firstName\":\"Test\",\"phone\":\"999\"}"))
                 .andExpect(status().isCreated())

@@ -17,12 +17,12 @@ class InvitationEmailComposerTest {
     @Test
     void invitationLinksToTheAcceptPageWithTheTokenAfterTheHash() {
         var email = composer.invitation(new InvitationSentEvent("ravi@x.local", "Ravi", "Acme <Staffing>",
-                UserRole.TENANT_AGENT, "tok123", LocalDateTime.of(2026, 12, 20, 9, 30)));
+                UserRole.SALES_AGENT, "tok123", LocalDateTime.of(2026, 12, 20, 9, 30)));
 
         assertThat(email.to()).isEqualTo("ravi@x.local");
         assertThat(email.subject()).isEqualTo("You're invited to join Acme <Staffing>");
         assertThat(email.textBody()).contains("https://app.x.local/accept-invitation#token=tok123")
-                .contains("Tenant Agent").contains("20 Dec 2026, 09:30").doesNotContainIgnoringCase("password:");
+                .contains("Sales Agent").contains("20 Dec 2026, 09:30").doesNotContainIgnoringCase("password:");
         assertThat(email.htmlBody()).contains("Acme &lt;Staffing&gt;").doesNotContain("<Staffing>");
     }
 

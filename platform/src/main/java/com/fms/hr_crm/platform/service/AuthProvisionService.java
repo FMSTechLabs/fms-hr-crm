@@ -24,13 +24,13 @@ public class AuthProvisionService {
     private final UserAccountApi userAccountApi;
 
     /**
-     * Invites the first TENANT_ADMIN of a tenant being provisioned.
+     * Invites the first user of a tenant being provisioned, as its TENANT_OWNER.
      *
      * @return the new auth user id
      */
     public UUID inviteFirstAdmin(UUID tenantId, String email, String firstName, String lastName) {
         log.info("Inviting first admin {} of tenant {}", email, tenantId);
-        return invite(tenantId, email, firstName, lastName);
+        return invite(tenantId, email, firstName, lastName, UserRole.TENANT_OWNER);
     }
 
     /**
@@ -40,12 +40,12 @@ public class AuthProvisionService {
      */
     public UUID inviteTenantAdmin(UUID tenantId, TenantAdminRequest request) {
         log.info("Inviting admin {} to tenant {}", request.email(), tenantId);
-        return invite(tenantId, request.email(), request.firstName(), request.lastName());
+        return invite(tenantId, request.email(), request.firstName(), request.lastName(), UserRole.TENANT_ADMIN);
     }
 
-    private UUID invite(UUID tenantId, String email, String firstName, String lastName) {
+    private UUID invite(UUID tenantId, String email, String firstName, String lastName, UserRole role) {
         var response = userAccountApi.inviteUser(new InviteUserRequest(
-                email, firstName, lastName, UserRole.TENANT_ADMIN.name(), TENANT, tenantId));
+                email, firstName, lastName, role.name(), TENANT, tenantId));
         return response != null ? response.userId() : null;
     }
 }

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { getClients, createClient, getLeads, type ClientResponse, type LeadResponse } from '../../api/tenantApi'
+import { isReadOnly } from '../../auth/roles'
 
 export default function TenantClientsPage() {
   const { user } = useAuth()
   const role = user?.role ?? 'TENANT_VIEWER'
-  const canWrite = role !== 'TENANT_VIEWER'
+  const canWrite = !isReadOnly(role)
 
   const [clients,  setClients]  = useState<ClientResponse[]>([])
   const [leads,    setLeads]    = useState<LeadResponse[]>([])

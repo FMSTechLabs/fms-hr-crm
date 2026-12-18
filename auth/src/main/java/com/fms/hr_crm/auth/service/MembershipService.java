@@ -68,6 +68,16 @@ public class MembershipService {
         });
     }
 
+    /** Keeps the membership's role in step with the user's role. */
+    public void setRole(User user, com.fms.hr_crm.common.model.UserRole role) {
+        ensureForUser(user).filter(membership -> membership.getRole() != role).ifPresent(membership -> {
+            membership.setRole(role);
+            membershipRepository.save(membership);
+            accessCache.evictUser(user.getId());
+            log.info("Role of {} in tenant {} is now {}", user.getEmail(), membership.getTenantId(), role);
+        });
+    }
+
     private TenantMembership create(User user) {
         var membership = new TenantMembership();
         membership.setUserId(user.getId());

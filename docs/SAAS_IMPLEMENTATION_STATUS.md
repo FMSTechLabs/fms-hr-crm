@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-18 (Phase 2, step 2.4). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 2, step 2.5). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -73,6 +73,12 @@ Last updated: 2026-12-18 (Phase 2, step 2.4). Full run: see the step 2.1 commit 
 | 2.4 | Login history: every attempt (success, wrong password, unknown email, locked out, account or organisation blocked) with address and browser; `GET /auth/login-history` shows the latest 20 | TESTED | `SessionSecurityIntegrationTest.repeatedWrongPasswordsLockTheAccountForAWhile`, `LoginAttemptServiceTest` |
 | 2.4 | Lockout: 5 wrong passwords in a row lock sign-in for 15 min (429 with the wait); support's unlock ends it early. Account status is now only revealed after a correct password | TESTED | same test; `InvitationFlowIntegrationTest` now expects 401 for an invited user |
 | 2.4 | D7: Bucket4j rate limits per client address on login, refresh, forgot password, send verification, reset, verify and invitation preview/accept (429 + `Retry-After`), in memory for one instance; off in the h2/test profiles | TESTED | `AuthRateLimitIntegrationTest`, `AuthRateLimitFilterTest` |
+| 2.5 | Roles: platform PLATFORM_ADMIN, PLATFORM_SUPPORT, PLATFORM_FINANCE, PLATFORM_VIEWER; tenant TENANT_OWNER, TENANT_ADMIN, SALES_MANAGER, SALES_AGENT, FINANCE_USER, TENANT_VIEWER. auth 010 renamed TENANT_AGENT → SALES_AGENT and PLATFORM_AGENT → PLATFORM_SUPPORT; old names still parse. A new tenant's first user is its owner | TESTED | `RolePermissionsTest`, `TenantUserLoginLifecycleIntegrationTest.theFirstAdminIsTheOwnerAndTheOnlyOwnerCannotBeRemoved` |
+| 2.5 | Permission catalogue (`common.security.Permission`) and default role mapping (`RolePermissions`); every endpoint is checked by permission, not role (`TenantEndpointPermissions`, platform and auth `SecurityConfig`). A viewer gets 403 on any write | TESTED | `RolesAndPermissionsIntegrationTest`, `TenantRoleSecurityIntegrationTest.viewerCannotChangeAnythingThroughTheAgentApi` |
+| 2.5 | Record scope: owners, admins, finance and viewers see ALL, sales managers their TEAM, agents their OWN leads and AI calls; anything out of scope is 404 | TESTED | `RolesAndPermissionsIntegrationTest.agentsSeeOnlyTheirOwnLeadsAndAdminsSeeAll`, `.managersSeeTheirTeamsLeads`, `LeadServiceTest` |
+| 2.5 | Custom tenant roles (`/api/tenant/admin/roles`, catalogue at `/permissions`, assign with `PUT /admin/users/{id}/custom-role`): each narrows one built-in role, can't add permissions or widen the scope, can't be deleted while in use. `GET /api/tenant/me/access` gives the signed-in user's permissions and scope | TESTED | `RolesAndPermissionsIntegrationTest.aCustomRoleNarrowsWhatItsUsersMayDo`, `CustomRoleServiceTest`, `TenantAccessResolverTest` |
+| 2.5 | Last owner: the only active owner can't be deleted, demoted, suspended or deactivated (409); only an owner can make someone an owner; nobody changes their own role. A role change updates the login role, checks seats and signs the user out | TESTED | `TenantUserLoginLifecycleIntegrationTest.aRoleChangeReachesTheLoginAndSignsTheUserOut`, `UserManagementServiceTest` |
+| 2.5 | Custom roles narrow only the tenant module's checks; auth checks the built-in login role. Screens still pick menus by role; permission-aware menus come in 2.7 | PARTIAL | by design: a custom role can never give more than its base role |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases

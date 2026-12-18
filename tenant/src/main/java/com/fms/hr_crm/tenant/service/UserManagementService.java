@@ -8,7 +8,9 @@ import com.fms.hr_crm.tenant.model.dto.response.UserResponse;
 import com.fms.hr_crm.tenant.model.entity.TenantUser;
 import com.fms.hr_crm.tenant.model.enums.TenantUserRole;
 import com.fms.hr_crm.tenant.model.enums.UserStatus;
+import com.fms.hr_crm.tenant.repository.CustomRoleRepository;
 import com.fms.hr_crm.tenant.repository.TenantUserRepository;
+import com.fms.hr_crm.tenant.security.TenantAccessResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,8 @@ public class UserManagementService {
     private final TenantUserRepository userRepository;
     private final AuthProvisionService authProvisionService;
     private final LicenseGuard licenseGuard;
+    private final CustomRoleRepository customRoleRepository;
+    private final TenantAccessResolver accessResolver;
 
     public List<UserResponse> listUsers(UUID tenantId) {
         log.info("Listing users for tenant {}", tenantId);
@@ -91,14 +95,23 @@ public class UserManagementService {
     public UserResponse updateUser(UUID tenantId, UUID userId, UpdateUserRequest request) {
         log.info("Updating user {} for tenant {}", userId, tenantId);
         var user = findOrThrow(tenantId, userId);
-        boolean losesAdmin = (request.role() != null && request.role() != TenantUserRole.ADMIN)
-                || (request.status() != null && request.status() != UserStatus.ACTIVE);
-        if (losesAdmin) {
-            assertNotLastAdmin(user);
+        boolean roleChanges = request.role() != null && request.role() != user.getRole();
+        boolean statusOff = request.status() != null && request.status() != UserStatus.ACTIVE;
+        if (roleChanges || statusOff) {
+            assertKeepsAnOwnerAndAdmin(user, roleChanges ? request.role() : user.getRole(), statusOff);
         }
         if (request.firstName() != null) user.setFirstName(request.firstName());
         if (request.lastName() != null) user.setLastName(request.lastName());
-        if (request.role() != null) user.setRole(request.role());
+        if (roleChanges) {
+            if (user.getStatus() == UserStatus.INVITED) {
+                throw new IllegalStateException(
+                        "This user has not accepted their invitation yet: revoke it and invite them with the new role");
+            }
+            licenseGuard.assertCanChange(tenantId, user.getRole(), request.role());
+            authProvisionService.syncLoginRole(user, request.role());
+            user.setRole(request.role());
+            user.setCustomRoleId(null);      // a custom role belongs to one base role
+        }
         if (request.status() != null && request.status() != user.getStatus()) {
             if (user.getStatus() == UserStatus.INVITED || request.status() == UserStatus.INVITED) {
                 throw new IllegalStateException(
@@ -111,7 +124,9 @@ public class UserManagementService {
             user.setStatus(request.status());
         }
         if (request.teamId() != null) user.setTeamId(request.teamId());
-        return UserResponse.from(userRepository.save(user));
+        var saved = userRepository.save(user);
+        accessResolver.evictTenant(tenantId);
+        return UserResponse.from(saved);
     }
 
     @Transactional
@@ -122,7 +137,7 @@ public class UserManagementService {
             revokeInvitation(tenantId, userId);
             return;
         }
-        assertNotLastAdmin(user);
+        assertKeepsAnOwnerAndAdmin(user, user.getRole(), true);
         // Delete the login first: if that fails, the profile stays and nothing is half done.
         authProvisionService.deleteLogin(user);
         // Soft delete: records that point to this profile (leads, calls, notes) keep their link
@@ -132,18 +147,56 @@ public class UserManagementService {
         user.setLastName("user");
         user.setTeamId(null);
         userRepository.save(user);
+        accessResolver.evictTenant(tenantId);
         log.info("User {} deleted from tenant {}", userId, tenantId);
     }
 
-    /** A tenant always keeps at least one active admin who can manage it. */
-    private void assertNotLastAdmin(TenantUser user) {
-        if (user.getRole() == TenantUserRole.ADMIN && user.getStatus() == UserStatus.ACTIVE
-                && userRepository.countByTenantIdAndRoleAndStatus(user.getTenantId(), TenantUserRole.ADMIN,
-                        UserStatus.ACTIVE) <= 1) {
+    /**
+     * Gives a user a custom role (or none, with {@code null}). The custom role must narrow the user's own role.
+     */
+    @Transactional
+    public UserResponse setCustomRole(UUID tenantId, UUID userId, UUID customRoleId) {
+        var user = findOrThrow(tenantId, userId);
+        if (customRoleId != null) {
+            var customRole = customRoleRepository.findByIdAndTenantId(customRoleId, tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Role", customRoleId));
+            if (customRole.getBaseRole() != user.getRole()) {
+                throw new IllegalArgumentException("The role '" + customRole.getName() + "' is for "
+                        + customRole.getBaseRole() + " users; this user is " + user.getRole());
+            }
+        }
+        user.setCustomRoleId(customRoleId);
+        var saved = userRepository.save(user);
+        accessResolver.evictTenant(tenantId);
+        log.info("Custom role of user {} in tenant {} set to {}", userId, tenantId, customRoleId);
+        return UserResponse.from(saved);
+    }
+
+    /**
+     * A tenant always keeps an active owner (when it has one) and at least one active owner or admin: they can't be
+     * deleted, blocked or demoted while they are the last one.
+     */
+    private void assertKeepsAnOwnerAndAdmin(TenantUser user, TenantUserRole newRole, boolean leaves) {
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            return;
+        }
+        var tenantId = user.getTenantId();
+        boolean losesOwner = user.getRole() == TenantUserRole.OWNER && (leaves || newRole != TenantUserRole.OWNER);
+        if (losesOwner && userRepository.countByTenantIdAndRoleAndStatus(tenantId, TenantUserRole.OWNER,
+                UserStatus.ACTIVE) <= 1) {
+            throw new IllegalStateException("This is the only owner of the organisation. "
+                    + "Make someone else an owner first.");
+        }
+        boolean losesManagement = user.getRole().managesOrganisation() && (leaves || !newRole.managesOrganisation());
+        if (losesManagement && userRepository.countByTenantIdAndRoleInAndStatus(tenantId, MANAGING_ROLES,
+                UserStatus.ACTIVE) <= 1) {
             throw new IllegalStateException("This is the only active admin of the organisation. "
                     + "Make someone else an admin first.");
         }
     }
+
+    private static final java.util.Set<TenantUserRole> MANAGING_ROLES =
+            java.util.EnumSet.of(TenantUserRole.OWNER, TenantUserRole.ADMIN);
 
     public List<UserResponse> listAgents(UUID tenantId) {
         return userRepository.findAllByTenantIdAndRoleAndStatusNot(tenantId, TenantUserRole.AGENT, UserStatus.DELETED).stream()

@@ -1,3 +1,4 @@
+import { isReadOnly } from '../../auth/roles'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -17,7 +18,7 @@ const STATUSES: DealStatus[] = ['OPEN', 'UNDER_CONTRACT', 'CLOSED_WON', 'CLOSED_
 export default function TenantDealsPage() {
   const { user } = useAuth()
   const role     = user?.role ?? 'TENANT_VIEWER'
-  const canWrite = role !== 'TENANT_VIEWER'
+  const canWrite = !isReadOnly(role)
 
   const [deals,    setDeals]    = useState<DealResponse[]>([])
   const [clients,  setClients]  = useState<ClientResponse[]>([])

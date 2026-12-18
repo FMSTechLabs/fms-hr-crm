@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { getTasks, createTask, updateTask, getUsers, type TaskResponse, type TaskStatus, type UserResponse } from '../../api/tenantApi'
+import { managesTenant } from '../../auth/roles'
 
 const STATUS_COLOR: Record<TaskStatus, string> = {
   TODO:        '#64748b',
@@ -14,7 +15,7 @@ const STATUSES: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'DONE', 'CANCELLED']
 export default function TenantTasksPage() {
   const { user } = useAuth()
   const role    = user?.role ?? ''
-  const isAdmin = role === 'TENANT_ADMIN'
+  const isAdmin = managesTenant(role)
 
   const [tasks,    setTasks]    = useState<TaskResponse[]>([])
   const [users,    setUsers]    = useState<UserResponse[]>([])

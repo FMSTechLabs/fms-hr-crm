@@ -29,7 +29,7 @@ class ForbiddenStatusIntegrationTest {
 
     @Test
     void agentCallingAdminApiGets403() throws Exception {
-        var bearer = access.bearer("TENANT_AGENT", access.newTenant());
+        var bearer = access.bearer("SALES_AGENT", access.newTenant());
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/tenant/admin/users"))
                 .header("Authorization", bearer).GET().build();
         var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding());

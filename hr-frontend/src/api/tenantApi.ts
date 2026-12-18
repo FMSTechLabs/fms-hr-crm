@@ -1,4 +1,5 @@
 import api from './axios'
+import { isReadOnly, managesTenant } from '../auth/roles'
 
 // ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -8,7 +9,7 @@ export type PropertyStatus     = 'AVAILABLE' | 'SOLD' | 'RENTED' | 'UNDER_OFFER'
 export type AppointmentStatus  = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW'
 export type DealStatus         = 'OPEN' | 'UNDER_CONTRACT' | 'CLOSED_WON' | 'CLOSED_LOST'
 export type TaskStatus         = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'
-export type TenantUserRole     = 'ADMIN' | 'AGENT' | 'VIEWER'
+export type TenantUserRole     = 'OWNER' | 'ADMIN' | 'MANAGER' | 'AGENT' | 'FINANCE' | 'VIEWER'
 export type UserStatus         = 'INVITED' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
 
 // ── Response Types ─────────────────────────────────────────────────────────────
@@ -166,19 +167,20 @@ export interface OfficeLocationResponse {
 // ── Role-aware URL prefixes ───────────────────────────────────────────────────
 
 // Lists: admins see every record in the tenant, agents only their own, viewers read-only.
+// Managers and agents use the agent API, which shows their team's or their own records.
 const listPrefix = (role: string) =>
-  role === 'TENANT_ADMIN' ? '/api/tenant/admin'
-    : role === 'TENANT_VIEWER' ? '/api/tenant/viewer'
+  managesTenant(role) ? '/api/tenant/admin'
+    : isReadOnly(role) ? '/api/tenant/viewer'
     : '/api/tenant/agent'
 
 // Single records: viewers use the read-only API, admins and agents the agent API.
 const detailPrefix = (role: string) =>
-  role === 'TENANT_VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+  isReadOnly(role) ? '/api/tenant/viewer' : '/api/tenant/agent'
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 
 export const getDashboard = async (role: string): Promise<DashboardResponse> => {
-  const prefix = role === 'TENANT_ADMIN' ? '/api/tenant/admin' : '/api/tenant/viewer'
+  const prefix = managesTenant(role) ? '/api/tenant/admin' : '/api/tenant/viewer'
   const { data } = await api.get<DashboardResponse>(`${prefix}/dashboard`)
   return data
 }
@@ -307,7 +309,7 @@ export const deleteNote = async (id: string): Promise<void> => {
 // ── Tasks ─────────────────────────────────────────────────────────────────────
 
 export const getTasks = async (role = ''): Promise<TaskResponse[]> => {
-  const prefix = role === 'TENANT_ADMIN' ? '/api/tenant/admin' : '/api/tenant/agent'
+  const prefix = managesTenant(role) ? '/api/tenant/admin' : '/api/tenant/agent'
   const { data } = await api.get<TaskResponse[]>(`${prefix}/tasks`)
   return data
 }

@@ -22,5 +22,6 @@
     <include file="db/changelog/tenant/changes/013-create-voice-cost-configurations-table.xml"/>
     <include file="db/changelog/tenant/changes/014-create-voice-call-tables.xml"/>
     <include file="db/changelog/tenant/changes/015-account-states.xml"/>
+    <include file="db/changelog/tenant/changes/016-create-custom-roles.xml"/>
 
 </databaseChangeLog>

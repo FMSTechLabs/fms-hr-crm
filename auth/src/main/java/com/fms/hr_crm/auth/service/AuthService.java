@@ -15,6 +15,7 @@ import com.fms.hr_crm.auth.login.LoginAttemptService;
 import com.fms.hr_crm.auth.login.RefreshTokenService;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
+import com.fms.hr_crm.common.model.UserRole;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -271,6 +272,30 @@ public class AuthService {
             sessionService.revokeAll(user.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
         }
         log.info("User {} set to {} (by {})", user.getEmail(), status, callerEmail);
+    }
+
+    /**
+     * Changes a tenant user's role. The access token carries the role, so every session ends and the user signs in
+     * again with the new one. Same caller rules as {@link #setUserStatus}; only an owner may make someone an owner.
+     */
+    @Transactional
+    public void setUserRole(UUID userId, UserRole role, String callerEmail) {
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        policy.assertMayManage(callerEmail, user);
+        policy.assertMayAssign(callerEmail, role);
+        if (user.getUserType() != UserType.TENANT || !UserRole.TENANT_ROLES.contains(role)) {
+            throw new IllegalArgumentException("Only tenant roles can be given to tenant users");
+        }
+        if (user.getRole() == role) {
+            return;
+        }
+        user.setRole(role);
+        userRepository.save(user);
+        membershipService.setRole(user, role);
+        sessionService.revokeAll(user.getId(), SessionRevokeReason.ROLE_CHANGED);
+        accessCache.evictUser(user.getId());
+        log.info("User {} is now {} (by {})", user.getEmail(), role, callerEmail);
     }
 
     /**

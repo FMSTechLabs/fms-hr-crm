@@ -1,5 +1,6 @@
 import { NavLink, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { managesTenant } from '../auth/roles'
 
 const PLATFORM_LINKS = [
   { to: '/platform/dashboard',     label: 'Dashboard' },
@@ -24,7 +25,7 @@ const TENANT_ADMIN_LINKS = [
   { to: '/tenant/admin/settings',  label: 'Settings',     section: 'Admin' },
 ]
 
-const TENANT_AGENT_LINKS = [
+const SALES_AGENT_LINKS = [
   { to: '/tenant/dashboard',    label: 'Dashboard',    section: null },
   { to: '/tenant/leads',        label: 'My Leads',     section: null },
   { to: '/tenant/clients',      label: 'My Clients',   section: null },
@@ -33,6 +34,11 @@ const TENANT_AGENT_LINKS = [
   { to: '/tenant/deals',        label: 'My Deals',     section: null },
   { to: '/tenant/tasks',        label: 'My Tasks',     section: null },
   { to: '/tenant/voice/calls',  label: 'My AI Calls',  section: 'AI Calling Centre' },
+]
+
+const FINANCE_LINKS = [
+  { to: '/tenant/dashboard',   label: 'Dashboard',  section: null },
+  { to: '/tenant/deals',       label: 'Deals',      section: null },
 ]
 
 const TENANT_VIEWER_LINKS = [
@@ -48,9 +54,11 @@ export default function Sidebar() {
 
   const links = (() => {
     if (user?.userType === 'PLATFORM') return PLATFORM_LINKS.map((l) => ({ ...l, section: null }))
-    if (user?.role === 'TENANT_ADMIN') return TENANT_ADMIN_LINKS
+    if (managesTenant(user?.role)) return TENANT_ADMIN_LINKS
+    if (user?.role === 'FINANCE_USER') return FINANCE_LINKS
     if (user?.role === 'TENANT_VIEWER') return TENANT_VIEWER_LINKS
-    return TENANT_AGENT_LINKS
+    if (user?.role === 'SALES_MANAGER') return SALES_AGENT_LINKS.map((l) => ({ ...l, label: l.label.replace('My ', 'Team ') }))
+    return SALES_AGENT_LINKS
   })()
 
   let lastSection: string | null | undefined = undefined

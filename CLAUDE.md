@@ -37,8 +37,9 @@ It uses Claude API for AI features (lead scoring, call summaries, resume parsing
 
 ## Multi-tenancy model
 - Two user types: `PLATFORM` (manage the SaaS) and `TENANT` (clients using the CRM)
-- Platform users: `PLATFORM_OWNER`, `PLATFORM_ADMIN`, `SUPPORT_ADMIN` — tenantId is NULL
-- Tenant users: `TENANT_ADMIN`, `RECRUITER`, `HR_LEAD`, `VIEWER` — tenantId is set
+- Platform users: `PLATFORM_ADMIN`, `PLATFORM_SUPPORT`, `PLATFORM_FINANCE`, `PLATFORM_VIEWER` — tenantId is NULL
+- Tenant users: `TENANT_OWNER`, `TENANT_ADMIN`, `SALES_MANAGER`, `SALES_AGENT`, `FINANCE_USER`, `TENANT_VIEWER` — tenantId is set
+- Endpoints check permissions (`common.security.Permission`), not roles; see `docs/SAAS_ARCHITECTURE.md`
 - JWT carries: `sub` (email), `userId`, `role`, `tenantId`, `userType`
 - All tenant-scoped modules filter data by `tenantId` extracted from JWT — never from request params
 - `platform` calls `auth` through `UserAccountApi` to provision tenant admin users on tenant creation, and `tenant` through `TenantUserApi` for their tenant profile

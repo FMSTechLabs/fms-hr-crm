@@ -8,13 +8,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import com.fms.hr_crm.common.security.Authorities;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
 
 /**
  * Checks the {@code Authorization: Bearer <token>} header with {@link AccessTokenVerifier} (signature, expiry and a
@@ -35,7 +34,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         accessTokenVerifier.verify(request).ifPresent(token -> {
             var contextUser = new ContextUser(token.userId(), token.email(), token.role(), token.tenantId(), token.userType());
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                    contextUser, null, List.of(new SimpleGrantedAuthority("ROLE_" + contextUser.getRole()))));
+                    contextUser, null, Authorities.forRole(contextUser.getRole())));
             log.debug("Authenticated request for {} ({})", contextUser.getEmail(), contextUser.getRole());
         });
         chain.doFilter(request, response);

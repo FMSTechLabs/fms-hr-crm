@@ -82,7 +82,7 @@ class VoiceCostControllerIntegrationTest {
     @Test
     void rejectsPricingForUnknownProviderAndNonAdmins() throws Exception {
         json("POST", "/api/tenant/voice/costs", pricing(UUID.randomUUID().toString(), "2026-01-01"), 404);
-        mvc.perform(get("/api/tenant/voice/costs").header("Authorization", access.bearer("TENANT_AGENT", tenant)))
+        mvc.perform(get("/api/tenant/voice/costs").header("Authorization", access.bearer("SALES_AGENT", tenant)))
                 .andExpect(status().isForbidden());
     }
 }
