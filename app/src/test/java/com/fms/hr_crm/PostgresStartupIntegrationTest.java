@@ -41,9 +41,10 @@ class PostgresStartupIntegrationTest {
     @Test
     void everyModuleSchemaIsCreatedByLiquibase() {
         var schemas = jdbc.queryForList(
-                "select schema_name from information_schema.schemata where schema_name in ('auth','platform','tenant','lead')",
+                "select schema_name from information_schema.schemata where schema_name in ('auth','platform','tenant','no_tenant')",
                 String.class);
-        assertThat(schemas).containsExactlyInAnyOrder("auth", "platform", "tenant", "lead");
+        // lead tables live in tenant schemas since 1.5; no_tenant is the empty fallback schema
+        assertThat(schemas).containsExactlyInAnyOrder("auth", "platform", "tenant", "no_tenant");
     }
 
     @Test

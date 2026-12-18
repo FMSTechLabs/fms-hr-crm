@@ -1,6 +1,5 @@
 package com.fms.hr_crm.lead.model.entity;
 
-import com.fms.hr_crm.lead.LeadSchema;
 
 import jakarta.persistence.*;
 import lombok.*;
@@ -12,7 +11,6 @@ import org.hibernate.annotations.SQLRestriction;
  */
 @Entity
 @Table(
-        schema = LeadSchema.NAME,
         name = "recruiters",
         indexes = {
                 @Index(name = "idx_recruiters_tenant",      columnList = "tenant_id"),

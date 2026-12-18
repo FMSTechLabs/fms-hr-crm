@@ -37,7 +37,7 @@ class TenantSchemaStartupMigratorTest {
 
     @Test
     void nothingRunsWhenLiquibaseIsOff() {
-        var off = new TenantSchemaMigrator(null, null, false);
+        var off = new TenantSchemaMigrator(null, null, java.util.List.of(), false);
         org.assertj.core.api.Assertions.assertThat(off.migrate(UUID.fromString("0bed2096-71e3-4d52-9a9d-7a56763c5d44")))
                 .isEqualTo("tenant_0bed209671e34d529a9d7a56763c5d44");
     }

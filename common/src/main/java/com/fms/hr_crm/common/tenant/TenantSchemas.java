@@ -13,6 +13,12 @@ public final class TenantSchemas {
     /** Empty schema used when no tenant is active. */
     public static final String NONE = "no_tenant";
 
+    /**
+     * Schema holding a reference copy of every per-tenant table, for Hibernate's start-up validation only (it is the
+     * tenant module's shared schema). Requests never run in it.
+     */
+    public static final String REFERENCE = "tenant";
+
     private static final Pattern TENANT_SCHEMA = Pattern.compile("^tenant_[0-9a-f]{32}$");
 
     private TenantSchemas() {

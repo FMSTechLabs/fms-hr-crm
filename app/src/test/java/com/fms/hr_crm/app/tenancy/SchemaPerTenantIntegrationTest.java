@@ -80,7 +80,8 @@ class SchemaPerTenantIntegrationTest {
         var schema = TenantSchemas.forTenant(access.newTenant());
         var tables = jdbc.queryForList(
                 "select table_name from information_schema.tables where table_schema = ?", String.class, schema);
-        assertThat(tables).contains("tenant_users", "leads", "deals", "voice_calls", "voice_jobs")
+        assertThat(tables).contains("tenant_users", "leads", "deals", "voice_calls", "voice_jobs",
+                        "recruitment_leads", "recruiters")
                 .doesNotContain("voice_webhook_routes");
     }
 
@@ -93,8 +94,14 @@ class SchemaPerTenantIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"firstName\":\"Asha\",\"phone\":\"9876500001\"}"))
                 .andExpect(status().isCreated());
 
+        mockMvc.perform(post("/api/leads").header("Authorization", access.bearer("TENANT_AGENT", tenantA))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Ravi\",\"phone\":\"+919876500002\"}"))
+                .andExpect(status().isCreated());
+
         assertThat(rows(TenantSchemas.forTenant(tenantA), "leads")).isEqualTo(1);
         assertThat(rows(TenantSchemas.forTenant(tenantB), "leads")).isZero();
+        assertThat(rows(TenantSchemas.forTenant(tenantA), "recruitment_leads")).isEqualTo(1);
+        assertThat(rows(TenantSchemas.forTenant(tenantB), "recruitment_leads")).isZero();
         mockMvc.perform(get("/api/tenant/admin/leads").header("Authorization", access.bearer("TENANT_ADMIN", tenantB)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));

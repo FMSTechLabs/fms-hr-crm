@@ -1,6 +1,5 @@
 package com.fms.hr_crm.lead.model.entity;
 
-import com.fms.hr_crm.lead.LeadSchema;
 
 import jakarta.persistence.*;
 import lombok.*;
@@ -13,14 +12,13 @@ import java.util.UUID;
 /** Entity name differs from the tenant module's Lead so both can live in one persistence unit. */
 @Entity(name = "RecruitmentLead")
 @Table(
-        schema = LeadSchema.NAME,
-        name = "leads",
+        name = "recruitment_leads",
         indexes = {
-                @Index(name = "idx_leads_tenant",    columnList = "tenant_id"),
-                @Index(name = "idx_leads_phone",     columnList = "phone"),
-                @Index(name = "idx_leads_email",     columnList = "email"),
-                @Index(name = "idx_leads_recruiter", columnList = "recruiter_id"),
-                @Index(name = "idx_leads_status",    columnList = "status")
+                @Index(name = "idx_recruitment_leads_tenant",    columnList = "tenant_id"),
+                @Index(name = "idx_recruitment_leads_phone",     columnList = "phone"),
+                @Index(name = "idx_recruitment_leads_email",     columnList = "email"),
+                @Index(name = "idx_recruitment_leads_recruiter", columnList = "recruiter_id"),
+                @Index(name = "idx_recruitment_leads_status",    columnList = "status")
         }
 )
 @SQLRestriction("deleted_at IS NULL")

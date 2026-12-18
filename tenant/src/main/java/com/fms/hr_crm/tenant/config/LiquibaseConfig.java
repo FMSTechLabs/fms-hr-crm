@@ -1,5 +1,7 @@
 package com.fms.hr_crm.tenant.config;
 
+import com.fms.hr_crm.common.tenant.TenantChangelog;
+import org.springframework.core.annotation.Order;
 import com.fms.hr_crm.common.db.SchemaAwareLiquibaseFactory;
 import com.fms.hr_crm.tenant.TenantSchema;
 import liquibase.integration.spring.SpringLiquibase;
@@ -22,6 +24,13 @@ public class LiquibaseConfig {
         // reference copy of the per-tenant tables (Hibernate validates entities against it); tenants get theirs
         // from TenantSchemaMigrator
         return SchemaAwareLiquibaseFactory.create(dataSource, TenantSchema.CHANGELOG, enabled, TenantSchema.NAME);
+    }
+
+    /** This module's per-tenant tables, run in every tenant schema first (other modules' tables may follow). */
+    @Bean
+    @Order(0)
+    public TenantChangelog tenantModuleTenantChangelog() {
+        return new TenantChangelog("tenant", TenantSchema.CHANGELOG);
     }
 
     @Bean

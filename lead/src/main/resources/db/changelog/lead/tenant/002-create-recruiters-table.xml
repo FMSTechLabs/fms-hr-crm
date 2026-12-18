@@ -5,7 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
-    <changeSet id="002" author="hr-crm">
+    <changeSet id="lead-tenant-002-create-recruiters-table" author="hr-crm">
         <createTable tableName="recruiters">
             <!-- UUID ids/tenant ids, matching BaseEntity and the leads table -->
             <column name="id" type="UUID">

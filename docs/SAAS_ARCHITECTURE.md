@@ -53,7 +53,9 @@ the demo tenant is re-seeded into its own schema rather than migrated.
    never carry one tenant's schema into another tenant's request; a query without a tenant fails instead of reading
    the wrong data.
 5. Platform and auth entities keep an explicit `@Table(schema = …)`. Tenant entities have no fixed schema. The
-   tenant changelog (`db.changelog-master.xml`) runs in every tenant schema (`TenantSchemaMigrator`): when platform
+   per-tenant changelogs (each module registers a `TenantChangelog` bean: tenant module `db.changelog-master.xml`,
+   lead module `db.changelog-tenant.xml` with `recruitment_leads` and `recruiters`) run in every tenant schema
+   (`TenantSchemaMigrator`): when platform
    creates a tenant (`TenantSchemaApi`) and for all tenants at start-up. The module's shared `tenant` schema keeps
    cross-tenant tables (`db.changelog-shared.xml`: webhook routes) and a reference copy of the tenant tables, which
    Hibernate's start-up validation reads through `getAnyConnection()`; requests never use it. Module calls into the
