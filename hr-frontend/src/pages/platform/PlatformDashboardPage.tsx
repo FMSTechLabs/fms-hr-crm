@@ -10,6 +10,8 @@ const STATUS_COLOR: Record<string, string> = {
   SUSPENDED: '#ef4444',
   TRIAL:     '#f59e0b',
   INACTIVE:  '#94a3b8',
+  PROVISIONING:        '#3b82f6',
+  PROVISIONING_FAILED: '#dc2626',
 }
 
 const PLAN_COLOR: Record<string, string> = {

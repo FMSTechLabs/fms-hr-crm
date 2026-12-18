@@ -84,13 +84,26 @@ and refresh is refused for any user or tenant that is no longer active.
 **Still to build:** invitations with hashed single-use tokens, verification,
 reset, lockout and MFA (Phase 2).
 
-## 5. Tenant provisioning (target, Phase 1.6)
+## 5. Tenant provisioning (built in step 1.6)
 
-Recorded state machine `PENDING → PROVISIONING → ACTIVE | FAILED`, then lifecycle states `SUSPENDED`, `DEACTIVATED`,
-`DELETION_PENDING`, `DELETED`. Steps, each idempotent and recorded: allocate number and schema → create schema →
-run tenant changelog under a Postgres advisory lock → seed roles, permissions, settings → owner membership and
-invitation → trial subscription → activation email through the outbox → ACTIVE. Retries resume at the first unfinished
-step and never delete data.
+`POST /api/platform/tenants` saves the tenant as `PROVISIONING` with a run in `platform.tenant_provisioning_runs`
+(target status, first admin's name and email, never the password), then `TenantProvisioningService` runs the steps in
+order, each in its own transaction with its completion recorded in `platform.tenant_provisioning_steps`:
+
+1. `CREATE_SCHEMA`: schema `tenant_<id hex>` and every per-tenant changelog (`TenantSchemaApi`).
+2. `CREATE_ADMIN_LOGIN`: the first TENANT_ADMIN in auth (`UserAccountApi`); the new user id is stored on the run.
+3. `CREATE_ADMIN_PROFILE`: their profile in the tenant schema (`TenantUserApi`, skips an existing one).
+4. `ACTIVATE`: the target status (TRIAL), run SUCCEEDED, `TenantStatusChangedEvent` clears the access cache.
+
+Every step is idempotent. A failing step stops the run: the tenant becomes `PROVISIONING_FAILED`, the run records the
+step and a short error, and nothing is deleted. Only TRIAL and ACTIVE tenants can be used, and a tenant in a
+provisioning state cannot be switched on by hand (only deactivated after a failure). A PLATFORM_ADMIN retries with
+`POST /api/platform/tenants/{id}/provisioning/retry`, which resumes at the first unfinished step; before the login
+exists the retry must carry the admin password and may replace the email. Two retries cannot run at once (optimistic
+lock on the run; a run idle for 10 minutes counts as dead). The platform Tenants page shows the steps and the retry form.
+
+Later (with the features they belong to): roles and permissions seeding, invitations instead of a typed password, the
+trial subscription record, the activation email through the outbox, lifecycle states `DELETION_PENDING` / `DELETED`.
 
 ## 6. Authentication (built + target)
 

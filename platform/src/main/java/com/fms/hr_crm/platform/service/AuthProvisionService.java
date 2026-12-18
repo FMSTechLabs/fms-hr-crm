@@ -29,9 +29,19 @@ public class AuthProvisionService {
      * @return the new auth user id
      */
     public UUID createFirstAdmin(UUID tenantId, CreateTenantRequest request) {
-        log.info("Provisioning first admin {} for tenant {}", request.adminEmail(), tenantId);
-        return register(tenantId, request.adminEmail(), request.adminPassword(),
-                request.adminFirstName(), request.adminLastName(), request.name());
+        return createFirstAdmin(tenantId, request.name(), request.adminEmail(), request.adminPassword(),
+                request.adminFirstName(), request.adminLastName());
+    }
+
+    /**
+     * Provisions the initial TENANT_ADMIN of a tenant being provisioned (the welcome email names the tenant).
+     *
+     * @return the new auth user id
+     */
+    public UUID createFirstAdmin(UUID tenantId, String tenantName, String email, String password,
+                                 String firstName, String lastName) {
+        log.info("Provisioning first admin {} for tenant {}", email, tenantId);
+        return register(tenantId, email, password, firstName, lastName, tenantName);
     }
 
     /**

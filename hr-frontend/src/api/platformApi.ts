@@ -1,6 +1,6 @@
 import api from './axios'
 
-export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'TRIAL' | 'INACTIVE'
+export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'TRIAL' | 'INACTIVE' | 'PROVISIONING' | 'PROVISIONING_FAILED'
 export type TenantPlan   = 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE'
 
 export interface TenantResponse {
@@ -106,6 +106,44 @@ export const activateTenant = async (id: string): Promise<void> => {
 
 export const deactivateTenant = async (id: string): Promise<void> => {
   await api.put(`/api/platform/tenants/${id}/deactivate`)
+}
+
+// ── Provisioning ───────────────────────────────────────────────────────────
+
+export interface ProvisioningStep {
+  step: 'CREATE_SCHEMA' | 'CREATE_ADMIN_LOGIN' | 'CREATE_ADMIN_PROFILE' | 'ACTIVATE'
+  completed: boolean
+  completedAt?: string
+}
+
+export interface ProvisioningStatus {
+  tenantId: string
+  status: 'IN_PROGRESS' | 'SUCCEEDED' | 'FAILED'
+  tenantStatus: TenantStatus
+  attempts: number
+  failedStep?: string
+  lastError?: string
+  adminEmail: string
+  /** The first admin's login is not created yet, so a retry must send their password (it is never stored). */
+  needsAdminPassword: boolean
+  startedAt: string
+  completedAt?: string
+  steps: ProvisioningStep[]
+}
+
+export interface RetryProvisioningRequest {
+  adminEmail?: string
+  adminPassword?: string
+}
+
+export const getProvisioning = async (id: string): Promise<ProvisioningStatus> => {
+  const { data } = await api.get<ProvisioningStatus>(`/api/platform/tenants/${id}/provisioning`)
+  return data
+}
+
+export const retryProvisioning = async (id: string, request: RetryProvisioningRequest): Promise<ProvisioningStatus> => {
+  const { data } = await api.post<ProvisioningStatus>(`/api/platform/tenants/${id}/provisioning/retry`, request)
+  return data
 }
 
 export const deleteTenant = async (id: string): Promise<void> => {

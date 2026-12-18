@@ -6,6 +6,7 @@ public enum AuditAction {
     TENANT_CREATED,
     TENANT_UPDATED,
     TENANT_DELETED,
+    TENANT_PROVISIONING_RETRIED,
 
     // Status transitions
     TENANT_ACTIVATED,

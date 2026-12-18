@@ -22,6 +22,16 @@ public class TenantUserProvisionService {
     private final TenantUserApi tenantUserApi;
 
     /**
+     * Creates the admin's tenant profile, or does nothing if it exists. Failures are thrown, so tenant provisioning
+     * can record and retry them.
+     */
+    public void createAdminProfile(UUID tenantId, UUID authUserId, String email, String firstName, String lastName) {
+        tenantUserApi.provisionTenantUser(new ProvisionTenantUserRequest(
+                tenantId, authUserId, email, firstName, lastName, ADMIN_ROLE));
+        log.info("Tenant profile created for admin {} in tenant {}", email, tenantId);
+    }
+
+    /**
      * Best effort: the login already exists, so a failure here is logged and not rethrown.
      */
     public void provisionAdminProfile(UUID tenantId, UUID authUserId,

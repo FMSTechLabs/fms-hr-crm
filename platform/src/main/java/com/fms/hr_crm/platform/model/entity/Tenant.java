@@ -31,7 +31,7 @@ public class Tenant {
     private TenantPlan plan;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 15)
+    @Column(nullable = false, length = 30)
     private TenantStatus status = TenantStatus.TRIAL;
 
     /** Email of the first admin user — denormalized for quick display. */

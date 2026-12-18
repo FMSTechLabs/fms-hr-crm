@@ -8,5 +8,6 @@
     <include file="db/changelog/platform/changes/001-create-tenants-table.xml"/>
     <include file="db/changelog/platform/changes/002-add-subscription-license-columns.xml"/>
     <include file="db/changelog/platform/changes/003-create-audit-logs-table.xml"/>
+    <include file="db/changelog/platform/changes/004-tenant-provisioning.xml"/>
 
 </databaseChangeLog>

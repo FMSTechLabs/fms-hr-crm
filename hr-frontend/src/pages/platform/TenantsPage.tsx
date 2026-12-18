@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import {
   getTenants, createTenant, suspendTenant, activateTenant,
   type TenantResponse, type TenantStatus, type TenantPlan, type CreateTenantRequest,
 } from '../../api/platformApi'
+import ProvisioningPanel from './ProvisioningPanel'
 
-const STATUS_FILTERS: Array<TenantStatus | ''> = ['', 'ACTIVE', 'TRIAL', 'SUSPENDED', 'INACTIVE']
+const STATUS_FILTERS: Array<TenantStatus | ''> = ['', 'ACTIVE', 'TRIAL', 'SUSPENDED', 'INACTIVE', 'PROVISIONING_FAILED']
 
 const STATUS_COLOR: Record<TenantStatus, string> = {
   ACTIVE:    '#22c55e',
   SUSPENDED: '#ef4444',
   TRIAL:     '#f59e0b',
   INACTIVE:  '#64748b',
+  PROVISIONING:        '#3b82f6',
+  PROVISIONING_FAILED: '#dc2626',
 }
+
+const isProvisioning = (s: TenantStatus) => s === 'PROVISIONING' || s === 'PROVISIONING_FAILED'
 
 const PLAN_COLOR: Record<TenantPlan, string> = {
   STARTER:      '#64748b',
@@ -42,6 +47,7 @@ export default function TenantsPage() {
   const [error,      setError]      = useState('')
   const [success,    setSuccess]    = useState('')
   const [form,       setForm]       = useState<CreateTenantRequest>(EMPTY_FORM)
+  const [setupOpen,  setSetupOpen]  = useState<string | null>(null)
 
   const load = (p: number, s: TenantStatus | '', q: string) => {
     setLoading(true)
@@ -65,11 +71,16 @@ export default function TenantsPage() {
     setSubmitting(true)
     setError('')
     try {
-      await createTenant(form)
+      const created = await createTenant(form)
       setForm(EMPTY_FORM)
       setShowForm(false)
-      setSuccess(`Tenant "${form.name}" created successfully.`)
-      setTimeout(() => setSuccess(''), 4000)
+      if (created.status === 'PROVISIONING_FAILED') {
+        setError(`Tenant "${created.name}" was created, but its setup failed. See why and retry below.`)
+        setSetupOpen(created.id)
+      } else {
+        setSuccess(`Tenant "${form.name}" created successfully.`)
+        setTimeout(() => setSuccess(''), 4000)
+      }
       load(0, filter, search)
     } catch {
       setError('Failed to create tenant.')
@@ -206,7 +217,8 @@ export default function TenantsPage() {
             </thead>
             <tbody>
               {tenants.map((t) => (
-                <tr key={t.id}>
+                <Fragment key={t.id}>
+                <tr>
                   <td style={styles.td}>
                     <div style={{ fontWeight: 600, color: '#1e293b' }}>{t.name}</div>
                     <div style={{ fontSize: 12, color: '#94a3b8' }}>#{t.id}</div>
@@ -230,7 +242,11 @@ export default function TenantsPage() {
                   <td style={styles.td}>{t.userCount}</td>
                   <td style={styles.td}>{new Date(t.createdAt).toLocaleDateString()}</td>
                   <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>
-                    {t.status === 'SUSPENDED' ? (
+                    {isProvisioning(t.status) ? (
+                      <button style={styles.setupBtn} onClick={() => setSetupOpen(setupOpen === t.id ? null : t.id)}>
+                        {setupOpen === t.id ? 'Hide setup' : 'Setup'}
+                      </button>
+                    ) : t.status === 'SUSPENDED' ? (
                       <button style={styles.activateBtn} onClick={() => handleActivate(t)}>
                         Activate
                       </button>
@@ -241,6 +257,14 @@ export default function TenantsPage() {
                     )}
                   </td>
                 </tr>
+                {setupOpen === t.id && (
+                  <tr>
+                    <td colSpan={7} style={styles.td}>
+                      <ProvisioningPanel tenantId={t.id} onChanged={() => load(page, filter, search)} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -279,6 +303,7 @@ const styles: Record<string, React.CSSProperties> = {
   input:         { width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' },
   primaryBtn:    { padding: '10px 20px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 600, cursor: 'pointer' },
   suspendBtn:    { padding: '5px 12px', background: 'none', border: '1px solid #ef4444', color: '#ef4444', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
+  setupBtn:      { padding: '5px 12px', background: 'none', border: '1px solid #3b82f6', color: '#3b82f6', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
   activateBtn:   { padding: '5px 12px', background: 'none', border: '1px solid #22c55e', color: '#22c55e', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
   table:         { width: '100%', borderCollapse: 'collapse', background: '#fff', borderRadius: 10, overflow: 'hidden', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' },
   th:            { textAlign: 'left', padding: '10px 16px', background: '#f8fafc', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5 },

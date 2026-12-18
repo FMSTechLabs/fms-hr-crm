@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-18 (Phase 1, step 1.5). Full run: 320 tests, 0 failures, line coverage 71.5% (`./mvnw verify`).
+Last updated: 2026-12-18 (Phase 1, step 1.6). Full run: 340 tests, 0 failures, line coverage 76.9% (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -33,7 +33,9 @@ Last updated: 2026-12-18 (Phase 1, step 1.5). Full run: 320 tests, 0 failures, l
 | 1.5 | Module calls into the tenant module run as that tenant in a new transaction (`TenantUserApiAdapter`) | TESTED | `TenantUserApiAdapterTest`, every test that creates a tenant through the platform API |
 | 1.5 | Voice worker runs each ACTIVE/TRIAL tenant's due jobs inside that tenant; webhooks arrive on a random route key (`tenant.voice_webhook_routes`) that names the tenant and configuration, the config id no longer works as an address | TESTED | `VoiceJobWorkerTest`, `VoiceWebhookRouteServiceTest`, `VoiceCallFlowIntegrationTest` |
 | 1.5 | Older `lead` recruitment module (`/api/leads`, `/api/recruiters`, `/api/dashboard`) and its unrouted frontend pages removed (vinay, 2026-12-18); modules register per-tenant changelogs as `TenantChangelog` beans | DONE | `ModuleArchitectureTest`; dropping the empty `lead` schema on existing databases: 1.7 |
-| 1.6 | Provisioning state machine, idempotent retry (§3.3) | NOT_STARTED | |
+| 1.6 | Tenant provisioning is a recorded state machine (`TenantProvisioningService`): tenant `PROVISIONING` → steps CREATE_SCHEMA, CREATE_ADMIN_LOGIN, CREATE_ADMIN_PROFILE, ACTIVATE, each in its own transaction with its completion recorded in `platform.tenant_provisioning_steps` → target status (TRIAL); a failure sets `PROVISIONING_FAILED` with the step and a short error, nothing is deleted | TESTED | `TenantProvisioningServiceTest`, `TenantProvisioningStepsTest`, `TenantProvisioningIntegrationTest` |
+| 1.6 | Retry: `POST /api/platform/tenants/{id}/provisioning/retry` (PLATFORM_ADMIN) resumes at the first unfinished step; the admin password is never stored, so a retry before the login exists must send it (and may replace a rejected email); concurrent retries rejected (optimistic lock, a run idle 10 min counts as dead); status `GET …/provisioning`; Tenants page shows the steps and a Retry form | TESTED | `TenantProvisioningIntegrationTest`, `TenantValidatorStatusTest` (no manual status change while provisioning) |
+| 1.6 | Not yet: roles/permissions seeding, invitation instead of a typed password, trial subscription record, activation email via outbox, Postgres advisory lock (Liquibase's per-schema lock table covers concurrent migrations today) | NOT_STARTED | Phases 2–3, with the features they belong to |
 | 1.7 | Retire shared tenant tables, re-seed demo tenant | NOT_STARTED | No existing customer data (confirmed 2026-12-15) |
 | 1.8 | Isolation test suite, 13 cases (§21) | NOT_STARTED | |
 

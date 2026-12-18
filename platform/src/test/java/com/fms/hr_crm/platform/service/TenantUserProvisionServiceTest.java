@@ -29,4 +29,12 @@ class TenantUserProvisionServiceTest {
         assertThatCode(() -> service.provisionAdminProfile(UUID.randomUUID(), UUID.randomUUID(), "a@x.local", "A", "B"))
                 .doesNotThrowAnyException();
     }
+
+    @Test
+    void createAdminProfileReportsFailuresSoProvisioningCanRetry() {
+        doThrow(new RuntimeException("down")).when(client).provisionTenantUser(any());
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> service.createAdminProfile(UUID.randomUUID(), UUID.randomUUID(), "a@x.local", "A", "B"))
+                .hasMessage("down");
+    }
 }

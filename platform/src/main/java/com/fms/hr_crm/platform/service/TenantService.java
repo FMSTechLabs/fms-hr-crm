@@ -38,9 +38,7 @@ public class TenantService {
     private final TenantHelper             tenantHelper;
     private final TenantValidator          tenantValidator;
     private final TenantMapper             tenantMapper;
-    private final AuthProvisionService     authProvisionService;
-    private final TenantUserProvisionService tenantUserProvisionService;
-    private final TenantSchemaService       tenantSchemaService;
+    private final TenantProvisioningService tenantProvisioningService;
     private final ApplicationEventPublisher publisher;
 
     /** Returns a single tenant by id. */
@@ -59,29 +57,24 @@ public class TenantService {
     }
 
     /**
-     * Creates a new tenant in TRIAL status, provisions its first TENANT_ADMIN in auth-service,
-     * and publishes {@link AuditAction#TENANT_CREATED}.
+     * Creates a tenant and provisions it ({@link TenantProvisioningService}): its schema, first TENANT_ADMIN login and
+     * profile, then TRIAL status. Not one transaction: each step commits on its own, so a failure leaves the tenant in
+     * PROVISIONING_FAILED, visible and retryable, instead of half created. Publishes {@link AuditAction#TENANT_CREATED}.
      */
-    @Transactional
     public TenantResponse createTenant(CreateTenantRequest request, String actor) {
         tenantValidator.validateUniqueName(request.name());
 
-        var tenant = tenantMapper.toTenant(request);
-        tenant = tenantRepository.save(tenant);
+        var tenant = tenantProvisioningService.register(request);
         log.info("Tenant created: id={}, name={}, plan={}", tenant.getId(), tenant.getName(), tenant.getPlan());
-        tenantSchemaService.createSchema(tenant.getId());
-
-        var adminUserId = authProvisionService.createFirstAdmin(tenant.getId(), request);
-        tenantUserProvisionService.provisionAdminProfile(tenant.getId(), adminUserId,
-                request.adminEmail(), request.adminFirstName(), request.adminLastName());
-        tenant.setUserCount(1);
-        tenantRepository.save(tenant);
-
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), actor,
                 AuditAction.TENANT_CREATED,
                 "Tenant '" + tenant.getName() + "' created (plan=" + tenant.getPlan() + ")"));
 
-        return tenantMapper.toResponse(tenant);
+        var provisioning = tenantProvisioningService.provision(tenant.getId(), request.adminPassword());
+        if (provisioning.failedStep() != null) {
+            log.warn("Tenant {} created but provisioning failed at {}", tenant.getId(), provisioning.failedStep());
+        }
+        return tenantMapper.toResponse(tenantHelper.findOrThrow(tenant.getId()));
     }
 
     /** Updates the tenant name and plan. */
