@@ -1,10 +1,8 @@
 package com.fms.hr_crm.platform.service;
 
+import com.fms.hr_crm.common.api.auth.InviteUserRequest;
 import com.fms.hr_crm.common.api.auth.UserAccountApi;
-import com.fms.hr_crm.common.api.auth.RegisterUserRequest;
 import com.fms.hr_crm.common.model.UserRole;
-import com.fms.hr_crm.common.model.UserType;
-import com.fms.hr_crm.platform.model.dto.CreateTenantRequest;
 import com.fms.hr_crm.platform.model.dto.TenantAdminRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,53 +11,41 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * Encapsulates all user-provisioning calls to the auth module (through {@link UserAccountApi}).
- * Services call this instead of building {@link RegisterUserRequest} inline.
+ * Encapsulates all user-provisioning calls to the auth module (through {@link UserAccountApi}). Tenant admins are
+ * invited: auth emails them a single-use link to choose their own password. No password passes through here.
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AuthProvisionService {
 
+    private static final String TENANT = "TENANT";
+
     private final UserAccountApi userAccountApi;
 
     /**
-     * Provisions the initial TENANT_ADMIN when a new tenant is created.
+     * Invites the first TENANT_ADMIN of a tenant being provisioned.
      *
      * @return the new auth user id
      */
-    public UUID createFirstAdmin(UUID tenantId, CreateTenantRequest request) {
-        return createFirstAdmin(tenantId, request.name(), request.adminEmail(), request.adminPassword(),
-                request.adminFirstName(), request.adminLastName());
+    public UUID inviteFirstAdmin(UUID tenantId, String email, String firstName, String lastName) {
+        log.info("Inviting first admin {} of tenant {}", email, tenantId);
+        return invite(tenantId, email, firstName, lastName);
     }
 
     /**
-     * Provisions the initial TENANT_ADMIN of a tenant being provisioned (the welcome email names the tenant).
+     * Invites an additional TENANT_ADMIN to an existing tenant.
      *
      * @return the new auth user id
      */
-    public UUID createFirstAdmin(UUID tenantId, String tenantName, String email, String password,
-                                 String firstName, String lastName) {
-        log.info("Provisioning first admin {} for tenant {}", email, tenantId);
-        return register(tenantId, email, password, firstName, lastName, tenantName);
+    public UUID inviteTenantAdmin(UUID tenantId, TenantAdminRequest request) {
+        log.info("Inviting admin {} to tenant {}", request.email(), tenantId);
+        return invite(tenantId, request.email(), request.firstName(), request.lastName());
     }
 
-    /**
-     * Provisions an additional TENANT_ADMIN for an existing tenant.
-     *
-     * @return the new auth user id
-     */
-    public UUID createTenantAdmin(UUID tenantId, TenantAdminRequest request) {
-        log.info("Provisioning admin {} for tenant {}", request.email(), tenantId);
-        return register(tenantId, request.email(), request.password(),
-                request.firstName(), request.lastName(), null);
-    }
-
-    private UUID register(UUID tenantId, String email, String password, String firstName, String lastName,
-                          String tenantName) {
-        var response = userAccountApi.registerUser(new RegisterUserRequest(
-                email, password, firstName, lastName,
-                UserRole.TENANT_ADMIN.name(), UserType.TENANT.name(), tenantId, tenantName));
+    private UUID invite(UUID tenantId, String email, String firstName, String lastName) {
+        var response = userAccountApi.inviteUser(new InviteUserRequest(
+                email, firstName, lastName, UserRole.TENANT_ADMIN.name(), TENANT, tenantId));
         return response != null ? response.userId() : null;
     }
 }

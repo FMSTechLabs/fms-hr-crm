@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getUsers, createUser, updateUser, deleteUser, getTeams, type UserResponse, type TeamResponse, type TenantUserRole, type UserStatus } from '../../../api/tenantApi'
+import { getUsers, createUser, updateUser, deleteUser, getTeams, resendInvitation, revokeInvitation, type UserResponse, type TeamResponse, type TenantUserRole, type UserStatus } from '../../../api/tenantApi'
 
 const ROLE_COLOR: Record<TenantUserRole, string> = {
   ADMIN:  '#7c3aed',
@@ -8,6 +8,7 @@ const ROLE_COLOR: Record<TenantUserRole, string> = {
 }
 
 const STATUS_COLOR: Record<UserStatus, string> = {
+  INVITED:   '#f59e0b',
   ACTIVE:    '#22c55e',
   INACTIVE:  '#94a3b8',
   SUSPENDED: '#ef4444',
@@ -22,7 +23,7 @@ export default function UsersPage() {
   const [success,  setSuccess]  = useState('')
   const [showForm, setShowForm] = useState(false)
   const [teams,    setTeams]    = useState<TeamResponse[]>([])
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', role: 'AGENT' as TenantUserRole, teamId: '' })
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', role: 'AGENT' as TenantUserRole, teamId: '' })
 
   const load = () => {
     setLoading(true)
@@ -41,10 +42,10 @@ export default function UsersPage() {
     e.preventDefault()
     try {
       await createUser({ ...form, teamId: form.teamId || undefined })
-      setSuccess('User created.')
-      setTimeout(() => setSuccess(''), 3000)
+      setSuccess(`Invitation sent to ${form.email}. They choose their own password from the email.`)
+      setTimeout(() => setSuccess(''), 5000)
       setShowForm(false)
-      setForm({ firstName: '', lastName: '', email: '', password: '', role: 'AGENT', teamId: '' })
+      setForm({ firstName: '', lastName: '', email: '', role: 'AGENT', teamId: '' })
       load()
     } catch (err: unknown) {
       // e.g. the licence limit message from the server
@@ -60,6 +61,31 @@ export default function UsersPage() {
       load()
     } catch {
       setError('Failed to update user.')
+    }
+  }
+
+  const serverMessage = (err: unknown) =>
+    (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+
+  const handleResend = async (u: UserResponse) => {
+    try {
+      await resendInvitation(u.id)
+      setSuccess(`A new invitation link was sent to ${u.email}.`)
+      setTimeout(() => setSuccess(''), 4000)
+    } catch (err: unknown) {
+      setError(serverMessage(err) ?? 'Failed to resend the invitation.')
+    }
+  }
+
+  const handleRevoke = async (u: UserResponse) => {
+    if (!confirm(`Withdraw the invitation of ${u.email}?`)) return
+    try {
+      await revokeInvitation(u.id)
+      setSuccess('Invitation withdrawn.')
+      setTimeout(() => setSuccess(''), 3000)
+      load()
+    } catch (err: unknown) {
+      setError(serverMessage(err) ?? 'Failed to withdraw the invitation.')
     }
   }
 
@@ -80,7 +106,7 @@ export default function UsersPage() {
       <div style={s.header}>
         <h2 style={s.heading}>Users</h2>
         <button style={s.primaryBtn} onClick={() => setShowForm(!showForm)}>
-          {showForm ? 'Cancel' : '+ Add User'}
+          {showForm ? 'Cancel' : '+ Invite User'}
         </button>
       </div>
 
@@ -89,9 +115,10 @@ export default function UsersPage() {
 
       {showForm && (
         <form style={s.form} onSubmit={handleCreate}>
-          <h3 style={s.formTitle}>Add User</h3>
+          <h3 style={s.formTitle}>Invite User</h3>
+          <p style={s.hint}>We email them a link to choose their own password. The link works once and expires in 48 hours.</p>
           <div style={s.formGrid}>
-            {[['firstName', 'First Name *', 'text'], ['lastName', 'Last Name *', 'text'], ['email', 'Email *', 'email'], ['password', 'Password *', 'password']].map(([key, label, type]) => (
+            {[['firstName', 'First Name *', 'text'], ['lastName', 'Last Name *', 'text'], ['email', 'Email *', 'email']].map(([key, label, type]) => (
               <div key={key}>
                 <label style={s.label}>{label}</label>
                 <input
@@ -117,7 +144,7 @@ export default function UsersPage() {
               </select>
             </div>
           </div>
-          <button style={{ ...s.primaryBtn, marginTop: 14 }} type="submit">Add User</button>
+          <button style={{ ...s.primaryBtn, marginTop: 14 }} type="submit">Send Invitation</button>
         </form>
       )}
 
@@ -142,15 +169,22 @@ export default function UsersPage() {
                 </td>
                 <td style={s.td}>{u.teamId ? teamName(u.teamId) : '—'}</td>
                 <td style={s.td}>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      style={u.status === 'ACTIVE' ? s.suspendBtn : s.activateBtn}
-                      onClick={() => handleStatusToggle(u)}
-                    >
-                      {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                    </button>
-                    <button style={s.deleteBtn} onClick={() => handleDelete(u)}>Remove</button>
-                  </div>
+                  {u.status === 'INVITED' ? (
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button style={s.activateBtn} onClick={() => handleResend(u)}>Resend</button>
+                      <button style={s.deleteBtn} onClick={() => handleRevoke(u)}>Withdraw</button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        style={u.status === 'ACTIVE' ? s.suspendBtn : s.activateBtn}
+                        onClick={() => handleStatusToggle(u)}
+                      >
+                        {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                      </button>
+                      <button style={s.deleteBtn} onClick={() => handleDelete(u)}>Remove</button>
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}
@@ -166,7 +200,8 @@ const s: Record<string, React.CSSProperties> = {
   header:       { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   heading:      { margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' },
   form:         { background: '#fff', borderRadius: 10, padding: 24, marginBottom: 24, boxShadow: '0 1px 8px rgba(0,0,0,0.08)' },
-  formTitle:    { margin: '0 0 16px', fontSize: 16, fontWeight: 700 },
+  formTitle:    { margin: '0 0 6px', fontSize: 16, fontWeight: 700 },
+  hint:         { margin: '0 0 16px', fontSize: 12, color: '#64748b' },
   formGrid:     { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 },
   label:        { display: 'block', fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 4 },
   input:        { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' },

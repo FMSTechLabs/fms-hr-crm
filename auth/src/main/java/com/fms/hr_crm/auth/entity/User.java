@@ -65,6 +65,9 @@ public class User {
     @Column(nullable = false, length = 15)
     private UserStatus status = UserStatus.ACTIVE;
 
+    @Column(name = "terms_accepted_at")
+    private LocalDateTime termsAcceptedAt;
+
     @Column(name = "must_change_password", nullable = false)
     private boolean mustChangePassword = false;
 

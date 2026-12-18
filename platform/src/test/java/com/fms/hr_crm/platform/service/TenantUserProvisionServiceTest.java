@@ -20,7 +20,7 @@ class TenantUserProvisionServiceTest {
         var tenant = UUID.randomUUID();
         var authId = UUID.randomUUID();
         service.provisionAdminProfile(tenant, authId, "a@x.local", "Asha", "A");
-        verify(client).provisionTenantUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN"));
+        verify(client).provisionTenantUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN", true));
     }
 
     @Test

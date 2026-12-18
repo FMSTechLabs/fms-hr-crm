@@ -33,7 +33,7 @@ public class TenantDirectoryApiAdapter implements TenantDirectoryApi {
     public TenantStatusResponse getTenantStatus(UUID tenantId) {
         log.debug("Module call: status of tenant {}", tenantId);
         var tenant = tenantHelper.findOrThrow(tenantId);
-        return new TenantStatusResponse(tenant.getId(), tenant.getStatus().name());
+        return new TenantStatusResponse(tenant.getId(), tenant.getStatus().name(), tenant.getName());
     }
 
     @Override

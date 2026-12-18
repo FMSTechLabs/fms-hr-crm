@@ -45,15 +45,18 @@ class DemoTenantSeederTest {
             return tenant;
         });
         when(userAccountApi.registerUser(any())).thenReturn(new RegisterUserResponse(agentId));
+        var adminId = UUID.randomUUID();
+        when(userAccountApi.findUserIdByEmail("admin@demo.local")).thenReturn(java.util.Optional.of(adminId));
 
         seeder(true).run(new DefaultApplicationArguments());
 
         verify(tenantService).createTenant(argThat(r -> r.adminEmail().equals("admin@demo.local")), eq("owner@hrcrm.local"));
         verify(tenantStatusService).activate(tenantId, "owner@hrcrm.local");
+        verify(userAccountApi).acceptInvitationForSeed(eq(adminId), any());
         verify(userAccountApi).registerUser(argThat((RegisterUserRequest r) ->
                 r.email().equals("recruiter@demo.local") && r.role().equals("TENANT_AGENT") && tenantId.equals(r.tenantId())));
         verify(tenantUserApi).provisionTenantUser(new ProvisionTenantUserRequest(tenantId, agentId,
-                "recruiter@demo.local", "John", "Doe", "AGENT"));
+                "recruiter@demo.local", "John", "Doe", "AGENT", false));
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
@@ -84,7 +87,7 @@ class DemoTenantSeederTest {
         seeder(true).run(new DefaultApplicationArguments());
 
         verify(tenantUserApi).provisionTenantUser(new ProvisionTenantUserRequest(tenant.getId(), adminId,
-                "admin@demo.local", "Tenant", "Admin", "ADMIN"));
+                "admin@demo.local", "Tenant", "Admin", "ADMIN", false));
         verifyNoMoreInteractions(tenantUserApi);
         verifyNoInteractions(tenantService);
     }

@@ -85,13 +85,15 @@ public class DemoTenantSeeder implements ApplicationRunner {
 
     private void seed() {
         var tenant = tenantService.createTenant(new CreateTenantRequest(DEMO_TENANT, TenantPlan.PROFESSIONAL,
-                "admin@demo.local", "Tenant", "Admin", DEMO_PASSWORD), OWNER_EMAIL);
+                "admin@demo.local", "Tenant", "Admin"), OWNER_EMAIL);
         tenantStatusService.activate(tenant.id(), OWNER_EMAIL);
+        var adminId = userAccountApi.findUserIdByEmail("admin@demo.local").orElseThrow();
+        userAccountApi.acceptInvitationForSeed(adminId, DEMO_PASSWORD);
 
         var agent = userAccountApi.registerUser(new RegisterUserRequest("recruiter@demo.local", DEMO_PASSWORD,
                 "John", "Doe", "TENANT_AGENT", "TENANT", tenant.id(), tenant.name()));
         tenantUserApi.provisionTenantUser(new ProvisionTenantUserRequest(tenant.id(), agent.userId(),
-                "recruiter@demo.local", "John", "Doe", "AGENT"));
+                "recruiter@demo.local", "John", "Doe", "AGENT", false));
         log.warn("Seeded demo tenant 'Demo Agency' ({}) with admin@demo.local and recruiter@demo.local "
                 + "— for local development only", tenant.id());
     }
@@ -105,7 +107,7 @@ public class DemoTenantSeeder implements ApplicationRunner {
     private void reseedProfile(UUID tenantId, String email, String firstName, String lastName, String role) {
         try {
             userAccountApi.findUserIdByEmail(email).ifPresent(userId -> tenantUserApi.provisionTenantUser(
-                    new ProvisionTenantUserRequest(tenantId, userId, email, firstName, lastName, role)));
+                    new ProvisionTenantUserRequest(tenantId, userId, email, firstName, lastName, role, false)));
         } catch (RuntimeException e) {
             log.warn("Could not re-seed the demo profile of {}: {}", email, e.getMessage());
         }

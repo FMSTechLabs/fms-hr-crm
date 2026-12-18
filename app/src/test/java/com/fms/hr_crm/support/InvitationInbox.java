@@ -1,0 +1,41 @@
+package com.fms.hr_crm.support;
+
+import com.fms.hr_crm.auth.invitation.InvitationSentEvent;
+import com.fms.hr_crm.auth.invitation.InvitationService;
+import org.springframework.boot.test.context.TestComponent;
+import org.springframework.context.event.EventListener;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Stands in for the invitee's mailbox: keeps the latest invitation token sent to each address, and accepts it the way
+ * the accept-invitation page does. Add with {@code @Import(InvitationInbox.class)}.
+ */
+@TestComponent
+public class InvitationInbox {
+
+    private final Map<String, String> latestToken = new ConcurrentHashMap<>();
+    private final InvitationService invitationService;
+
+    public InvitationInbox(InvitationService invitationService) {
+        this.invitationService = invitationService;
+    }
+
+    @EventListener
+    void onInvitationSent(InvitationSentEvent event) {
+        latestToken.put(event.email().trim().toLowerCase(), event.token());
+    }
+
+    /** The token of the latest invitation sent to this address. */
+    public String token(String email) {
+        return Optional.ofNullable(latestToken.get(email.trim().toLowerCase()))
+                .orElseThrow(() -> new AssertionError("No invitation was sent to " + email));
+    }
+
+    /** Accepts the latest invitation sent to this address with this password. */
+    public void accept(String email, String password) {
+        invitationService.accept(token(email), password, true);
+    }
+}

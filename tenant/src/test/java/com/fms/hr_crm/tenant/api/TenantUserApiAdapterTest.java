@@ -25,7 +25,7 @@ class TenantUserApiAdapterTest {
     @Test
     void createsTheProfileInsideTheTenantInANewTransaction() {
         var request = new ProvisionTenantUserRequest(UUID.randomUUID(), UUID.randomUUID(),
-                "admin@x.local", "A", "Admin", "ADMIN");
+                "admin@x.local", "A", "Admin", "ADMIN", true);
         var tenantDuringTransaction = new AtomicReference<UUID>();
         when(transactions.getTransaction(any())).thenAnswer(inv -> {
             tenantDuringTransaction.set(TenantContext.currentTenantId().orElse(null));

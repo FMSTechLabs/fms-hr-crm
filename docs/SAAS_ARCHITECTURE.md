@@ -10,7 +10,7 @@ One Spring Boot 3.5.4 application (Java 17), a modular monolith:
 | Module | Owns |
 |---|---|
 | `common` | Shared enums and the `common.api.*` interfaces modules use to call each other |
-| `auth` | Identity: logins, JWT, refresh tokens, password changes, welcome email |
+| `auth` | Identity: logins, JWT, refresh tokens, password changes, invitations |
 | `platform` | Tenants, plans, subscriptions, licences, platform audit, support tools |
 | `tenant` | Tenant CRM (leads, clients, properties, appointments, deals, tasks, notes), tenant users and teams, settings, AI Calling Centre |
 | `app` | The `main` class, configuration, CORS, fallback security, all `@SpringBootTest` tests |
@@ -134,7 +134,7 @@ UTR, a platform admin confirms. The UPI ID is a platform setting. Implemented as
 ## 8. Notifications (target, Phase 5)
 
 A `notification` module with provider-independent email, HTML + text templates, a transactional outbox with retry,
-dead letter and delivery status. Today: welcome email via `@Async` listener after commit (can be lost on restart).
+dead letter and delivery status. Today: invitation emails via `@Async` listener after commit (can be lost on restart).
 
 ## 9. Files (target, Phase 5)
 

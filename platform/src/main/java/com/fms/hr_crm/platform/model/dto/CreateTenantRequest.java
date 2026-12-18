@@ -11,6 +11,5 @@ public record CreateTenantRequest(
         @NotNull TenantPlan plan,
         @NotBlank @Email String adminEmail,
         @NotBlank String adminFirstName,
-        @NotBlank String adminLastName,
-        @NotBlank @Size(min = 8) String adminPassword
+        @NotBlank String adminLastName
 ) {}

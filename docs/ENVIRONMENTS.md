@@ -59,15 +59,28 @@ First users: `local` seeds the demo users (`owner@hrcrm.local` / `Owner123!` …
 `prod` create only one platform admin from `app.bootstrap.admin-email` / `BOOTSTRAP_ADMIN_PASSWORD`,
 and only when the users table is empty; that admin must change the password on first login.
 
-## Email when a user is created
+## Invitation emails
 
-Every user created through `POST /auth/register` (new tenant admins from the platform, users
-added by a tenant admin) gets a welcome email with the login link (`app.mail.login-url`), their email
-and temporary password. Outside `local`/`h2` the user must change that password on first login
-(`auth.users.force-password-change`, default `true`).
+New users are invited, never given a password (Phase 2.1). A tenant's first admin (created with the
+tenant), extra tenant admins added by the platform, and users added by a tenant admin each get an
+email with a single-use link, `<app.mail.login-url>/accept-invitation#token=…`. On that page they
+choose their password and accept the terms; only then can they sign in. They then get an
+"account is active" email.
 
-The email is sent after the user is saved, on a background thread; a mail failure is logged and
-never blocks user creation.
+| Setting (`application.yaml`)        | Default | Meaning                                          |
+|-------------------------------------|---------|--------------------------------------------------|
+| `app.invitations.expiry`            | `48h`   | how long a link works                            |
+| `app.invitations.resend-cooldown`   | `1m`    | least time between two sends of one invitation   |
+| `app.invitations.max-sends`         | `5`     | sends allowed for one invitation, first included |
+
+Only a SHA-256 hash of the token is stored, and the token is never logged. Resending replaces the
+link; withdrawing an invitation removes the pending user. Emails are sent after the change is
+saved, on a background thread; a mail failure is logged and can be fixed with "Resend".
+
+With `app.mail.enabled: false` (the local default) nothing is sent, only the recipient and subject
+are logged, so invitations cannot be accepted. To try invitations locally, point `spring.mail.*` at
+a local catcher such as Mailpit and set `app.mail.enabled: true` in `application-local.yaml`. The
+seeded demo users are already active.
 
 Plain SMTP, so any provider works:
 

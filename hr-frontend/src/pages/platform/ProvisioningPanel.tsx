@@ -3,7 +3,7 @@ import { getProvisioning, retryProvisioning, type ProvisioningStatus } from '../
 
 const STEP_LABEL: Record<string, string> = {
   CREATE_SCHEMA:        'Create the tenant database',
-  CREATE_ADMIN_LOGIN:   "Create the admin's login",
+  CREATE_ADMIN_LOGIN:   'Invite the admin by email',
   CREATE_ADMIN_PROFILE: "Create the admin's profile",
   ACTIVATE:             'Switch the tenant on',
 }
@@ -19,7 +19,6 @@ export default function ProvisioningPanel({ tenantId, onChanged }: Props) {
   const [status,   setStatus]   = useState<ProvisioningStatus | null>(null)
   const [error,    setError]    = useState('')
   const [email,    setEmail]    = useState('')
-  const [password, setPassword] = useState('')
   const [busy,     setBusy]     = useState(false)
 
   useEffect(() => {
@@ -28,15 +27,15 @@ export default function ProvisioningPanel({ tenantId, onChanged }: Props) {
       .catch(() => setError('Could not load the setup status.'))
   }, [tenantId])
 
+  // until the admin is invited, a retry may correct their email address
+  const adminNotInvited = status?.steps.some((s) => s.step === 'CREATE_ADMIN_LOGIN' && !s.completed) ?? false
+
   const retry = async () => {
     setBusy(true)
     setError('')
     try {
-      const result = await retryProvisioning(tenantId, status?.needsAdminPassword
-        ? { adminEmail: email, adminPassword: password }
-        : {})
+      const result = await retryProvisioning(tenantId, adminNotInvited ? { adminEmail: email } : {})
       setStatus(result)
-      setPassword('')
       onChanged()
     } catch (e: unknown) {
       const message = (e as { response?: { data?: { message?: string } } })?.response?.data?.message
@@ -70,15 +69,11 @@ export default function ProvisioningPanel({ tenantId, onChanged }: Props) {
 
       {status.status === 'FAILED' && (
         <div style={styles.retry}>
-          {status.needsAdminPassword && (
-            <>
-              <input style={styles.input} type="email" value={email} placeholder="Admin email"
-                     onChange={(e) => setEmail(e.target.value)} />
-              <input style={styles.input} type="password" value={password} placeholder="Temporary password (min 8)"
-                     onChange={(e) => setPassword(e.target.value)} />
-            </>
+          {adminNotInvited && (
+            <input style={styles.input} type="email" value={email} placeholder="Admin email"
+                   onChange={(e) => setEmail(e.target.value)} />
           )}
-          <button style={styles.button} disabled={busy || (status.needsAdminPassword && password.length < 8)}
+          <button style={styles.button} disabled={busy || (adminNotInvited && !email.includes('@'))}
                   onClick={retry}>
             {busy ? 'Retrying…' : 'Retry setup'}
           </button>

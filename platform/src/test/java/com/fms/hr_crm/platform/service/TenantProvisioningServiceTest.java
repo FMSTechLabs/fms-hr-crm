@@ -69,7 +69,7 @@ class TenantProvisioningServiceTest {
 
     @Test
     void registerSavesTheTenantInProvisioningAndRemembersItsTargetStatus() {
-        var request = new CreateTenantRequest("Acme", TenantPlan.STARTER, "admin@acme.local", "Asha", "A", "Password1!");
+        var request = new CreateTenantRequest("Acme", TenantPlan.STARTER, "admin@acme.local", "Asha", "A");
         var fresh = new Tenant();
         fresh.setStatus(TenantStatus.TRIAL);
         when(mapper.toTenant(request)).thenReturn(fresh);
@@ -84,11 +84,11 @@ class TenantProvisioningServiceTest {
 
     @Test
     void provisionRunsEveryStepInOrderAndRecordsEach() {
-        var result = service.provision(tenant.getId(), "Password1!");
+        var result = service.provision(tenant.getId());
 
         var order = inOrder(steps);
         for (var step : ProvisioningStep.values()) {
-            order.verify(steps).execute(step, run, tenant, "Password1!");
+            order.verify(steps).execute(step, run, tenant);
         }
         assertThat(recorded).extracting(TenantProvisioningStepRecord::getStep).containsExactly(ProvisioningStep.values());
         assertThat(run.getAttempts()).isEqualTo(1);
@@ -99,34 +99,25 @@ class TenantProvisioningServiceTest {
     void provisionSkipsStepsThatAlreadyCompleted() {
         recorded.add(new TenantProvisioningStepRecord(run.getId(), ProvisioningStep.CREATE_SCHEMA));
 
-        service.provision(tenant.getId(), "Password1!");
+        service.provision(tenant.getId());
 
-        verify(steps, never()).execute(eq(ProvisioningStep.CREATE_SCHEMA), any(), any(), any());
-        verify(steps).execute(ProvisioningStep.ACTIVATE, run, tenant, "Password1!");
+        verify(steps, never()).execute(eq(ProvisioningStep.CREATE_SCHEMA), any(), any());
+        verify(steps).execute(ProvisioningStep.ACTIVATE, run, tenant);
     }
 
     @Test
     void aFailingStepIsRecordedAndStopsTheRun() {
         doThrow(new IllegalStateException("Email already registered"))
-                .when(steps).execute(eq(ProvisioningStep.CREATE_ADMIN_LOGIN), any(), any(), any());
+                .when(steps).execute(eq(ProvisioningStep.CREATE_ADMIN_LOGIN), any(), any());
 
-        var result = service.provision(tenant.getId(), "Password1!");
+        var result = service.provision(tenant.getId());
 
         assertThat(tenant.getStatus()).isEqualTo(TenantStatus.PROVISIONING_FAILED);
         assertThat(run.getStatus()).isEqualTo(ProvisioningRunStatus.FAILED);
         assertThat(run.getFailedStep()).isEqualTo(ProvisioningStep.CREATE_ADMIN_LOGIN);
         assertThat(run.getLastError()).isEqualTo("IllegalStateException: Email already registered");
         assertThat(result.failedStep()).isEqualTo("CREATE_ADMIN_LOGIN");
-        verify(steps, never()).execute(eq(ProvisioningStep.CREATE_ADMIN_PROFILE), any(), any(), any());
-    }
-
-    @Test
-    void retryWithoutTheLoginNeedsThePassword() {
-        run.setStatus(ProvisioningRunStatus.FAILED);
-        assertThatThrownBy(() -> service.retry(tenant.getId(), new RetryProvisioningRequest(null, null), "owner"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("adminPassword");
-        verifyNoInteractions(steps);
+        verify(steps, never()).execute(eq(ProvisioningStep.CREATE_ADMIN_PROFILE), any(), any());
     }
 
     @Test
@@ -134,11 +125,11 @@ class TenantProvisioningServiceTest {
         run.setStatus(ProvisioningRunStatus.FAILED);
         recorded.add(new TenantProvisioningStepRecord(run.getId(), ProvisioningStep.CREATE_SCHEMA));
 
-        service.retry(tenant.getId(), new RetryProvisioningRequest("new@acme.local", "Password1!"), "owner");
+        service.retry(tenant.getId(), new RetryProvisioningRequest("new@acme.local"), "owner");
 
         assertThat(run.getAdminEmail()).isEqualTo("new@acme.local");
         assertThat(tenant.getAdminEmail()).isEqualTo("new@acme.local");
-        verify(steps).execute(ProvisioningStep.CREATE_ADMIN_LOGIN, run, tenant, "Password1!");
+        verify(steps).execute(ProvisioningStep.CREATE_ADMIN_LOGIN, run, tenant);
         verify(publisher).publishEvent(any(com.fms.hr_crm.platform.event.PlatformAuditEvent.class));
     }
 
@@ -149,7 +140,7 @@ class TenantProvisioningServiceTest {
 
         service.retry(tenant.getId(), null, "owner");
 
-        verify(steps).execute(ProvisioningStep.ACTIVATE, run, tenant, null);
+        verify(steps).execute(ProvisioningStep.ACTIVATE, run, tenant);
     }
 
     @Test
@@ -171,7 +162,7 @@ class TenantProvisioningServiceTest {
 
         service.retry(tenant.getId(), null, "owner");
 
-        verify(steps).execute(ProvisioningStep.ACTIVATE, run, tenant, null);
+        verify(steps).execute(ProvisioningStep.ACTIVATE, run, tenant);
     }
 
     @Test
@@ -184,7 +175,6 @@ class TenantProvisioningServiceTest {
                 "CREATE_SCHEMA", "CREATE_ADMIN_LOGIN", "CREATE_ADMIN_PROFILE", "ACTIVATE");
         assertThat(status.steps().get(0).completed()).isTrue();
         assertThat(status.steps().get(1).completed()).isFalse();
-        assertThat(status.needsAdminPassword()).isTrue();
         assertThat(status.tenantStatus()).isEqualTo("PROVISIONING");
     }
 

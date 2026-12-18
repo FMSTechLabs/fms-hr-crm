@@ -1,6 +1,8 @@
 package com.fms.hr_crm.auth.exception;
 
+import com.fms.hr_crm.auth.invitation.InvitationUnavailableException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -34,6 +36,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleAccessDenied(AccessDeniedException e) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler(InvitationUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleInvitationUnavailable(InvitationUnavailableException e) {
+        return ResponseEntity.status(HttpStatus.GONE)
+                .body(Map.of("error", e.getMessage()));
+    }
+
+    /** Two requests changed the same record at once, e.g. one invitation link accepted twice. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, String>> handleConcurrentChange(OptimisticLockingFailureException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "This was changed at the same time by another request. Please try again."));
     }
 
     @ExceptionHandler(IllegalStateException.class)

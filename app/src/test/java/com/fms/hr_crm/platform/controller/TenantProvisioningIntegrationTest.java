@@ -1,5 +1,6 @@
 package com.fms.hr_crm.platform.controller;
 
+import com.fms.hr_crm.support.InvitationInbox;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fms.hr_crm.support.TestAccess;
 import org.junit.jupiter.api.Test;
@@ -28,8 +29,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("h2")
-@Import(TestAccess.class)
+@Import({TestAccess.class, InvitationInbox.class})
 class TenantProvisioningIntegrationTest {
+
+    @Autowired InvitationInbox inbox;
 
     private static final String PASSWORD = "Admin123!";
 
@@ -51,9 +54,11 @@ class TenantProvisioningIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.attempts").value(1))
-                .andExpect(jsonPath("$.needsAdminPassword").value(false))
                 .andExpect(jsonPath("$.steps.length()").value(4))
                 .andExpect(jsonPath("$.steps[?(@.completed == false)]").isEmpty());
+        // the admin is invited: no password was chosen for them, they set it from the emailed link
+        login(email).andExpect(status().is4xxClientError());
+        inbox.accept(email, PASSWORD);
         login(email).andExpect(status().isOk());
     }
 
@@ -74,25 +79,21 @@ class TenantProvisioningIntegrationTest {
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.failedStep").value("CREATE_ADMIN_LOGIN"))
                 .andExpect(jsonPath("$.lastError").isNotEmpty())
-                .andExpect(jsonPath("$.needsAdminPassword").value(true))
                 .andExpect(jsonPath("$.steps[0].completed").value(true));
 
         // nobody can use the tenant, or switch it on by hand, while it is not provisioned
         mockMvc.perform(put("/api/platform/tenants/" + id + "/activate").header("Authorization", admin))
                 .andExpect(status().isConflict());
-        // the password is never stored, so a retry that still has to create the login needs it
-        mockMvc.perform(post(provisioning + "/retry").header("Authorization", admin))
-                .andExpect(status().isBadRequest());
-
         var newEmail = "admin-" + UUID.randomUUID() + "@prov.local";
         mockMvc.perform(post(provisioning + "/retry").header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("adminEmail", newEmail, "adminPassword", PASSWORD))))
+                        .content(json(Map.of("adminEmail", newEmail))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.tenantStatus").value("TRIAL"))
                 .andExpect(jsonPath("$.attempts").value(2))
                 .andExpect(jsonPath("$.adminEmail").value(newEmail));
+        inbox.accept(newEmail, PASSWORD);
         login(newEmail).andExpect(status().isOk());
 
         mockMvc.perform(post(provisioning + "/retry").header("Authorization", admin))
@@ -114,7 +115,7 @@ class TenantProvisioningIntegrationTest {
         return mockMvc.perform(post("/api/platform/tenants").header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("name", "Prov " + UUID.randomUUID(), "plan", "STARTER", "adminEmail", adminEmail,
-                        "adminFirstName", "Ada", "adminLastName", "Admin", "adminPassword", PASSWORD))));
+                        "adminFirstName", "Ada", "adminLastName", "Admin"))));
     }
 
     private ResultActions login(String email) throws Exception {

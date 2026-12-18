@@ -69,6 +69,11 @@ app:
     from: no-reply@hrcrm.local
     from-name: HR CRM
     login-url: http://localhost:5173      # public URL of the web app, used in emails
+  # Invitation links (Phase 2.1)
+  invitations:
+    expiry: 48h                # how long a link works
+    resend-cooldown: 1m        # least time between two sends of one invitation
+    max-sends: 5               # sends allowed for one invitation, the first included
   seed:
     demo-users: false
   bootstrap:

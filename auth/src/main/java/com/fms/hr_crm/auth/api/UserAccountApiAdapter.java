@@ -1,5 +1,8 @@
 package com.fms.hr_crm.auth.api;
 
+import com.fms.hr_crm.auth.invitation.InvitationService;
+import com.fms.hr_crm.common.api.auth.InviteUserRequest;
+import com.fms.hr_crm.common.api.auth.InviteUserResponse;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.auth.dto.RegisterRequest;
 import com.fms.hr_crm.auth.entity.UserStatus;
@@ -35,6 +38,7 @@ import java.util.stream.Collectors;
 public class UserAccountApiAdapter implements UserAccountApi {
 
     private final AuthService authService;
+    private final InvitationService invitationService;
     private final UserRepository userRepository;
     private final Validator validator;
 
@@ -58,6 +62,29 @@ public class UserAccountApiAdapter implements UserAccountApi {
         var caller = currentCallerEmail();
         log.debug("Module call: register {} as {} (by {})", request.email(), request.role(), caller);
         return new RegisterUserResponse(authService.register(registerRequest, caller).userId());
+    }
+
+    @Override
+    public InviteUserResponse inviteUser(InviteUserRequest request) {
+        validate(request);
+        var caller = currentCallerEmail();
+        log.debug("Module call: invite {} as {} (by {})", request.email(), request.role(), caller);
+        return invitationService.invite(request, caller);
+    }
+
+    @Override
+    public InviteUserResponse resendInvitation(java.util.UUID userId) {
+        return invitationService.resend(userId, currentCallerEmail());
+    }
+
+    @Override
+    public void acceptInvitationForSeed(java.util.UUID userId, String password) {
+        invitationService.acceptForSeed(userId, password);
+    }
+
+    @Override
+    public void revokeInvitation(java.util.UUID userId) {
+        invitationService.revoke(userId, currentCallerEmail());
     }
 
     @Override

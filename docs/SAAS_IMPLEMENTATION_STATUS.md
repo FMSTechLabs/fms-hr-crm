@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-18 (Phase 1, step 1.8). Full run: 358 tests, 0 failures, line coverage 81.5% (`./mvnw verify`).
+Last updated: 2026-12-18 (Phase 2, step 2.1). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -44,11 +44,25 @@ Last updated: 2026-12-18 (Phase 1, step 1.8). Full run: 358 tests, 0 failures, l
 | 1.8 | Records missing from the current tenant (including other tenants' ids) answer 404 instead of 400 (`ResourceNotFoundException`) | TESTED | `TenantIsolationIntegrationTest` |
 | 1.8 | Note: the session's tenant comes from the user's home tenant; choosing between memberships (switch tenant) is Phase 2 | NOT_STARTED | |
 
+## Phase 2 – User lifecycle and sessions
+
+| Step | Requirement | Status | Evidence / notes |
+|---|---|---|---|
+| 2.1 | Invitations replace temporary passwords (§4.3, D4): admin enters email and role; login created as INVITED (cannot sign in), pending membership, 256-bit random token, only its SHA-256 hash stored, 48 h expiry (`app.invitations.expiry`) | TESTED | `InvitationServiceTest`, `InvitationTokensTest`, `InvitationFlowIntegrationTest.anInvitedUserActivatesTheirAccountFromTheLink` |
+| 2.1 | Accept: token checked, user sets password, email marked verified, terms accepted (`terms_accepted_at`), login and membership ACTIVE, tenant profile ACTIVE, token used up, activation email | TESTED | `InvitationFlowIntegrationTest`, `InvitationAcceptedListenerTest`, `InvitationEmailComposerTest` |
+| 2.1 | Single use; expired, replaced and withdrawn links answer 410 with a clear message; two accepts at once: one wins (optimistic lock, 409) | TESTED | `InvitationFlowIntegrationTest`, `InvitationServiceTest` |
+| 2.1 | Resend (new link, old one dead, cooldown and send limit), revoke (pending user removed, address free again), duplicate invitation refused (409) | TESTED | `InvitationFlowIntegrationTest`, `UserManagementServiceTest` |
+| 2.1 | Licence check at invite time (pending invitations count) and permission check on the backend: tenant admins only invite tenant roles into their own tenant | TESTED | `UserManagementServiceTest.createUserStopsWhenLicenceLimitReached`, `AuthServiceRegisterTest`, `InvitationFlowIntegrationTest.anotherTenantsAdminCannotResendOrRevoke` |
+| 2.1 | First tenant admin (tenant creation) and extra tenant admins (platform) are invited; no password field anywhere; temporary-password email removed | TESTED | `TenantProvisioningIntegrationTest`, `InvitationFlowIntegrationTest.aPlatformAdminInvitesAnotherTenantAdmin`, `TenantProvisioningStepsTest` |
+| 2.1 | Web app: accept-invitation page (token kept after `#`, sent only in a request body), Invite User form, Invited status with Resend and Withdraw, no password fields in tenant creation | IMPLEMENTED | lint and production build pass; not clicked through in a browser |
+| 2.1 | Audit: invitations logged (who, whom, tenant); stored audit trail for tenant-side actions comes with the notification/audit work | IMPLEMENTED | log lines in `InvitationService` |
+| 2.1 | Rate limiting of the public accept/preview endpoints | NOT_STARTED | Phase 2.4 (Bucket4j); tokens are 256-bit so guessing is not practical |
+
 ## Later phases
 
 | Phase | Area | Status |
 |---|---|---|
-| 2 | Invitations, verification, password reset, lockout, sessions, roles and permissions | NOT_STARTED |
+| 2 | Verification, password reset, lockout, sessions, roles and permissions (2.2–2.7) | NOT_STARTED |
 | 3 | Public registration, onboarding, customer account area | NOT_STARTED |
 | 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | NOT_STARTED |
 | 5 | Notification module and outbox, CRM enhancements, Supabase file storage | NOT_STARTED |
@@ -58,5 +72,4 @@ Last updated: 2026-12-18 (Phase 1, step 1.8). Full run: 358 tests, 0 failures, l
 ## Known gaps still open
 
 - Refresh tokens are stored in plain text (Phase 2.4).
-- New users still receive a temporary password by email (Phase 2.1).
 - No login rate limiting or lockout (Phase 2.4).

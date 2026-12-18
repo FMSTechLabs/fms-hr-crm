@@ -35,7 +35,7 @@ class UserAccountApiAdapterTest {
     private final AuthService authService = mock(AuthService.class);
     private final com.fms.hr_crm.auth.repository.UserRepository userRepository =
             mock(com.fms.hr_crm.auth.repository.UserRepository.class);
-    private final UserAccountApiAdapter adapter = new UserAccountApiAdapter(authService, userRepository,
+    private final UserAccountApiAdapter adapter = new UserAccountApiAdapter(authService, mock(com.fms.hr_crm.auth.invitation.InvitationService.class), userRepository,
             Validation.buildDefaultValidatorFactory().getValidator());
 
     @Test

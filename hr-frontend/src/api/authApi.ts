@@ -30,6 +30,27 @@ export const login = async (username: string, password: string): Promise<LoginRe
   return data
 }
 
+export interface InvitationPreview {
+  email: string
+  firstName: string | null
+  lastName: string | null
+  /** The tenant's name; null for platform staff. */
+  workspaceName: string | null
+  role: string
+  expiresAt: string
+}
+
+/** What an invitation link is for. The token is sent in the body, never in a URL. */
+export const previewInvitation = async (token: string): Promise<InvitationPreview> => {
+  const { data } = await api.post<InvitationPreview>('/auth/invitations/preview', { token })
+  return data
+}
+
+/** Accepts an invitation: sets the password and records consent to the terms. Sign in afterwards. */
+export const acceptInvitation = async (token: string, password: string, acceptTerms: boolean): Promise<void> => {
+  await api.post('/auth/invitations/accept', { token, password, acceptTerms })
+}
+
 /** Logout — revokes the refresh token on the server and clears local tokens. */
 export const logout = async (): Promise<void> => {
   const refreshToken = localStorage.getItem('refreshToken')

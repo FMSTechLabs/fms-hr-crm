@@ -1,5 +1,6 @@
 package com.fms.hr_crm.auth.controller;
 
+import com.fms.hr_crm.support.InvitationInbox;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fms.hr_crm.support.PostgresTestContainer;
@@ -33,8 +34,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("pgtest")
-@Import(PostgresTestContainer.class)
+@Import({PostgresTestContainer.class, InvitationInbox.class})
 class SessionLifecycleIntegrationTest {
+
+    @Autowired InvitationInbox inbox;
 
     // Test-only seed credentials from DataInitializer
     private static final String OWNER_EMAIL = "owner@hrcrm.local";
@@ -57,9 +60,9 @@ class SessionLifecycleIntegrationTest {
         var created = mockMvc.perform(post("/api/platform/tenants").header("Authorization", ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("name", "Sessions " + suffix, "plan", "STARTER",
-                                "adminEmail", adminEmail, "adminFirstName", "Ada", "adminLastName", "Admin",
-                                "adminPassword", TEST_PASSWORD))))
+                                "adminEmail", adminEmail, "adminFirstName", "Ada", "adminLastName", "Admin"))))
                 .andExpect(status().isCreated());
+        inbox.accept(adminEmail, TEST_PASSWORD);
         tenantId = json(created).get("id").asText();
         mockMvc.perform(put("/api/platform/tenants/" + tenantId + "/activate").header("Authorization", ownerToken))
                 .andExpect(status().isOk());

@@ -35,12 +35,13 @@ class UserManagementServiceTest {
     }
 
     @Test
-    void createUserStoresTheAuthUserId() {
+    void createUserInvitesThePersonAndStoresTheAuthUserId() {
         var authId = UUID.randomUUID();
-        when(auth.createTenantUser(eq(tenant), any(), eq("Secret123!"))).thenReturn(authId);
+        when(auth.inviteTenantUser(eq(tenant), any())).thenReturn(authId);
         var response = service.createUser(tenant,
-                new CreateUserRequest("Ravi", "A", "ravi@x.local", "Secret123!", TenantUserRole.AGENT, null));
+                new CreateUserRequest("Ravi", "A", "ravi@x.local", TenantUserRole.AGENT, null));
         assertThat(response.authUserId()).isEqualTo(authId);
+        assertThat(response.status()).isEqualTo(UserStatus.INVITED);
         verify(guard).assertCanAdd(tenant, TenantUserRole.AGENT);
     }
 
@@ -48,33 +49,38 @@ class UserManagementServiceTest {
     void createUserStopsWhenLicenceLimitReached() {
         doThrow(new IllegalStateException("Licence limit reached")).when(guard).assertCanAdd(tenant, TenantUserRole.AGENT);
         assertThatThrownBy(() -> service.createUser(tenant,
-                new CreateUserRequest("Ravi", "A", "ravi@x.local", "Secret123!", TenantUserRole.AGENT, null)))
+                new CreateUserRequest("Ravi", "A", "ravi@x.local", TenantUserRole.AGENT, null)))
                 .isInstanceOf(IllegalStateException.class);
-        verify(auth, never()).createTenantUser(any(), any(), any());
+        verify(auth, never()).inviteTenantUser(any(), any());
         verify(repo, never()).save(any());
     }
 
     @Test
     void provisionExistingUserCreatesAdminProfile() {
         var authId = UUID.randomUUID();
-        service.provisionExistingUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN"));
+        service.provisionExistingUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN", true));
         var captor = ArgumentCaptor.forClass(TenantUser.class);
         verify(repo).save(captor.capture());
         assertThat(captor.getValue().getRole()).isEqualTo(TenantUserRole.ADMIN);
         assertThat(captor.getValue().getAuthUserId()).isEqualTo(authId);
+        assertThat(captor.getValue().getStatus()).isEqualTo(UserStatus.INVITED);
     }
 
     @Test
     void provisionExistingUserIsIdempotent() {
         var authId = UUID.randomUUID();
         when(repo.existsByAuthUserIdAndTenantId(authId, tenant)).thenReturn(true);
-        service.provisionExistingUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN"));
+        service.provisionExistingUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN", false));
         verify(repo, never()).save(any());
     }
 
     private TenantUser existing(UUID id) {
+        return existing(id, UserStatus.ACTIVE);
+    }
+
+    private TenantUser existing(UUID id, UserStatus status) {
         var user = TenantUser.builder().tenantId(tenant).authUserId(UUID.randomUUID()).firstName("Ravi").lastName("A")
-                .email("ravi@x.local").role(TenantUserRole.AGENT).status(UserStatus.ACTIVE).build();
+                .email("ravi@x.local").role(TenantUserRole.AGENT).status(status).build();
         user.setId(id);
         when(repo.findByIdAndTenantId(id, tenant)).thenReturn(Optional.of(user));
         return user;
@@ -121,5 +127,70 @@ class UserManagementServiceTest {
         service.updateUser(tenant, id, new UpdateUserRequest("Ravi", "B", null, UserStatus.ACTIVE, null));
 
         verify(auth, never()).syncLoginStatus(any(), any());
+    }
+
+    @Test
+    void resendInvitationAsksAuthForANewLink() {
+        var id = UUID.randomUUID();
+        var user = existing(id, UserStatus.INVITED);
+        service.resendInvitation(tenant, id);
+        verify(auth).resendInvitation(user);
+    }
+
+    @Test
+    void resendIsRefusedOnceTheInvitationIsAccepted() {
+        var id = UUID.randomUUID();
+        existing(id);
+        assertThatThrownBy(() -> service.resendInvitation(tenant, id)).isInstanceOf(IllegalStateException.class);
+        verify(auth, never()).resendInvitation(any());
+    }
+
+    @Test
+    void revokeInvitationRemovesTheLoginThenTheProfile() {
+        var id = UUID.randomUUID();
+        var user = existing(id, UserStatus.INVITED);
+        service.revokeInvitation(tenant, id);
+        InOrder order = inOrder(auth, repo);
+        order.verify(auth).revokeInvitation(user);
+        order.verify(repo).delete(user);
+    }
+
+    @Test
+    void deletingAnInvitedUserRevokesTheInvitation() {
+        var id = UUID.randomUUID();
+        var user = existing(id, UserStatus.INVITED);
+        service.deleteUser(tenant, id);
+        verify(auth).revokeInvitation(user);
+        verify(auth, never()).syncLoginStatus(any(), any());
+        verify(repo).delete(user);
+    }
+
+    @Test
+    void theStatusOfAnInvitedUserCannotBeSetByHand() {
+        var id = UUID.randomUUID();
+        existing(id, UserStatus.INVITED);
+        assertThatThrownBy(() -> service.updateUser(tenant, id,
+                new UpdateUserRequest(null, null, null, UserStatus.ACTIVE, null)))
+                .isInstanceOf(IllegalStateException.class);
+        verify(auth, never()).syncLoginStatus(any(), any());
+    }
+
+    @Test
+    void activateInvitedUserMarksTheProfileActive() {
+        var authId = UUID.randomUUID();
+        var user = TenantUser.builder().tenantId(tenant).authUserId(authId).email("ravi@x.local")
+                .role(TenantUserRole.AGENT).status(UserStatus.INVITED).build();
+        when(repo.findByAuthUserIdAndTenantId(authId, tenant)).thenReturn(Optional.of(user));
+        service.activateInvitedUser(tenant, authId);
+        assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        verify(repo).save(user);
+    }
+
+    @Test
+    void activateInvitedUserIgnoresUnknownOrActiveProfiles() {
+        var authId = UUID.randomUUID();
+        when(repo.findByAuthUserIdAndTenantId(authId, tenant)).thenReturn(Optional.empty());
+        service.activateInvitedUser(tenant, authId);
+        verify(repo, never()).save(any());
     }
 }

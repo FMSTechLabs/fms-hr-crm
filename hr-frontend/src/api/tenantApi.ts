@@ -9,7 +9,7 @@ export type AppointmentStatus  = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_S
 export type DealStatus         = 'OPEN' | 'UNDER_CONTRACT' | 'CLOSED_WON' | 'CLOSED_LOST'
 export type TaskStatus         = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'
 export type TenantUserRole     = 'ADMIN' | 'AGENT' | 'VIEWER'
-export type UserStatus         = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+export type UserStatus         = 'INVITED' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
 
 // ── Response Types ─────────────────────────────────────────────────────────────
 
@@ -356,7 +356,7 @@ export const getUsers = async (): Promise<UserResponse[]> => {
 }
 
 export const createUser = async (request: {
-  firstName: string; lastName: string; email: string; password: string; role: TenantUserRole; teamId?: string
+  firstName: string; lastName: string; email: string; role: TenantUserRole; teamId?: string
 }): Promise<UserResponse> => {
   const { data } = await api.post<UserResponse>('/api/tenant/admin/users', request)
   return data
@@ -371,6 +371,16 @@ export const updateUser = async (id: string, request: Partial<{
 
 export const deleteUser = async (id: string): Promise<void> => {
   await api.delete(`/api/tenant/admin/users/${id}`)
+}
+
+/** Emails a new invitation link to a user who has not accepted yet; the old link stops working. */
+export const resendInvitation = async (id: string): Promise<void> => {
+  await api.post(`/api/tenant/admin/users/${id}/invitation/resend`)
+}
+
+/** Withdraws the invitation of a user who has not accepted yet, and removes them. */
+export const revokeInvitation = async (id: string): Promise<void> => {
+  await api.delete(`/api/tenant/admin/users/${id}/invitation`)
 }
 
 // ── Admin: Teams ──────────────────────────────────────────────────────────────

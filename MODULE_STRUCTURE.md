@@ -10,7 +10,7 @@ HTTP between modules. The React/Vite frontend (`hr-frontend`) calls the app dire
 | Module | Package | Owns | Schema |
 |---|---|---|---|
 | `common` | `com.fms.hr_crm.common` | Shared `UserRole` / `UserType`, the interfaces modules call each other through (`common.api`), `SchemaAwareLiquibaseFactory`, `SecurityChainOrder` | — |
-| `auth` | `com.fms.hr_crm.auth` | Sign-in, JWT issuance, refresh tokens, users, welcome emails. URLs `/auth/**` | `auth` |
+| `auth` | `com.fms.hr_crm.auth` | Sign-in, JWT issuance, refresh tokens, users, invitations and their emails. URLs `/auth/**` | `auth` |
 | `platform` | `com.fms.hr_crm.platform` | Tenants, subscriptions, licences, support tools, audit log. URLs `/api/platform/**` | `platform` |
 | `tenant` | `com.fms.hr_crm.tenant` | The tenant CRM (users, teams, leads, clients, properties, deals, tasks...) and the AI Calling Centre. URLs `/api/tenant/**` | `tenant` |
 | `app` | `com.fms.hr_crm` | `HrCrmApplication` (the only `main`), all `application-*.yaml`, CORS, the fallback security chain, and every `@SpringBootTest` | — |

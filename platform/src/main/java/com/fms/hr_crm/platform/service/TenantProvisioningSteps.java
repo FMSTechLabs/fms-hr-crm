@@ -27,31 +27,25 @@ public class TenantProvisioningSteps {
     private final TenantUserProvisionService tenantUserProvisionService;
     private final ApplicationEventPublisher publisher;
 
-    /**
-     * Runs one step.
-     *
-     * @param adminPassword the first admin's password; only {@link ProvisioningStep#CREATE_ADMIN_LOGIN} needs it
-     */
-    public void execute(ProvisioningStep step, TenantProvisioningRun run, Tenant tenant, String adminPassword) {
+    /** Runs one step. */
+    public void execute(ProvisioningStep step, TenantProvisioningRun run, Tenant tenant) {
         log.info("Provisioning tenant {}: {}", tenant.getId(), step);
         switch (step) {
             case CREATE_SCHEMA -> tenantSchemaService.createSchema(tenant.getId());
-            case CREATE_ADMIN_LOGIN -> createAdminLogin(run, tenant, adminPassword);
+            case CREATE_ADMIN_LOGIN -> inviteAdmin(run, tenant);
             case CREATE_ADMIN_PROFILE -> tenantUserProvisionService.createAdminProfile(tenant.getId(),
                     run.getAdminUserId(), run.getAdminEmail(), run.getAdminFirstName(), run.getAdminLastName());
             case ACTIVATE -> activate(run, tenant);
         }
     }
 
-    private void createAdminLogin(TenantProvisioningRun run, Tenant tenant, String adminPassword) {
+    /** Creates the first admin's login as an invitation: they choose their own password from the emailed link. */
+    private void inviteAdmin(TenantProvisioningRun run, Tenant tenant) {
         if (run.getAdminUserId() != null) {
             return;
         }
-        if (adminPassword == null || adminPassword.isBlank()) {
-            throw new IllegalArgumentException("The first admin's password is needed to create their login");
-        }
-        var userId = authProvisionService.createFirstAdmin(tenant.getId(), tenant.getName(), run.getAdminEmail(),
-                adminPassword, run.getAdminFirstName(), run.getAdminLastName());
+        var userId = authProvisionService.inviteFirstAdmin(tenant.getId(), run.getAdminEmail(),
+                run.getAdminFirstName(), run.getAdminLastName());
         if (userId == null) {
             throw new IllegalStateException("Auth did not return the new admin's user id");
         }

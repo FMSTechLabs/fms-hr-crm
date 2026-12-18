@@ -1,8 +1,9 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Sidebar from './components/Sidebar'
 import LoginPage from './pages/LoginPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
+import AcceptInvitationPage from './pages/AcceptInvitationPage'
 
 // Platform pages
 import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
@@ -32,6 +33,12 @@ import CallDetailsPage    from './pages/tenant/voice/CallDetailsPage'
 
 function AppRoutes() {
   const { user, loading } = useAuth()
+  const { pathname } = useLocation()
+
+  // opened from an invitation email, whether or not someone is signed in on this browser
+  if (pathname === '/accept-invitation') {
+    return <AcceptInvitationPage />
+  }
 
   if (loading) {
     return (

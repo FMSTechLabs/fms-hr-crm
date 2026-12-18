@@ -75,6 +75,20 @@ public class AdminController {
         userManagementService.deleteUser(currentTenantUser.getTenantId(), userId);
     }
 
+    @PostMapping("/users/{userId}/invitation/resend")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resendInvitation(@AuthenticationPrincipal TenantUser currentTenantUser,
+                                 @PathVariable UUID userId) {
+        userManagementService.resendInvitation(currentTenantUser.getTenantId(), userId);
+    }
+
+    @DeleteMapping("/users/{userId}/invitation")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeInvitation(@AuthenticationPrincipal TenantUser currentTenantUser,
+                                 @PathVariable UUID userId) {
+        userManagementService.revokeInvitation(currentTenantUser.getTenantId(), userId);
+    }
+
     // ── Teams ──────────────────────────────────────────────────────────────────
 
     @GetMapping("/teams")

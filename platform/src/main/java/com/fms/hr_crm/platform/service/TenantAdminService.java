@@ -29,31 +29,13 @@ public class TenantAdminService {
     private final ApplicationEventPublisher publisher;
 
     /**
-     * Provisions the very first TENANT_ADMIN when the tenant is created.
-     * Called internally by {@link TenantService} during tenant creation.
-     */
-    @Transactional
-    public void createFirstAdmin(UUID tenantId, String tenantName,
-                                  String email, String password,
-                                  String firstName, String lastName,
-                                  String actor) {
-        var request = new TenantAdminRequest(email, firstName, lastName, password);
-        var adminUserId = authProvisionService.createTenantAdmin(tenantId, request);
-        tenantUserProvisionService.provisionAdminProfile(tenantId, adminUserId, email, firstName, lastName);
-        log.info("First TENANT_ADMIN {} created for tenant {}", email, tenantId);
-        publisher.publishEvent(new PlatformAuditEvent(this, tenantId, actor,
-                AuditAction.FIRST_ADMIN_CREATED,
-                "First admin " + email + " provisioned for tenant '" + tenantName + "'"));
-    }
-
-    /**
-     * Provisions an additional TENANT_ADMIN for an existing tenant.
+     * Invites an additional TENANT_ADMIN to an existing tenant; they activate their login from the email.
      * Increments the denormalised user count on the tenant.
      */
     @Transactional
     public void provisionAdmin(UUID tenantId, TenantAdminRequest request, String actor) {
         var tenant = tenantHelper.findOrThrow(tenantId);
-        var adminUserId = authProvisionService.createTenantAdmin(tenantId, request);
+        var adminUserId = authProvisionService.inviteTenantAdmin(tenantId, request);
         tenantUserProvisionService.provisionAdminProfile(tenantId, adminUserId,
                 request.email(), request.firstName(), request.lastName());
 
@@ -63,7 +45,7 @@ public class TenantAdminService {
         log.info("Admin {} provisioned for tenant {}", request.email(), tenantId);
         publisher.publishEvent(new PlatformAuditEvent(this, tenantId, actor,
                 AuditAction.ADMIN_PROVISIONED,
-                "Admin " + request.email() + " added to tenant '" + tenant.getName() + "'"));
+                "Admin " + request.email() + " invited to tenant '" + tenant.getName() + "'"));
     }
 
     /**

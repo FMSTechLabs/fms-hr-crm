@@ -9,40 +9,34 @@ import com.fms.hr_crm.auth.entity.UserSession;
 import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
-import com.fms.hr_crm.auth.event.UserCreatedEvent;
 import com.fms.hr_crm.auth.repository.RefreshTokenRepository;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fms.hr_crm.common.model.UserRole;
-import org.springframework.security.access.AccessDeniedException;
 
 import java.time.LocalDateTime;
-import java.util.EnumSet;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 @Service
 @Slf4j
 public class AuthService {
 
-    private static final Set<UserRole> TENANT_ROLES =
-            EnumSet.of(UserRole.TENANT_ADMIN, UserRole.TENANT_AGENT, UserRole.TENANT_VIEWER);
+    private static final String NOT_ACCEPTED_YET =
+            "This user has not accepted their invitation yet: resend or revoke the invitation instead";
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtService jwtService;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final TenantDirectoryApi tenantDirectoryApi;
-    private final ApplicationEventPublisher eventPublisher;
+    private final UserAdministrationPolicy policy;
     private final MembershipService membershipService;
     private final SessionService sessionService;
     private final SessionAccessCache accessCache;
@@ -55,7 +49,7 @@ public class AuthService {
             JwtService jwtService,
             org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
             TenantDirectoryApi tenantDirectoryApi,
-            ApplicationEventPublisher eventPublisher,
+            UserAdministrationPolicy policy,
             MembershipService membershipService,
             SessionService sessionService,
             SessionAccessCache accessCache,
@@ -66,7 +60,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.tenantDirectoryApi = tenantDirectoryApi;
-        this.eventPublisher = eventPublisher;
+        this.policy = policy;
         this.membershipService = membershipService;
         this.sessionService = sessionService;
         this.accessCache = accessCache;
@@ -86,6 +80,9 @@ public class AuthService {
         var user = findUserByEmail(request.username())
                 .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
+        if (user.getStatus() == UserStatus.INVITED) {
+            throw new DisabledException("Accept your invitation from the email to activate your account first");
+        }
         if (user.getStatus() == UserStatus.SUSPENDED) {
             log.warn("Login attempt for suspended account: {}", request.username());
             throw new DisabledException("Account is suspended");
@@ -190,7 +187,7 @@ public class AuthService {
      */
     @Transactional
     public RegisterResponse register(RegisterRequest request, String callerEmail) {
-        assertCallerMayRegister(request, callerEmail);
+        policy.assertMayCreate(callerEmail, request.userType(), request.role(), request.tenantId());
         if (userRepository.existsByNormalizedEmail(User.normalizeEmail(request.email()))) {
             throw new IllegalArgumentException("Email already registered");
         }
@@ -209,28 +206,7 @@ public class AuthService {
         var saved = userRepository.save(user);
         membershipService.ensureForUser(saved);
         log.info("Registered {} as {} / {} (by {})", request.email(), request.userType(), request.role(), callerEmail);
-        eventPublisher.publishEvent(new UserCreatedEvent(
-                saved.getEmail(), saved.getFirstName(), saved.getLastName(), saved.getRole(), saved.getUserType(),
-                request.tenantName(), request.password(), saved.isMustChangePassword(), callerEmail));
         return new RegisterResponse(saved.getId());
-    }
-
-    private void assertCallerMayRegister(RegisterRequest request, String callerEmail) {
-        var caller = findUserByEmail(callerEmail)
-                .orElseThrow(() -> new AccessDeniedException("Unknown caller"));
-        if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
-            return;
-        }
-        boolean tenantAdminInOwnTenant = caller.getRole() == UserRole.TENANT_ADMIN
-                && request.userType() == UserType.TENANT
-                && TENANT_ROLES.contains(request.role())
-                && caller.getTenantId() != null
-                && caller.getTenantId().equals(request.tenantId());
-        if (!tenantAdminInOwnTenant) {
-            log.warn("Register refused: {} ({}) tried to create {} / {} in tenant {}",
-                    callerEmail, caller.getRole(), request.userType(), request.role(), request.tenantId());
-            throw new AccessDeniedException("You may only create users in your own tenant");
-        }
     }
 
     @Transactional
@@ -278,6 +254,9 @@ public class AuthService {
         if (user.getStatus() == UserStatus.ACTIVE) {
             throw new IllegalStateException("User is already active");
         }
+        if (user.getStatus() == UserStatus.INVITED) {
+            throw new IllegalStateException(NOT_ACCEPTED_YET);
+        }
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
         membershipService.setStatus(user, MembershipStatus.ACTIVE);
@@ -294,7 +273,10 @@ public class AuthService {
     public void setUserStatus(UUID userId, UserStatus status, String callerEmail) {
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
-        assertCallerMayManage(user, callerEmail);
+        policy.assertMayManage(callerEmail, user);
+        if (status == UserStatus.INVITED || user.getStatus() == UserStatus.INVITED) {
+            throw new IllegalStateException(NOT_ACCEPTED_YET);
+        }
         if (user.getStatus() == status) {
             log.debug("User {} already {}", user.getEmail(), status);
             return;
@@ -307,25 +289,6 @@ public class AuthService {
             sessionService.revokeAll(user.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
         }
         log.info("User {} set to {} (by {})", user.getEmail(), status, callerEmail);
-    }
-
-    private void assertCallerMayManage(User target, String callerEmail) {
-        var caller = findUserByEmail(callerEmail)
-                .orElseThrow(() -> new AccessDeniedException("Unknown caller"));
-        if (caller.getId() != null && caller.getId().equals(target.getId())) {
-            throw new AccessDeniedException("You can't change the status of your own account");
-        }
-        if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
-            return;
-        }
-        boolean tenantAdminInOwnTenant = caller.getRole() == UserRole.TENANT_ADMIN
-                && target.getUserType() == UserType.TENANT
-                && caller.getTenantId() != null
-                && caller.getTenantId().equals(target.getTenantId());
-        if (!tenantAdminInOwnTenant) {
-            log.warn("Status change refused: {} ({}) tried to change {}", callerEmail, caller.getRole(), target.getEmail());
-            throw new AccessDeniedException("You may only manage users in your own tenant");
-        }
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

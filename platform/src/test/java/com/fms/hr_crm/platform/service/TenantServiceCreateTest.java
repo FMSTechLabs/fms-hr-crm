@@ -28,13 +28,13 @@ class TenantServiceCreateTest {
 
     @Test
     void createTenantRegistersThenProvisionsWithTheAdminPassword() {
-        var request = new CreateTenantRequest("Acme", TenantPlan.STARTER, "admin@acme.local", "Asha", "A", "Password1!");
+        var request = new CreateTenantRequest("Acme", TenantPlan.STARTER, "admin@acme.local", "Asha", "A");
         var tenant = new Tenant();
         tenant.setId(UUID.randomUUID());
         tenant.setName("Acme");
         when(provisioning.register(request)).thenReturn(tenant);
-        when(provisioning.provision(tenant.getId(), "Password1!")).thenReturn(new ProvisioningStatusResponse(
-                tenant.getId(), "SUCCEEDED", "TRIAL", 1, null, null, "admin@acme.local", false, null, null, List.of()));
+        when(provisioning.provision(tenant.getId())).thenReturn(new ProvisioningStatusResponse(
+                tenant.getId(), "SUCCEEDED", "TRIAL", 1, null, null, "admin@acme.local", null, null, List.of()));
         when(helper.findOrThrow(tenant.getId())).thenReturn(tenant);
 
         service.createTenant(request, "owner@x.local");
@@ -42,7 +42,7 @@ class TenantServiceCreateTest {
         var order = inOrder(validator, provisioning, mapper);
         order.verify(validator).validateUniqueName("Acme");
         order.verify(provisioning).register(request);
-        order.verify(provisioning).provision(tenant.getId(), "Password1!");
+        order.verify(provisioning).provision(tenant.getId());
         order.verify(mapper).toResponse(any(Tenant.class));
     }
 }

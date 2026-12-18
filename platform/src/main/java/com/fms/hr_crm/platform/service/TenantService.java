@@ -70,7 +70,7 @@ public class TenantService {
                 AuditAction.TENANT_CREATED,
                 "Tenant '" + tenant.getName() + "' created (plan=" + tenant.getPlan() + ")"));
 
-        var provisioning = tenantProvisioningService.provision(tenant.getId(), request.adminPassword());
+        var provisioning = tenantProvisioningService.provision(tenant.getId());
         if (provisioning.failedStep() != null) {
             log.warn("Tenant {} created but provisioning failed at {}", tenant.getId(), provisioning.failedStep());
         }

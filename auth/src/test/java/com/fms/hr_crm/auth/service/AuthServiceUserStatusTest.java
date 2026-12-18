@@ -13,7 +13,6 @@ import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import com.fms.hr_crm.common.model.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,7 +43,7 @@ class AuthServiceUserStatusTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, refreshTokenRepository, mock(JwtService.class),
-                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), mock(ApplicationEventPublisher.class), membershipService, sessionService, accessCache, 7, true);
+                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), new UserAdministrationPolicy(userRepository), membershipService, sessionService, accessCache, 7, true);
     }
 
     private User user(String email, UserRole role, UserType type, UUID tenantId) {

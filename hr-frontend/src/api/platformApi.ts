@@ -25,7 +25,6 @@ export interface CreateTenantRequest {
   adminEmail: string
   adminFirstName: string
   adminLastName: string
-  adminPassword: string
 }
 
 export interface PageResponse<T> {
@@ -124,16 +123,14 @@ export interface ProvisioningStatus {
   failedStep?: string
   lastError?: string
   adminEmail: string
-  /** The first admin's login is not created yet, so a retry must send their password (it is never stored). */
-  needsAdminPassword: boolean
   startedAt: string
   completedAt?: string
   steps: ProvisioningStep[]
 }
 
 export interface RetryProvisioningRequest {
+  /** Replaces the first admin's email, while they have not been invited yet. */
   adminEmail?: string
-  adminPassword?: string
 }
 
 export const getProvisioning = async (id: string): Promise<ProvisioningStatus> => {

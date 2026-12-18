@@ -95,7 +95,7 @@ public class TenantProvisioningService {
      *
      * @return the tenant's provisioning state afterwards
      */
-    public ProvisioningStatusResponse provision(UUID tenantId, String adminPassword) {
+    public ProvisioningStatusResponse provision(UUID tenantId) {
         var runId = newTransaction.execute(status -> {
             var run = findRun(tenantId);
             run.setStatus(ProvisioningRunStatus.IN_PROGRESS);
@@ -108,7 +108,7 @@ public class TenantProvisioningService {
                 continue;
             }
             try {
-                runStep(tenantId, runId, step, adminPassword);
+                runStep(tenantId, runId, step);
             } catch (RuntimeException e) {
                 recordFailure(tenantId, step, e);
                 return status(tenantId);
@@ -123,20 +123,13 @@ public class TenantProvisioningService {
      * succeeded.
      */
     public ProvisioningStatusResponse retry(UUID tenantId, RetryProvisioningRequest request, String actor) {
-        var adminPassword = request == null ? null : request.adminPassword();
         var adminEmail = request == null ? null : request.adminEmail();
         newTransaction.executeWithoutResult(status -> {
             var run = findRun(tenantId);
             requireRetryable(run);
-            if (run.getAdminUserId() == null) {
-                if (adminPassword == null || adminPassword.isBlank()) {
-                    throw new IllegalArgumentException(
-                            "adminPassword is required: the first admin's login has not been created yet");
-                }
-                if (adminEmail != null && !adminEmail.isBlank()) {
-                    run.setAdminEmail(adminEmail);
-                    tenantHelper.findOrThrow(tenantId).setAdminEmail(adminEmail);
-                }
+            if (run.getAdminUserId() == null && adminEmail != null && !adminEmail.isBlank()) {
+                run.setAdminEmail(adminEmail);
+                tenantHelper.findOrThrow(tenantId).setAdminEmail(adminEmail);
             }
             var tenant = tenantHelper.findOrThrow(tenantId);
             tenant.setStatus(TenantStatus.PROVISIONING);
@@ -148,7 +141,7 @@ public class TenantProvisioningService {
         log.info("Retrying provisioning of tenant {} — actor={}", tenantId, actor);
         publisher.publishEvent(new PlatformAuditEvent(this, tenantId, actor, AuditAction.TENANT_PROVISIONING_RETRIED,
                 "Provisioning retried"));
-        return provision(tenantId, adminPassword);
+        return provision(tenantId);
     }
 
     /**
@@ -199,16 +192,16 @@ public class TenantProvisioningService {
                 .toList();
         return new ProvisioningStatusResponse(tenantId, run.getStatus().name(), tenant.getStatus().name(),
                 run.getAttempts(), run.getFailedStep() == null ? null : run.getFailedStep().name(), run.getLastError(),
-                run.getAdminEmail(), run.getAdminUserId() == null, run.getStartedAt(), run.getCompletedAt(), stepViews);
+                run.getAdminEmail(), run.getStartedAt(), run.getCompletedAt(), stepViews);
     }
 
     // ── internals ───────────────────────────────────────────────────────────
 
-    private void runStep(UUID tenantId, UUID runId, ProvisioningStep step, String adminPassword) {
+    private void runStep(UUID tenantId, UUID runId, ProvisioningStep step) {
         newTransaction.executeWithoutResult(status -> {
             var run = runRepository.findById(runId).orElseThrow();
             var tenant = tenantHelper.findOrThrow(tenantId);
-            steps.execute(step, run, tenant, adminPassword);
+            steps.execute(step, run, tenant);
             stepRepository.save(new TenantProvisioningStepRecord(runId, step));
         });
     }

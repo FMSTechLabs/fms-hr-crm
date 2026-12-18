@@ -1,11 +1,13 @@
 package com.fms.hr_crm.tenant.controller;
 
+import com.fms.hr_crm.support.InvitationInbox;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,7 +28,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("h2")
+@Import(InvitationInbox.class)
 class TenantUserLoginLifecycleIntegrationTest {
+
+    @Autowired InvitationInbox inbox;
 
     // Test-only seed credentials from DataInitializer (h2 profile)
     private static final String OWNER_EMAIL = "owner@hrcrm.local";
@@ -49,16 +54,18 @@ class TenantUserLoginLifecycleIntegrationTest {
         mockMvc.perform(post("/api/platform/tenants").header("Authorization", ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("name", "Lifecycle " + suffix, "plan", "PROFESSIONAL", "adminEmail", adminEmail,
-                                "adminFirstName", "Ada", "adminLastName", "Admin", "adminPassword", TEST_PASSWORD))))
+                                "adminFirstName", "Ada", "adminLastName", "Admin"))))
                 .andExpect(status().isCreated());
+        inbox.accept(adminEmail, TEST_PASSWORD);
         adminToken = token(login(adminEmail, TEST_PASSWORD).andExpect(status().isOk()));
         var created = mockMvc.perform(post("/api/tenant/admin/users").header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("firstName", "Ravi", "lastName", "Agent", "email", agentEmail,
-                                "password", TEST_PASSWORD, "role", "AGENT"))))
+                                "role", "AGENT"))))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         agentId = objectMapper.readTree(created).get("id").asText();
+        inbox.accept(agentEmail, TEST_PASSWORD);
     }
 
     @Test

@@ -9,7 +9,6 @@ import java.util.UUID;
  *
  * @param status          IN_PROGRESS, SUCCEEDED or FAILED
  * @param steps           every step in order, with whether and when it completed
- * @param needsAdminPassword whether a retry must supply the first admin's password (their login is not created yet)
  */
 public record ProvisioningStatusResponse(
         UUID tenantId,
@@ -19,7 +18,6 @@ public record ProvisioningStatusResponse(
         String failedStep,
         String lastError,
         String adminEmail,
-        boolean needsAdminPassword,
         LocalDateTime startedAt,
         LocalDateTime completedAt,
         List<Step> steps

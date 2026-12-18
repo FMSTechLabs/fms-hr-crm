@@ -1,0 +1,74 @@
+package com.fms.hr_crm.auth.service;
+
+import com.fms.hr_crm.auth.entity.User;
+import com.fms.hr_crm.auth.entity.UserType;
+import com.fms.hr_crm.auth.repository.UserRepository;
+import com.fms.hr_crm.common.model.UserRole;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Component;
+
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Who may create and manage whom. A PLATFORM_ADMIN may create and manage any user; a TENANT_ADMIN only tenant users
+ * of their own tenant, and never platform staff. Enforced here, on the backend, whatever the web app shows.
+ */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class UserAdministrationPolicy {
+
+    private static final Set<UserRole> TENANT_ROLES =
+            EnumSet.of(UserRole.TENANT_ADMIN, UserRole.TENANT_AGENT, UserRole.TENANT_VIEWER);
+
+    private final UserRepository userRepository;
+
+    /** Throws {@link AccessDeniedException} unless the caller may create a user of this type and role in the tenant. */
+    public void assertMayCreate(String callerEmail, UserType userType, UserRole role, UUID tenantId) {
+        var caller = caller(callerEmail);
+        if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
+            return;
+        }
+        boolean tenantAdminInOwnTenant = caller.getRole() == UserRole.TENANT_ADMIN
+                && userType == UserType.TENANT
+                && TENANT_ROLES.contains(role)
+                && caller.getTenantId() != null
+                && caller.getTenantId().equals(tenantId);
+        if (!tenantAdminInOwnTenant) {
+            log.warn("User creation refused: {} ({}) tried to create {} / {} in tenant {}",
+                    callerEmail, caller.getRole(), userType, role, tenantId);
+            throw new AccessDeniedException("You may only create users in your own tenant");
+        }
+    }
+
+    /** Throws {@link AccessDeniedException} unless the caller may manage this user (never their own account). */
+    public void assertMayManage(String callerEmail, User target) {
+        var caller = caller(callerEmail);
+        if (caller.getId() != null && caller.getId().equals(target.getId())) {
+            throw new AccessDeniedException("You can't change the status of your own account");
+        }
+        if (caller.getRole() == UserRole.PLATFORM_ADMIN) {
+            return;
+        }
+        boolean tenantAdminInOwnTenant = caller.getRole() == UserRole.TENANT_ADMIN
+                && target.getUserType() == UserType.TENANT
+                && caller.getTenantId() != null
+                && caller.getTenantId().equals(target.getTenantId());
+        if (!tenantAdminInOwnTenant) {
+            log.warn("User change refused: {} ({}) tried to change {}", callerEmail, caller.getRole(), target.getEmail());
+            throw new AccessDeniedException("You may only manage users in your own tenant");
+        }
+    }
+
+    private User caller(String callerEmail) {
+        if (callerEmail == null) {
+            throw new AccessDeniedException("Unknown caller");
+        }
+        return userRepository.findByNormalizedEmail(User.normalizeEmail(callerEmail))
+                .orElseThrow(() -> new AccessDeniedException("Unknown caller"));
+    }
+}

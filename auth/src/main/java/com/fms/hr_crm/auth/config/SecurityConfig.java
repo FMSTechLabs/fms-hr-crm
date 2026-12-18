@@ -38,7 +38,8 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/auth/login", "/auth/refresh", "/auth/validate", "/auth/logout").permitAll()
+                .requestMatchers("/auth/login", "/auth/refresh", "/auth/validate", "/auth/logout",
+                        "/auth/invitations/preview", "/auth/invitations/accept").permitAll()
                 // Only admins may create users; AuthService also checks tenant admins stay inside their tenant
                 .requestMatchers("/auth/register").hasAnyRole("PLATFORM_ADMIN", "TENANT_ADMIN")
                 .anyRequest().authenticated()

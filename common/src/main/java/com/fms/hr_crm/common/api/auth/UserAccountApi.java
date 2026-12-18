@@ -7,8 +7,26 @@ package com.fms.hr_crm.common.api.auth;
  */
 public interface UserAccountApi {
 
-    /** Creates a login and sends the welcome email after commit; returns the new auth user id. */
+    /** Creates a login with a known password (seed data only; sends no email); returns the new auth user id. */
     RegisterUserResponse registerUser(RegisterUserRequest request);
+
+    /**
+     * Creates a login that cannot sign in yet and, after commit, emails an invitation link to activate it.
+     * Refused if the email already has a login (409 when that login is still invited: resend instead).
+     */
+    InviteUserResponse inviteUser(InviteUserRequest request);
+
+    /** Sends a new invitation link to a login that has not accepted yet; the previous link stops working. */
+    InviteUserResponse resendInvitation(java.util.UUID userId);
+
+    /**
+     * Accepts a pending invitation with a known password, for seed data only (the local demo tenant). Real users
+     * accept through the emailed link.
+     */
+    void acceptInvitationForSeed(java.util.UUID userId, String password);
+
+    /** Withdraws the invitation of a login that has not accepted yet and removes that login. */
+    void revokeInvitation(java.util.UUID userId);
 
     /** The auth user id of the login with this email, if there is one. */
     java.util.Optional<java.util.UUID> findUserIdByEmail(String email);

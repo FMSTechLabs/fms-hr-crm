@@ -1,0 +1,249 @@
+package com.fms.hr_crm.auth.invitation;
+
+import com.fms.hr_crm.auth.access.SessionAccessCache;
+import com.fms.hr_crm.auth.dto.InvitationPreviewResponse;
+import com.fms.hr_crm.auth.entity.InvitationStatus;
+import com.fms.hr_crm.auth.entity.MembershipStatus;
+import com.fms.hr_crm.auth.entity.User;
+import com.fms.hr_crm.auth.entity.UserInvitation;
+import com.fms.hr_crm.auth.entity.UserStatus;
+import com.fms.hr_crm.auth.entity.UserType;
+import com.fms.hr_crm.auth.repository.TenantMembershipRepository;
+import com.fms.hr_crm.auth.repository.UserInvitationRepository;
+import com.fms.hr_crm.auth.repository.UserRepository;
+import com.fms.hr_crm.auth.service.MembershipService;
+import com.fms.hr_crm.auth.service.UserAdministrationPolicy;
+import com.fms.hr_crm.common.api.auth.InvitationAcceptedEvent;
+import com.fms.hr_crm.common.api.auth.InviteUserRequest;
+import com.fms.hr_crm.common.api.auth.InviteUserResponse;
+import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
+import com.fms.hr_crm.common.model.UserRole;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+/**
+ * Invitation-based onboarding (SaaS Phase 2.1). An admin invites someone by email and role; they get a single-use
+ * link, set their own password and accept the terms, and only then can sign in. No password is ever emailed.
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class InvitationService {
+
+    private final UserRepository userRepository;
+    private final UserInvitationRepository invitationRepository;
+    private final TenantMembershipRepository membershipRepository;
+    private final MembershipService membershipService;
+    private final UserAdministrationPolicy policy;
+    private final InvitationTokens tokens;
+    private final InvitationProperties properties;
+    private final PasswordEncoder passwordEncoder;
+    private final TenantDirectoryApi tenantDirectory;
+    private final SessionAccessCache accessCache;
+    private final ApplicationEventPublisher events;
+
+    /** Creates a login that cannot sign in yet, with an invitation; the email goes out after commit. */
+    @Transactional
+    public InviteUserResponse invite(InviteUserRequest request, String callerEmail) {
+        var role = UserRole.valueOf(request.role());
+        var userType = UserType.valueOf(request.userType());
+        if ((userType == UserType.TENANT) != (request.tenantId() != null)) {
+            throw new IllegalArgumentException("Tenant users need a tenant; platform staff must have none");
+        }
+        policy.assertMayCreate(callerEmail, userType, role, request.tenantId());
+        userRepository.findByNormalizedEmail(User.normalizeEmail(request.email())).ifPresent(existing -> {
+            throw new IllegalStateException(existing.getStatus() == UserStatus.INVITED
+                    ? request.email() + " has already been invited: resend the invitation instead"
+                    : "Email already registered");
+        });
+
+        var user = new User();
+        user.setEmail(request.email());
+        user.setFirstName(request.firstName());
+        user.setLastName(request.lastName());
+        user.setRole(role);
+        user.setUserType(userType);
+        user.setTenantId(request.tenantId());
+        user.setStatus(UserStatus.INVITED);
+        user.setPassword(passwordEncoder.encode(tokens.newToken()));   // unknown to anyone until they accept
+        user.setMustChangePassword(false);
+        var saved = userRepository.save(user);
+        membershipService.ensureForUser(saved);
+
+        var now = LocalDateTime.now();
+        var invitation = new UserInvitation();
+        invitation.setUserId(saved.getId());
+        invitation.setTenantId(saved.getTenantId());
+        invitation.setEmail(saved.getEmail());
+        invitation.setRole(role);
+        invitation.setInvitedBy(callerEmail);
+        var token = issueToken(invitation, now);
+        invitationRepository.save(invitation);
+
+        log.info("Invited {} as {} / {} to tenant {} (by {})", saved.getEmail(), userType, role,
+                saved.getTenantId(), callerEmail);
+        publishSent(saved, invitation, token);
+        return new InviteUserResponse(saved.getId(), invitation.getExpiresAt());
+    }
+
+    /** Sends a new link to an invited user; the previous link stops working. Limited by cooldown and send count. */
+    @Transactional
+    public InviteUserResponse resend(UUID userId, String callerEmail) {
+        var user = invitedUser(userId, callerEmail);
+        var invitation = pendingInvitationOf(user);
+        var now = LocalDateTime.now();
+        if (invitation.getLastSentAt().plus(properties.resendCooldown()).isAfter(now)) {
+            throw new IllegalStateException("The invitation was sent moments ago. Please wait a minute before resending.");
+        }
+        if (invitation.getSendCount() >= properties.maxSends()) {
+            throw new IllegalStateException("This invitation has been sent " + invitation.getSendCount()
+                    + " times. Revoke it and invite the person again if needed.");
+        }
+        var token = issueToken(invitation, now);
+        invitation.setSendCount(invitation.getSendCount() + 1);
+        invitationRepository.save(invitation);
+
+        log.info("Invitation of {} resent ({} sends, by {})", user.getEmail(), invitation.getSendCount(), callerEmail);
+        publishSent(user, invitation, token);
+        return new InviteUserResponse(user.getId(), invitation.getExpiresAt());
+    }
+
+    /** Withdraws an invitation that was not accepted and removes the login it created; the row stays for audit. */
+    @Transactional
+    public void revoke(UUID userId, String callerEmail) {
+        var user = invitedUser(userId, callerEmail);
+        invitationRepository.findFirstByUserIdAndStatus(userId, InvitationStatus.PENDING).ifPresent(invitation -> {
+            invitation.setStatus(InvitationStatus.REVOKED);
+            invitation.setRevokedAt(LocalDateTime.now());
+            invitationRepository.save(invitation);
+        });
+        membershipRepository.deleteAllByUserId(userId);
+        userRepository.delete(user);
+        accessCache.evictUser(userId);
+        log.info("Invitation of {} revoked and pending login removed (by {})", user.getEmail(), callerEmail);
+    }
+
+    /** What the accept page shows before the person sets a password. */
+    @Transactional(readOnly = true)
+    public InvitationPreviewResponse preview(String token) {
+        var invitation = usableInvitation(token);
+        var user = invitedUserOf(invitation);
+        return new InvitationPreviewResponse(user.getEmail(), user.getFirstName(), user.getLastName(),
+                workspaceName(user.getTenantId()), user.getRole().name(), invitation.getExpiresAt());
+    }
+
+    /** Sets the password, records consent, activates login and membership, and uses up the invitation. */
+    @Transactional
+    public void accept(String token, String password, boolean termsAccepted) {
+        if (!termsAccepted) {
+            throw new IllegalArgumentException("Please accept the terms of service and privacy policy");
+        }
+        var invitation = usableInvitation(token);
+        activate(invitation, invitedUserOf(invitation), password);
+    }
+
+    /** {@link #accept} without the emailed token, for seed data only (the local demo tenant). */
+    @Transactional
+    public void acceptForSeed(UUID userId, String password) {
+        var invitation = invitationRepository.findFirstByUserIdAndStatus(userId, InvitationStatus.PENDING)
+                .orElseThrow(() -> new IllegalStateException("No pending invitation for user " + userId));
+        activate(invitation, invitedUserOf(invitation), password);
+    }
+
+    private void activate(UserInvitation invitation, User user, String password) {
+        var now = LocalDateTime.now();
+        user.setPassword(passwordEncoder.encode(password));
+        user.setPasswordChangedAt(now);
+        user.setMustChangePassword(false);
+        user.setEmailVerified(true);           // they opened the link sent to this address
+        user.setTermsAcceptedAt(now);
+        user.setStatus(UserStatus.ACTIVE);
+        userRepository.save(user);
+        membershipService.setStatus(user, MembershipStatus.ACTIVE);
+
+        invitation.setStatus(InvitationStatus.ACCEPTED);
+        invitation.setAcceptedAt(now);
+        invitationRepository.save(invitation);
+        accessCache.evictUser(user.getId());
+
+        log.info("Invitation accepted: {} is now active in tenant {}", user.getEmail(), user.getTenantId());
+        events.publishEvent(new InvitationAcceptedEvent(user.getId(), user.getTenantId(), user.getEmail()));
+        events.publishEvent(new AccountActivatedEvent(user.getEmail(), user.getFirstName(),
+                workspaceName(user.getTenantId())));
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────
+
+    private String issueToken(UserInvitation invitation, LocalDateTime now) {
+        var token = tokens.newToken();
+        invitation.setTokenHash(tokens.hash(token));
+        invitation.setExpiresAt(now.plus(properties.expiry()));
+        invitation.setLastSentAt(now);
+        return token;
+    }
+
+    private void publishSent(User user, UserInvitation invitation, String token) {
+        events.publishEvent(new InvitationSentEvent(user.getEmail(), user.getFirstName(),
+                workspaceName(user.getTenantId()), user.getRole(), token, invitation.getExpiresAt()));
+    }
+
+    private User invitedUser(UUID userId, String callerEmail) {
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        policy.assertMayManage(callerEmail, user);
+        if (user.getStatus() != UserStatus.INVITED) {
+            throw new IllegalStateException(user.getEmail() + " has already accepted their invitation");
+        }
+        return user;
+    }
+
+    private UserInvitation pendingInvitationOf(User user) {
+        return invitationRepository.findFirstByUserIdAndStatus(user.getId(), InvitationStatus.PENDING)
+                .orElseThrow(() -> new IllegalStateException(user.getEmail() + " has no pending invitation"));
+    }
+
+    private UserInvitation usableInvitation(String token) {
+        if (!StringUtils.hasText(token)) {
+            throw new InvitationUnavailableException("This invitation link is not valid");
+        }
+        var invitation = invitationRepository.findByTokenHash(tokens.hash(token)).orElseThrow(() ->
+                new InvitationUnavailableException("This invitation link is not valid, or a newer one has been sent"));
+        switch (invitation.getStatus()) {
+            case ACCEPTED -> throw new InvitationUnavailableException(
+                    "This invitation has already been used. Please sign in.");
+            case REVOKED -> throw new InvitationUnavailableException("This invitation has been withdrawn");
+            case PENDING -> { }
+        }
+        if (invitation.isExpired(LocalDateTime.now())) {
+            throw new InvitationUnavailableException(
+                    "This invitation has expired. Ask your administrator to send a new one.");
+        }
+        return invitation;
+    }
+
+    private User invitedUserOf(UserInvitation invitation) {
+        return userRepository.findById(invitation.getUserId())
+                .filter(user -> user.getStatus() == UserStatus.INVITED)
+                .orElseThrow(() -> new InvitationUnavailableException("This invitation can no longer be used"));
+    }
+
+    private String workspaceName(UUID tenantId) {
+        if (tenantId == null) {
+            return null;
+        }
+        try {
+            return tenantDirectory.getTenantStatus(tenantId).name();
+        } catch (RuntimeException e) {
+            log.debug("No name for tenant {}: {}", tenantId, e.getMessage());
+            return null;
+        }
+    }
+}

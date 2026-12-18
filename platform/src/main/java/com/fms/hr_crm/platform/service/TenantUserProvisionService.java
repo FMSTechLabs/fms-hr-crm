@@ -27,7 +27,7 @@ public class TenantUserProvisionService {
      */
     public void createAdminProfile(UUID tenantId, UUID authUserId, String email, String firstName, String lastName) {
         tenantUserApi.provisionTenantUser(new ProvisionTenantUserRequest(
-                tenantId, authUserId, email, firstName, lastName, ADMIN_ROLE));
+                tenantId, authUserId, email, firstName, lastName, ADMIN_ROLE, true));
         log.info("Tenant profile created for admin {} in tenant {}", email, tenantId);
     }
 
@@ -38,7 +38,7 @@ public class TenantUserProvisionService {
                                       String email, String firstName, String lastName) {
         try {
             tenantUserApi.provisionTenantUser(new ProvisionTenantUserRequest(
-                    tenantId, authUserId, email, firstName, lastName, ADMIN_ROLE));
+                    tenantId, authUserId, email, firstName, lastName, ADMIN_ROLE, true));
             log.info("Tenant profile created for admin {} in tenant {}", email, tenantId);
         } catch (Exception ex) {
             log.warn("Could not create tenant profile for admin {} in tenant {}: {}",

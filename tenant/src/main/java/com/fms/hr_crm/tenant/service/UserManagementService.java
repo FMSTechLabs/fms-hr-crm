@@ -42,7 +42,7 @@ public class UserManagementService {
     public UserResponse createUser(UUID tenantId, CreateUserRequest request) {
         log.info("Creating user {} for tenant {}", request.email(), tenantId);
         if (userRepository.existsByEmailAndTenantId(request.email(), tenantId)) {
-            throw new IllegalArgumentException("User with email already exists in this tenant");
+            throw new IllegalStateException("A user with this email already exists in this tenant");
         }
         licenseGuard.assertCanAdd(tenantId, request.role());
         var user = TenantUser.builder()
@@ -52,9 +52,10 @@ public class UserManagementService {
                 .email(request.email())
                 .role(request.role())
                 .teamId(request.teamId())
+                .status(UserStatus.INVITED)
                 .build();
         var saved = userRepository.save(user);
-        saved.setAuthUserId(authProvisionService.createTenantUser(tenantId, saved, request.password()));
+        saved.setAuthUserId(authProvisionService.inviteTenantUser(tenantId, saved));
         return UserResponse.from(userRepository.save(saved));
     }
 
@@ -80,6 +81,7 @@ public class UserManagementService {
                 .lastName(request.lastName())
                 .email(request.email())
                 .role(TenantUserRole.valueOf(request.role()))
+                .status(request.invited() ? UserStatus.INVITED : UserStatus.ACTIVE)
                 .build();
         userRepository.save(user);
         log.info("Tenant profile created for {} ({}) in tenant {}", request.email(), request.role(), request.tenantId());
@@ -93,6 +95,10 @@ public class UserManagementService {
         if (request.lastName() != null) user.setLastName(request.lastName());
         if (request.role() != null) user.setRole(request.role());
         if (request.status() != null && request.status() != user.getStatus()) {
+            if (user.getStatus() == UserStatus.INVITED || request.status() == UserStatus.INVITED) {
+                throw new IllegalStateException(
+                        "This user has not accepted their invitation yet: resend or revoke the invitation instead");
+            }
             authProvisionService.syncLoginStatus(user, request.status());
             user.setStatus(request.status());
         }
@@ -104,6 +110,10 @@ public class UserManagementService {
     public void deleteUser(UUID tenantId, UUID userId) {
         log.info("Deleting user {} for tenant {}", userId, tenantId);
         var user = findOrThrow(tenantId, userId);
+        if (user.getStatus() == UserStatus.INVITED) {
+            revokeInvitation(tenantId, userId);
+            return;
+        }
         // Disable the login first: if that fails, the profile stays and nothing is half done.
         authProvisionService.syncLoginStatus(user, UserStatus.INACTIVE);
         userRepository.delete(user);
@@ -113,6 +123,43 @@ public class UserManagementService {
         return userRepository.findAllByTenantIdAndRole(tenantId, TenantUserRole.AGENT).stream()
                 .map(UserResponse::from)
                 .toList();
+    }
+
+    /** Sends a new invitation link to a user who has not accepted yet. */
+    @Transactional
+    public void resendInvitation(UUID tenantId, UUID userId) {
+        authProvisionService.resendInvitation(invitedOrThrow(tenantId, userId));
+        log.info("Invitation of user {} in tenant {} resent", userId, tenantId);
+    }
+
+    /** Withdraws the invitation of a user who has not accepted yet, and removes them. */
+    @Transactional
+    public void revokeInvitation(UUID tenantId, UUID userId) {
+        var user = invitedOrThrow(tenantId, userId);
+        // Remove the login first: if that fails, the profile stays and nothing is half done.
+        authProvisionService.revokeInvitation(user);
+        userRepository.delete(user);
+        log.info("Invitation of user {} in tenant {} revoked", userId, tenantId);
+    }
+
+    /** Marks the profile of a user who accepted their invitation as ACTIVE. Does nothing if there is none. */
+    @Transactional
+    public void activateInvitedUser(UUID tenantId, UUID authUserId) {
+        userRepository.findByAuthUserIdAndTenantId(authUserId, tenantId)
+                .filter(user -> user.getStatus() == UserStatus.INVITED)
+                .ifPresentOrElse(user -> {
+                    user.setStatus(UserStatus.ACTIVE);
+                    userRepository.save(user);
+                    log.info("User {} accepted their invitation to tenant {}", user.getEmail(), tenantId);
+                }, () -> log.warn("No invited profile for auth user {} in tenant {}", authUserId, tenantId));
+    }
+
+    private TenantUser invitedOrThrow(UUID tenantId, UUID userId) {
+        var user = findOrThrow(tenantId, userId);
+        if (user.getStatus() != UserStatus.INVITED) {
+            throw new IllegalStateException(user.getEmail() + " has already accepted their invitation");
+        }
+        return user;
     }
 
     private TenantUser findOrThrow(UUID tenantId, UUID userId) {

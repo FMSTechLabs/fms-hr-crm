@@ -30,17 +30,16 @@ class TenantProvisioningStepsTest {
 
     @Test
     void schemaStepCreatesTheTenantSchema() {
-        steps.execute(ProvisioningStep.CREATE_SCHEMA, run, tenant, null);
+        steps.execute(ProvisioningStep.CREATE_SCHEMA, run, tenant);
         verify(schemas).createSchema(tenant.getId());
     }
 
     @Test
-    void loginStepCreatesTheAdminAndRemembersTheirId() {
+    void loginStepInvitesTheAdminAndRemembersTheirId() {
         var userId = UUID.randomUUID();
-        when(auth.createFirstAdmin(tenant.getId(), "Acme", "admin@acme.local", "Password1!", "Asha", "A"))
-                .thenReturn(userId);
+        when(auth.inviteFirstAdmin(tenant.getId(), "admin@acme.local", "Asha", "A")).thenReturn(userId);
 
-        steps.execute(ProvisioningStep.CREATE_ADMIN_LOGIN, run, tenant, "Password1!");
+        steps.execute(ProvisioningStep.CREATE_ADMIN_LOGIN, run, tenant);
 
         assertThat(run.getAdminUserId()).isEqualTo(userId);
     }
@@ -48,28 +47,21 @@ class TenantProvisioningStepsTest {
     @Test
     void loginStepIsSkippedOnceTheLoginExists() {
         run.setAdminUserId(UUID.randomUUID());
-        steps.execute(ProvisioningStep.CREATE_ADMIN_LOGIN, run, tenant, null);
+        steps.execute(ProvisioningStep.CREATE_ADMIN_LOGIN, run, tenant);
         verifyNoInteractions(auth);
-    }
-
-    @Test
-    void loginStepNeedsThePassword() {
-        assertThatThrownBy(() -> steps.execute(ProvisioningStep.CREATE_ADMIN_LOGIN, run, tenant, " "))
-                .isInstanceOf(IllegalArgumentException.class);
-        verify(auth, never()).createFirstAdmin(any(), any(), any(), anyString(), any(), any());
     }
 
     @Test
     void profileStepCreatesTheAdminProfile() {
         run.setAdminUserId(UUID.randomUUID());
-        steps.execute(ProvisioningStep.CREATE_ADMIN_PROFILE, run, tenant, null);
+        steps.execute(ProvisioningStep.CREATE_ADMIN_PROFILE, run, tenant);
         verify(profiles).createAdminProfile(tenant.getId(), run.getAdminUserId(), "admin@acme.local", "Asha", "A");
     }
 
     @Test
     void activateGivesTheTargetStatusAndCompletesTheRun() {
         run.setLastError("old");
-        steps.execute(ProvisioningStep.ACTIVATE, run, tenant, null);
+        steps.execute(ProvisioningStep.ACTIVATE, run, tenant);
 
         assertThat(tenant.getStatus()).isEqualTo(TenantStatus.TRIAL);
         assertThat(tenant.getUserCount()).isEqualTo(1);

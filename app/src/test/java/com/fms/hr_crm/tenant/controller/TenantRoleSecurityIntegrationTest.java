@@ -88,7 +88,7 @@ class TenantRoleSecurityIntegrationTest {
     @Test
     void provisioningFromPlatformCreatesAdminProfile() throws Exception {
         tenantUserApi.provisionTenantUser(new ProvisionTenantUserRequest(
-                tenantId, UUID.randomUUID(), "first@test.local", "F", "A", "ADMIN"));
+                tenantId, UUID.randomUUID(), "first@test.local", "F", "A", "ADMIN", false));
         mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", token("TENANT_ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].email").value("first@test.local"));
