@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-15 (Phase 1, step 1.4a). Full run: 284 tests, 0 failures, line coverage 70.3% (`./mvnw verify`).
+Last updated: 2026-12-18 (Phase 1, step 1.4b). Full run: 309 tests, 0 failures, line coverage 71.1% (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -24,7 +24,9 @@ Last updated: 2026-12-15 (Phase 1, step 1.4a). Full run: 284 tests, 0 failures, 
 | 1.3 | Tenant memberships in `auth.tenant_memberships`, unique per user and tenant, status INVITED/ACTIVE/SUSPENDED/DEACTIVATED, kept in step with tenant admin actions (§4.1, §4.5) | TESTED | `MembershipServiceTest`, `AuthServiceUserStatusTest`, `SessionLifecycleIntegrationTest.loginOpensASession…`; changelog 004; back-fill `IdentityBackfill` |
 | 1.3 | Login sessions: one per device, IP and user agent, token carries `sid` and `mid`; refresh rotates inside the session (§5) | TESTED | `SessionServiceTest`, `SessionLifecycleIntegrationTest.refreshKeepsTheSameSession`; changelog 005 |
 | 1.3 | Logout ends only that device; password change or reset and account disable end every session (§4.4, §5) | TESTED | `SessionLifecycleIntegrationTest.logoutEndsOnlyThatDevicesSession`, `.changingThePasswordEndsEverySession` |
-| 1.4 | Tenant context, schema switching, connection safety (§3.2) | NOT_STARTED | |
+| 1.4b | Tenant context from the verified token only (`TenantContextFilter`, `TenantContext`, `TenantExecutor` for background work) (§3.2) | TESTED | `TenantContextTest`, `TenantContextFilterTest` (header/param tenant ids ignored), `AccessTokenVerifierTest` |
+| 1.4b | Hibernate schema-per-tenant on the shared pool: tenant schema on borrow, empty `no_tenant` schema on release, schema names validated (§3.2) | TESTED | `SchemaPerTenantConnectionProviderTest`, `SchemaPerTenantIntegrationTest` (Postgres: own schema per tenant, reused connections fall back to `no_tenant`) |
+| 1.4b | Each new tenant gets its own (still empty) schema `tenant_<id hex>` | TESTED | `TenantSchemaServiceTest`, `TenantServiceCreateTest`; tables move in with 1.5–1.7 |
 | 1.4a | Immediate revocation: every request checks the token's session, the user, the membership and the tenant (ACTIVE or TRIAL), in one shared `AccessTokenVerifier` used by all four modules; a 10-second cache is cleared by every logout, password change, status change and tenant suspension; tokens without a session are refused (§5) | TESTED | `AccessTokenVerifierTest`, `SessionAccessServiceTest`, `SessionAccessCacheTest`, `SessionLifecycleIntegrationTest.logoutLocksTheAccessTokenOutAtOnce`, `.suspendingTheTenantLocksSignedInUsersOutAtOnce` |
 | 1.4a | Demo tenant: local and test runs seed a real active "Demo Agency" tenant with admin@demo.local and recruiter@demo.local (they used to point at tenants that didn't exist) | TESTED | `DemoTenantSeederTest`, `AuthSecurityIntegrationTest` |
 | 1.5 | Per-tenant Liquibase with lock and history (§3.4) | NOT_STARTED | |

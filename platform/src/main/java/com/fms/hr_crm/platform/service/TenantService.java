@@ -40,6 +40,7 @@ public class TenantService {
     private final TenantMapper             tenantMapper;
     private final AuthProvisionService     authProvisionService;
     private final TenantUserProvisionService tenantUserProvisionService;
+    private final TenantSchemaService       tenantSchemaService;
     private final ApplicationEventPublisher publisher;
 
     /** Returns a single tenant by id. */
@@ -68,6 +69,7 @@ public class TenantService {
         var tenant = tenantMapper.toTenant(request);
         tenant = tenantRepository.save(tenant);
         log.info("Tenant created: id={}, name={}, plan={}", tenant.getId(), tenant.getName(), tenant.getPlan());
+        tenantSchemaService.createSchema(tenant.getId());
 
         var adminUserId = authProvisionService.createFirstAdmin(tenant.getId(), request);
         tenantUserProvisionService.provisionAdminProfile(tenant.getId(), adminUserId,

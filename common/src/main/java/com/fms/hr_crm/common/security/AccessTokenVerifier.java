@@ -6,6 +6,7 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -31,6 +32,16 @@ public class AccessTokenVerifier {
     public AccessTokenVerifier(@Value("${jwt.secret}") String base64Secret, SessionAccessApi sessionAccessApi) {
         this.secretKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
         this.sessionAccessApi = sessionAccessApi;
+    }
+
+    /**
+     * Verifies the request's {@code Authorization} header and, when it grants access, stores the result on the request
+     * under {@link VerifiedToken#REQUEST_ATTRIBUTE} for later filters (tenant context).
+     */
+    public Optional<VerifiedToken> verify(HttpServletRequest request) {
+        var token = verify(request.getHeader("Authorization"));
+        token.ifPresent(t -> request.setAttribute(VerifiedToken.REQUEST_ATTRIBUTE, t));
+        return token;
     }
 
     /** The verified claims of an {@code Authorization} header value, or empty if it doesn't grant access. */

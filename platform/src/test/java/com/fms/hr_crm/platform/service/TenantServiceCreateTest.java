@@ -21,8 +21,9 @@ class TenantServiceCreateTest {
     private final TenantMapper mapper = mock(TenantMapper.class);
     private final AuthProvisionService auth = mock(AuthProvisionService.class);
     private final TenantUserProvisionService profiles = mock(TenantUserProvisionService.class);
+    private final TenantSchemaService schemas = mock(TenantSchemaService.class);
     private final TenantService service = new TenantService(repo, mock(TenantHelper.class), mock(TenantValidator.class),
-            mapper, auth, profiles, mock(ApplicationEventPublisher.class));
+            mapper, auth, profiles, schemas, mock(ApplicationEventPublisher.class));
 
     @Test
     void createTenantProvisionsLoginAndTenantProfileForFirstAdmin() {
@@ -39,5 +40,6 @@ class TenantServiceCreateTest {
         service.createTenant(request, "owner@x.local");
 
         verify(profiles).provisionAdminProfile(tenant.getId(), adminId, "admin@acme.local", "Asha", "A");
+        verify(schemas).createSchema(tenant.getId());
     }
 }

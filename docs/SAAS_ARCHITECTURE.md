@@ -38,15 +38,18 @@ The `auth` schema keeps its name (decision Q2 in the plan): renaming a live sche
 There is no existing customer data (confirmed 2026-12-15), so the shared `tenant` schema tables are retired and
 the demo tenant is re-seeded into its own schema rather than migrated.
 
-## 3. Tenant isolation (target, Phase 1.4)
+## 3. Tenant isolation (built in step 1.4b; tenant tables move into the schemas in 1.5–1.7)
 
 1. The JWT filter authenticates the identity. Tokens carry a session id and a membership id, never a schema.
-2. `TenantContextFilter` loads session, membership and tenant status (cached 30 s, evicted on every status change)
-   and rejects the request unless all are ACTIVE.
-3. The schema name comes from the platform tenant registry, is validated against `^tenant_[0-9]{5,10}$`, and is
-   stored in `TenantContext` (ThreadLocal, always cleared in `finally`).
-4. Hibernate `SCHEMA` multi-tenancy over **one shared Hikari pool**. The connection provider sets
-   `search_path` to the tenant schema on borrow and back to an empty schema on release, so a pooled connection can
+2. `AccessTokenVerifier` checks session, user, membership and tenant status on every request (cached 10 s, evicted on
+   every change, see §6) and stores the verified token on the request. `TenantContextFilter` (common, runs after the
+   security filters) reads only that token and sets `TenantContext` for tenant users.
+3. The schema name is derived from the tenant id: `tenant_` + its 32 hex digits, validated against
+   `^tenant_[0-9a-f]{32}$` (no registry look-up, nothing from the request). `TenantContext` is a ThreadLocal that
+   `callAs` always restores in `finally`. The platform module creates the schema when the tenant is created.
+4. Hibernate `SCHEMA` multi-tenancy over **one shared Hikari pool** (`app.tenancy.SchemaPerTenantConnectionProvider`).
+   The connection provider sets the schema (`search_path` on Postgres) to the tenant schema on borrow and back to the
+   empty `no_tenant` schema on release, so a pooled connection can
    never carry one tenant's schema into another tenant's request; a query without a tenant fails instead of reading
    the wrong data.
 5. Platform and auth entities keep an explicit `@Table(schema = …)`. Tenant entities have no fixed schema.

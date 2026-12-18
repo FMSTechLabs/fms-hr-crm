@@ -49,6 +49,25 @@ class AccessTokenVerifierTest {
     }
 
     @Test
+    void verifyingARequestStoresTheTokenForTheTenantFilter() {
+        when(sessions.isAccessAllowed(sessionId)).thenReturn(true);
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.addHeader("Authorization", bearer(SECRET, sessionId, 60_000));
+
+        var token = verifier.verify(request).orElseThrow();
+
+        assertThat(request.getAttribute(VerifiedToken.REQUEST_ATTRIBUTE)).isEqualTo(token);
+    }
+
+    @Test
+    void aRefusedRequestStoresNothing() {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.addHeader("Authorization", bearer(SECRET, null, 60_000));
+        assertThat(verifier.verify(request)).isEmpty();
+        assertThat(request.getAttribute(VerifiedToken.REQUEST_ATTRIBUTE)).isNull();
+    }
+
+    @Test
     void endedSessionIsRefused() {
         when(sessions.isAccessAllowed(sessionId)).thenReturn(false);
         assertThat(verifier.verify(bearer(SECRET, sessionId, 60_000))).isEmpty();
@@ -75,7 +94,7 @@ class AccessTokenVerifierTest {
 
     @Test
     void missingOrMalformedHeaderIsRefused() {
-        assertThat(verifier.verify(null)).isEmpty();
+        assertThat(verifier.verify((String) null)).isEmpty();
         assertThat(verifier.verify("Basic abc")).isEmpty();
         assertThat(verifier.verify("Bearer not-a-jwt")).isEmpty();
     }

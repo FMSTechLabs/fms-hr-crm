@@ -9,4 +9,8 @@ import java.util.UUID;
  * @param membershipId null for platform users
  */
 public record VerifiedToken(String email, UUID userId, String role, UUID tenantId, String userType,
-                            UUID sessionId, UUID membershipId) {}
+                            UUID sessionId, UUID membershipId) {
+
+    /** Request attribute the module security filters store the verified token under (read by TenantContextFilter). */
+    public static final String REQUEST_ATTRIBUTE = VerifiedToken.class.getName();
+}

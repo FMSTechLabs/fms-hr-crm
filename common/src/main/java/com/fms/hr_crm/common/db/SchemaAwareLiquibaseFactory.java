@@ -50,7 +50,7 @@ public final class SchemaAwareLiquibaseFactory {
      * Liquibase cannot create the schema its own tracking tables live in, so do it first.
      * The name is checked against a strict pattern because DDL cannot take bind parameters.
      */
-    static void ensureSchemaExists(DataSource dataSource, String schema) {
+    public static void ensureSchemaExists(DataSource dataSource, String schema) {
         if (!SAFE_SCHEMA.matcher(schema).matches()) {
             throw new IllegalArgumentException("Invalid schema name: " + schema);
         }

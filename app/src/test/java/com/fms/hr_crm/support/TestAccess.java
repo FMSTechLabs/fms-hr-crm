@@ -12,6 +12,7 @@ import com.fms.hr_crm.platform.model.entity.Tenant;
 import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.model.entity.TenantStatus;
 import com.fms.hr_crm.platform.repository.TenantRepository;
+import com.fms.hr_crm.platform.service.TenantSchemaService;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -27,16 +28,18 @@ import java.util.UUID;
 public class TestAccess {
 
     private final TenantRepository tenantRepository;
+    private final TenantSchemaService tenantSchemaService;
     private final UserRepository userRepository;
     private final MembershipService membershipService;
     private final SessionService sessionService;
     private final JwtService jwtService;
     private final TransactionTemplate transactions;
 
-    public TestAccess(TenantRepository tenantRepository, UserRepository userRepository,
+    public TestAccess(TenantRepository tenantRepository, TenantSchemaService tenantSchemaService, UserRepository userRepository,
                       MembershipService membershipService, SessionService sessionService,
                       JwtService jwtService, TransactionTemplate transactions) {
         this.tenantRepository = tenantRepository;
+        this.tenantSchemaService = tenantSchemaService;
         this.userRepository = userRepository;
         this.membershipService = membershipService;
         this.sessionService = sessionService;
@@ -47,9 +50,9 @@ public class TestAccess {
     /** A signed-in user: the {@code Authorization} header value and ids. */
     public record TestLogin(String bearer, UUID userId, UUID tenantId, UUID sessionId) {}
 
-    /** Creates an ACTIVE tenant and returns its id. */
+    /** Creates an ACTIVE tenant with its own schema and returns its id. */
     public UUID newTenant() {
-        return transactions.execute(status -> {
+        var id = transactions.execute(status -> {
             var tenant = new Tenant();
             tenant.setName("Test tenant " + UUID.randomUUID());
             tenant.setPlan(TenantPlan.ENTERPRISE);
@@ -57,6 +60,8 @@ public class TestAccess {
             tenant.setAdminEmail("admin-" + UUID.randomUUID() + "@test.local");
             return tenantRepository.save(tenant).getId();
         });
+        tenantSchemaService.createSchema(id);
+        return id;
     }
 
     /** A tenant user with this role in this tenant (from {@link #newTenant()}), signed in. */

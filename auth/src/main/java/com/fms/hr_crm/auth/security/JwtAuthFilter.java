@@ -32,7 +32,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
-            accessTokenVerifier.verify(request.getHeader("Authorization")).ifPresent(token -> {
+            accessTokenVerifier.verify(request).ifPresent(token -> {
                 SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                         token.email(), null, List.of(new SimpleGrantedAuthority("ROLE_" + token.role()))));
                 log.debug("Authenticated {} ({}) from JWT", token.email(), token.role());
