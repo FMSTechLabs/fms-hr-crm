@@ -35,6 +35,7 @@ export interface UserResponse {
   status: UserStatus
   teamId?: string
   createdAt: string
+  customRoleId?: string | null
 }
 
 export interface TeamResponse {
@@ -431,4 +432,70 @@ export const createOffice = async (request: {
 
 export const deleteOffice = async (id: string): Promise<void> => {
   await api.delete(`/api/tenant/admin/settings/offices/${id}`)
+}
+
+// ── Roles and permissions ─────────────────────────────────────────────────────
+
+export type DataScope = 'ALL' | 'TEAM' | 'OWN'
+
+/** What the signed-in user may do; drives which menus and buttons show. The server checks again on every call. */
+export interface MyAccess {
+  role: string
+  permissions: string[]
+  dataScope: DataScope
+  customRoleId: string | null
+}
+
+export const getMyAccess = async (): Promise<MyAccess> => {
+  const { data } = await api.get<MyAccess>('/api/tenant/me/access')
+  return data
+}
+
+export interface BuiltInRole { role: TenantUserRole; loginRole: string; permissions: string[]; dataScope: DataScope }
+export interface RoleCatalogue { permissions: string[]; roles: BuiltInRole[] }
+
+export interface CustomRole {
+  id: string
+  name: string
+  description: string | null
+  baseRole: TenantUserRole
+  permissions: string[]
+  dataScope: DataScope
+}
+
+export interface CustomRoleRequest {
+  name: string
+  description?: string
+  baseRole: TenantUserRole
+  permissions: string[]
+  dataScope?: DataScope
+}
+
+export const getRoleCatalogue = async (): Promise<RoleCatalogue> => {
+  const { data } = await api.get<RoleCatalogue>('/api/tenant/admin/permissions')
+  return data
+}
+
+export const getCustomRoles = async (): Promise<CustomRole[]> => {
+  const { data } = await api.get<CustomRole[]>('/api/tenant/admin/roles')
+  return data
+}
+
+export const createCustomRole = async (request: CustomRoleRequest): Promise<CustomRole> => {
+  const { data } = await api.post<CustomRole>('/api/tenant/admin/roles', request)
+  return data
+}
+
+export const updateCustomRole = async (id: string, request: CustomRoleRequest): Promise<CustomRole> => {
+  const { data } = await api.put<CustomRole>(`/api/tenant/admin/roles/${id}`, request)
+  return data
+}
+
+export const deleteCustomRole = async (id: string): Promise<void> => {
+  await api.delete(`/api/tenant/admin/roles/${id}`)
+}
+
+export const assignCustomRole = async (userId: string, customRoleId: string | null): Promise<UserResponse> => {
+  const { data } = await api.put<UserResponse>(`/api/tenant/admin/users/${userId}/custom-role`, { customRoleId })
+  return data
 }

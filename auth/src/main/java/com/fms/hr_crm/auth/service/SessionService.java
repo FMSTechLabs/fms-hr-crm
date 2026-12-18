@@ -9,7 +9,6 @@ import com.fms.hr_crm.auth.entity.UserSession;
 import com.fms.hr_crm.auth.repository.RefreshTokenRepository;
 import com.fms.hr_crm.auth.repository.UserSessionRepository;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -40,10 +39,9 @@ public class SessionService {
     public SessionService(UserSessionRepository sessionRepository,
                           RefreshTokenRepository refreshTokenRepository,
                           SessionAccessCache accessCache,
-                          @Value("${auth.refresh-token.expiration-days:7}") long sessionDays,
-                          ObjectProvider<Clock> clock) {
-        this(sessionRepository, refreshTokenRepository, accessCache, sessionDays,
-                clock.getIfAvailable(Clock::systemDefaultZone));
+                          @Value("${auth.refresh-token.expiration-days:7}") long sessionDays) {
+        // the server's zone, like every other auth timestamp (the voice module's UTC clock bean would mix zones)
+        this(sessionRepository, refreshTokenRepository, accessCache, sessionDays, Clock.systemDefaultZone());
     }
 
     SessionService(UserSessionRepository sessionRepository, RefreshTokenRepository refreshTokenRepository,

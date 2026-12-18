@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 2, step 2.6). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 2 complete, step 2.7). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -84,6 +84,10 @@ Last updated: 2026-12-19 (Phase 2, step 2.6). Full run: see the step 2.1 commit 
 | 2.6 | `POST /auth/switch-tenant` opens a new session in the chosen membership (its role and tenant in the token) and ends the current one; refresh keeps a session in its own organisation; the per-request check uses the session's tenant | TESTED | `MultiTenantMembershipIntegrationTest.signInListsBothOrganisationsAndSwitchingOpensANewSession`, `SessionAccessServiceTest` |
 | 2.6 | A tenant admin's suspend, role change or delete of someone who also works elsewhere changes only that membership and ends only its sessions; the account is untouched | TESTED | `MultiTenantMembershipIntegrationTest.anOrganisationCanOnlyRemoveItsOwnMembership` |
 | 2.6 | Tenant admin checks in auth use the caller's current organisation (the one the account points to). Two tabs in different organisations: the older tab's admin actions are refused, never widened | PARTIAL | fails closed; reading the caller's tenant from the token is a later clean-up |
+| 2.7 | Web app: menus follow the signed-in user's permissions (`GET /api/tenant/me/access`), "My" / "Team" labels by record scope, write buttons by permission | MANUAL | checked in the browser on h2 as owner and as an agent with a custom role |
+| 2.7 | Web app: Roles page (built-in roles, custom roles: create, edit, delete), Users page (role picker with owner rules, custom role per user, actions by permission), Account security page (devices, sign out one or all others, recent sign-ins, organisations), organisation picker | MANUAL | same; `npm run build:prod` and lint pass |
+| 2.7 | Phase 2 done-when: scenario B (owner invites a sales agent into a team, link, password, sign-in, only own records) and deactivation cutting access on the next request | TESTED | `InviteEmployeeScenarioIntegrationTest` |
+| 2.7 | Session times now use the server's zone like the rest of auth (they used the voice module's UTC clock, so "last used" showed hours off) | TESTED | `SessionServiceTest`; storing every timestamp in UTC is a later clean-up |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases

@@ -1,5 +1,7 @@
+import { useAuth } from '../../../context/AuthContext'
+import { useAccess } from '../../../auth/AccessContext'
 import { useEffect, useState } from 'react'
-import { getUsers, createUser, updateUser, deleteUser, getTeams, resendInvitation, revokeInvitation, type UserResponse, type TeamResponse, type TenantUserRole, type UserStatus } from '../../../api/tenantApi'
+import { getUsers, createUser, updateUser, deleteUser, getTeams, resendInvitation, revokeInvitation, getCustomRoles, assignCustomRole, type CustomRole, type UserResponse, type TeamResponse, type TenantUserRole, type UserStatus } from '../../../api/tenantApi'
 
 const ROLE_COLOR: Record<TenantUserRole, string> = {
   OWNER:   '#be185d',
@@ -19,7 +21,17 @@ const STATUS_COLOR: Record<UserStatus, string> = {
 
 const ROLES: TenantUserRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'AGENT', 'FINANCE', 'VIEWER']
 
+const ROLE_LABEL: Record<TenantUserRole, string> = {
+  OWNER: 'Owner', ADMIN: 'Admin', MANAGER: 'Sales manager', AGENT: 'Sales agent', FINANCE: 'Finance', VIEWER: 'Viewer',
+}
+
 export default function UsersPage() {
+  const { user: me } = useAuth()
+  const { can } = useAccess()
+  // only an owner may make someone an owner, or change an owner
+  const isOwner = me?.role === 'TENANT_OWNER'
+  const assignable = ROLES.filter((r) => r !== 'OWNER' || isOwner)
+  const [customRoles, setCustomRoles] = useState<CustomRole[]>([])
   const [users,    setUsers]    = useState<UserResponse[]>([])
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
@@ -38,6 +50,29 @@ export default function UsersPage() {
 
   useEffect(load, [])
   useEffect(() => { getTeams().then(setTeams).catch(() => {}) }, [])
+  const managesRoles = can('ROLES_MANAGE')
+  useEffect(() => { if (managesRoles) getCustomRoles().then(setCustomRoles).catch(() => {}) }, [managesRoles])
+  // nobody changes their own role or status here
+  const isMe = (u: UserResponse) => !!me && u.authUserId === me.id
+
+  const changeRole = async (u: UserResponse, role: TenantUserRole) => {
+    if (!confirm(`Make ${u.email} ${ROLE_LABEL[role]}? They are signed out and sign in again with the new role.`)) return
+    try {
+      await updateUser(u.id, { role })
+      load()
+    } catch (err: unknown) {
+      setError(serverMessage(err) ?? 'Failed to change the role.')
+    }
+  }
+
+  const changeCustomRole = async (u: UserResponse, customRoleId: string) => {
+    try {
+      await assignCustomRole(u.id, customRoleId || null)
+      load()
+    } catch (err: unknown) {
+      setError(serverMessage(err) ?? 'Failed to change the role.')
+    }
+  }
 
   const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? '—'
 
@@ -111,9 +146,11 @@ export default function UsersPage() {
     <div style={s.page}>
       <div style={s.header}>
         <h2 style={s.heading}>Users</h2>
-        <button style={s.primaryBtn} onClick={() => setShowForm(!showForm)}>
-          {showForm ? 'Cancel' : '+ Invite User'}
-        </button>
+        {can('USERS_CREATE') && (
+          <button style={s.primaryBtn} onClick={() => setShowForm(!showForm)}>
+            {showForm ? 'Cancel' : '+ Invite User'}
+          </button>
+        )}
       </div>
 
       {success && <div style={s.successBanner}>{success}</div>}
@@ -139,7 +176,7 @@ export default function UsersPage() {
             <div>
               <label style={s.label}>Role</label>
               <select style={s.input} value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as TenantUserRole }))}>
-                {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                {assignable.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
               </select>
             </div>
             <div>
@@ -168,14 +205,30 @@ export default function UsersPage() {
                 </td>
                 <td style={s.td}>{u.email}</td>
                 <td style={s.td}>
-                  <span style={{ ...s.badge, color: ROLE_COLOR[u.role], borderColor: ROLE_COLOR[u.role] }}>{u.role}</span>
+                  {can('USERS_UPDATE') && !isMe(u) && u.status !== 'INVITED' && (u.role !== 'OWNER' || isOwner) ? (
+                    <select style={{ ...s.roleSelect, color: ROLE_COLOR[u.role], borderColor: ROLE_COLOR[u.role] }}
+                            value={u.role} onChange={(e) => changeRole(u, e.target.value as TenantUserRole)}>
+                      {assignable.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                    </select>
+                  ) : (
+                    <span style={{ ...s.badge, color: ROLE_COLOR[u.role], borderColor: ROLE_COLOR[u.role] }}>{ROLE_LABEL[u.role]}</span>
+                  )}
+                  {!isMe(u) && customRoles.some((r) => r.baseRole === u.role) && (
+                    <select style={{ ...s.roleSelect, marginTop: 6, display: 'block' }} value={u.customRoleId ?? ''}
+                            onChange={(e) => changeCustomRole(u, e.target.value)}>
+                      <option value="">Standard {ROLE_LABEL[u.role].toLowerCase()}</option>
+                      {customRoles.filter((r) => r.baseRole === u.role).map((r) => (
+                        <option key={r.id} value={r.id}>{r.name}</option>
+                      ))}
+                    </select>
+                  )}
                 </td>
                 <td style={s.td}>
                   <span style={{ color: STATUS_COLOR[u.status], fontWeight: 600, fontSize: 12 }}>● {u.status}</span>
                 </td>
                 <td style={s.td}>{u.teamId ? teamName(u.teamId) : '—'}</td>
                 <td style={s.td}>
-                  {u.status === 'INVITED' ? (
+                  {!can('USERS_UPDATE') || isMe(u) ? <span style={{ color: '#94a3b8' }}>{isMe(u) ? 'You' : '—'}</span> : u.status === 'INVITED' ? (
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button style={s.activateBtn} onClick={() => handleResend(u)}>Resend</button>
                       <button style={s.deleteBtn} onClick={() => handleRevoke(u)}>Withdraw</button>
@@ -190,7 +243,7 @@ export default function UsersPage() {
                       ) : (
                         <button style={s.activateBtn} onClick={() => setStatus(u, 'ACTIVE')}>Reactivate</button>
                       )}
-                      <button style={s.deleteBtn} onClick={() => handleDelete(u)}>Delete</button>
+                      {can('USERS_DELETE') && <button style={s.deleteBtn} onClick={() => handleDelete(u)}>Delete</button>}
                     </div>
                   )}
                 </td>
@@ -205,6 +258,7 @@ export default function UsersPage() {
 
 const s: Record<string, React.CSSProperties> = {
   page:         { padding: '32px 40px' },
+  roleSelect:   { padding: '3px 6px', border: '1px solid #d1d5db', borderRadius: 4, fontSize: 12, fontWeight: 600, background: '#fff' },
   header:       { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   heading:      { margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' },
   form:         { background: '#fff', borderRadius: 10, padding: 24, marginBottom: 24, boxShadow: '0 1px 8px rgba(0,0,0,0.08)' },

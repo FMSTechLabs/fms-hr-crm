@@ -1,4 +1,4 @@
-import { isReadOnly } from '../../auth/roles'
+import { useAccess } from '../../auth/AccessContext'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -18,7 +18,8 @@ const STATUSES: AppointmentStatus[] = ['SCHEDULED', 'COMPLETED', 'CANCELLED', 'N
 export default function TenantAppointmentsPage() {
   const { user } = useAuth()
   const role     = user?.role ?? 'TENANT_VIEWER'
-  const canWrite = !isReadOnly(role)
+  const { can } = useAccess()
+  const canWrite = can('APPOINTMENTS_MANAGE')
 
   const [appointments, setAppointments] = useState<AppointmentResponse[]>([])
   const [clients,      setClients]      = useState<ClientResponse[]>([])

@@ -133,3 +133,40 @@ export const changePassword = async (currentPassword: string, newPassword: strin
   const { data } = await api.post('/auth/change-password', { currentPassword, newPassword })
   return data
 }
+
+// ── My sessions and sign-in history ───────────────────────────────────────────
+
+export interface SessionInfo {
+  id: string
+  createdAt: string
+  lastUsedAt: string | null
+  expiresAt: string
+  ipAddress: string | null
+  userAgent: string | null
+  current: boolean
+}
+
+export interface LoginEvent {
+  at: string
+  outcome: string
+  ipAddress: string | null
+  userAgent: string | null
+}
+
+export const getSessions = async (): Promise<SessionInfo[]> => {
+  const { data } = await api.get<SessionInfo[]>('/auth/sessions')
+  return data
+}
+
+export const endSession = async (id: string): Promise<void> => {
+  await api.delete(`/auth/sessions/${id}`)
+}
+
+export const endOtherSessions = async (): Promise<void> => {
+  await api.post('/auth/sessions/revoke-others')
+}
+
+export const getLoginHistory = async (): Promise<LoginEvent[]> => {
+  const { data } = await api.get<LoginEvent[]>('/auth/login-history')
+  return data
+}

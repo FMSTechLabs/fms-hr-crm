@@ -35,6 +35,9 @@ import VoiceProvidersPage from './pages/tenant/voice/ProvidersPage'
 import CallHistoryPage    from './pages/tenant/voice/CallHistoryPage'
 import CallDetailsPage    from './pages/tenant/voice/CallDetailsPage'
 import ChooseOrganisationPage from './pages/ChooseOrganisationPage'
+import { AccessProvider } from './auth/AccessContext'
+import SecurityPage from './pages/SecurityPage'
+import RolesPage from './pages/tenant/admin/RolesPage'
 
 function AppRoutes() {
   const { user, loading } = useAuth()
@@ -71,6 +74,7 @@ function AppRoutes() {
   const defaultPath = user.userType === 'PLATFORM' ? '/platform/dashboard' : '/tenant/dashboard'
 
   return (
+    <AccessProvider>
     <div style={{ display: 'flex', minHeight: '100vh' }}>
       <Sidebar />
       <main style={{ flex: 1, background: '#f1f5f9', overflowY: 'auto' }}>
@@ -79,6 +83,7 @@ function AppRoutes() {
           <Route path="/" element={<Navigate to={defaultPath} replace />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />
           <Route path="/choose-organisation" element={<ChooseOrganisationPage />} />
+          <Route path="/account/security" element={<SecurityPage />} />
 
           {/* ── Platform ──────────────────────────────────────────── */}
           <Route path="/platform/dashboard"     element={<PlatformDashboardPage />} />
@@ -99,6 +104,7 @@ function AppRoutes() {
           {/* ── Tenant Admin ──────────────────────────────────────── */}
           <Route path="/tenant/admin/users"    element={<UsersPage />} />
           <Route path="/tenant/admin/teams"    element={<TeamsPage />} />
+          <Route path="/tenant/admin/roles"    element={<RolesPage />} />
           <Route path="/tenant/admin/settings" element={<SettingsPage />} />
 
           {/* ── AI Calling Centre (admin) ─────────────────────────── */}
@@ -110,6 +116,7 @@ function AppRoutes() {
         </Routes>
       </main>
     </div>
+    </AccessProvider>
   )
 }
 
