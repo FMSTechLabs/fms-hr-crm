@@ -1,15 +1,12 @@
-# Local development against the Neon "dev" branch (Postgres comes from the postgres profile group).
+# Local development against the Docker Postgres (container fms-hr-crm-postgres; postgres profile group).
 # Secrets (DB_PASS, JWT_SECRET, MAIL_*): .env.local (see .env.local.example).
 # For a throwaway in-memory DB use the "h2" profile.
 spring:
   datasource:
-    # Neon console → project → branch "dev" → Connect → Java, DIRECT host (not "-pooler")
-    url: jdbc:postgresql://CHANGE-ME-local-host/hrcrm      # local Docker Postgres, to be shared by vinay
-    username: CHANGE-ME
+    url: jdbc:postgresql://localhost:5432/fms_hr_crm        # Docker container fms-hr-crm-postgres
+    username: fms_hr_crm_user
     hikari:
       minimum-idle: 0
-  mail:
-    host: smtp-relay.brevo.com
 
 app:
   seed:
