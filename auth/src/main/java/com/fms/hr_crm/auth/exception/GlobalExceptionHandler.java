@@ -1,6 +1,6 @@
 package com.fms.hr_crm.auth.exception;
 
-import com.fms.hr_crm.auth.invitation.InvitationUnavailableException;
+import com.fms.hr_crm.auth.token.LinkUnavailableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -38,8 +38,8 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", e.getMessage()));
     }
 
-    @ExceptionHandler(InvitationUnavailableException.class)
-    public ResponseEntity<Map<String, String>> handleInvitationUnavailable(InvitationUnavailableException e) {
+    @ExceptionHandler(LinkUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleInvitationUnavailable(LinkUnavailableException e) {
         return ResponseEntity.status(HttpStatus.GONE)
                 .body(Map.of("error", e.getMessage()));
     }

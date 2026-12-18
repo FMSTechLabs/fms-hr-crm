@@ -4,6 +4,10 @@ import Sidebar from './components/Sidebar'
 import LoginPage from './pages/LoginPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import AcceptInvitationPage from './pages/AcceptInvitationPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
+import VerifyEmailPage from './pages/VerifyEmailPage'
+import VerifyEmailBanner from './components/VerifyEmailBanner'
 
 // Platform pages
 import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
@@ -35,9 +39,14 @@ function AppRoutes() {
   const { user, loading } = useAuth()
   const { pathname } = useLocation()
 
-  // opened from an invitation email, whether or not someone is signed in on this browser
-  if (pathname === '/accept-invitation') {
-    return <AcceptInvitationPage />
+  // opened from an email, whether or not someone is signed in on this browser
+  const linkPages: Record<string, React.ReactElement> = {
+    '/accept-invitation': <AcceptInvitationPage />,
+    '/reset-password':    <ResetPasswordPage />,
+    '/verify-email':      <VerifyEmailPage />,
+  }
+  if (linkPages[pathname]) {
+    return linkPages[pathname]
   }
 
   if (loading) {
@@ -52,6 +61,7 @@ function AppRoutes() {
     return (
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="*"      element={<Navigate to="/login" replace />} />
       </Routes>
     )
@@ -63,6 +73,7 @@ function AppRoutes() {
     <div style={{ display: 'flex', minHeight: '100vh' }}>
       <Sidebar />
       <main style={{ flex: 1, background: '#f1f5f9', overflowY: 'auto' }}>
+        {user.emailVerified === false && <VerifyEmailBanner />}
         <Routes>
           <Route path="/" element={<Navigate to={defaultPath} replace />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />

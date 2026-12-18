@@ -1,6 +1,7 @@
 package com.fms.hr_crm.auth.api;
 
 import com.fms.hr_crm.auth.invitation.InvitationService;
+import com.fms.hr_crm.auth.password.PasswordChangeService;
 import com.fms.hr_crm.common.api.auth.InviteUserRequest;
 import com.fms.hr_crm.common.api.auth.InviteUserResponse;
 import com.fms.hr_crm.auth.repository.UserRepository;
@@ -39,6 +40,7 @@ public class UserAccountApiAdapter implements UserAccountApi {
 
     private final AuthService authService;
     private final InvitationService invitationService;
+    private final PasswordChangeService passwordChangeService;
     private final UserRepository userRepository;
     private final Validator validator;
 
@@ -90,7 +92,7 @@ public class UserAccountApiAdapter implements UserAccountApi {
     @Override
     public void adminResetPassword(ResetPasswordRequest request) {
         validate(request);
-        authService.adminResetPassword(request.email(), request.newPassword());
+        passwordChangeService.adminReset(request.email(), request.newPassword());
     }
 
     @Override

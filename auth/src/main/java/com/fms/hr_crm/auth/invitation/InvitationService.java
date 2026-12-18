@@ -1,8 +1,12 @@
 package com.fms.hr_crm.auth.invitation;
 
+import com.fms.hr_crm.auth.token.LinkUnavailableException;
+import com.fms.hr_crm.auth.token.SecureTokens;
+
 import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.dto.InvitationPreviewResponse;
 import com.fms.hr_crm.auth.entity.InvitationStatus;
+import com.fms.hr_crm.auth.password.PasswordService;
 import com.fms.hr_crm.auth.entity.MembershipStatus;
 import com.fms.hr_crm.auth.entity.User;
 import com.fms.hr_crm.auth.entity.UserInvitation;
@@ -43,9 +47,10 @@ public class InvitationService {
     private final TenantMembershipRepository membershipRepository;
     private final MembershipService membershipService;
     private final UserAdministrationPolicy policy;
-    private final InvitationTokens tokens;
+    private final SecureTokens tokens;
     private final InvitationProperties properties;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordService passwordService;
     private final TenantDirectoryApi tenantDirectory;
     private final SessionAccessCache accessCache;
     private final ApplicationEventPublisher events;
@@ -160,8 +165,7 @@ public class InvitationService {
 
     private void activate(UserInvitation invitation, User user, String password) {
         var now = LocalDateTime.now();
-        user.setPassword(passwordEncoder.encode(password));
-        user.setPasswordChangedAt(now);
+        passwordService.change(user, password, false);   // the old hash was random, not a password they knew
         user.setMustChangePassword(false);
         user.setEmailVerified(true);           // they opened the link sent to this address
         user.setTermsAcceptedAt(now);
@@ -212,18 +216,18 @@ public class InvitationService {
 
     private UserInvitation usableInvitation(String token) {
         if (!StringUtils.hasText(token)) {
-            throw new InvitationUnavailableException("This invitation link is not valid");
+            throw new LinkUnavailableException("This invitation link is not valid");
         }
         var invitation = invitationRepository.findByTokenHash(tokens.hash(token)).orElseThrow(() ->
-                new InvitationUnavailableException("This invitation link is not valid, or a newer one has been sent"));
+                new LinkUnavailableException("This invitation link is not valid, or a newer one has been sent"));
         switch (invitation.getStatus()) {
-            case ACCEPTED -> throw new InvitationUnavailableException(
+            case ACCEPTED -> throw new LinkUnavailableException(
                     "This invitation has already been used. Please sign in.");
-            case REVOKED -> throw new InvitationUnavailableException("This invitation has been withdrawn");
+            case REVOKED -> throw new LinkUnavailableException("This invitation has been withdrawn");
             case PENDING -> { }
         }
         if (invitation.isExpired(LocalDateTime.now())) {
-            throw new InvitationUnavailableException(
+            throw new LinkUnavailableException(
                     "This invitation has expired. Ask your administrator to send a new one.");
         }
         return invitation;
@@ -232,7 +236,7 @@ public class InvitationService {
     private User invitedUserOf(UserInvitation invitation) {
         return userRepository.findById(invitation.getUserId())
                 .filter(user -> user.getStatus() == UserStatus.INVITED)
-                .orElseThrow(() -> new InvitationUnavailableException("This invitation can no longer be used"));
+                .orElseThrow(() -> new LinkUnavailableException("This invitation can no longer be used"));
     }
 
     private String workspaceName(UUID tenantId) {

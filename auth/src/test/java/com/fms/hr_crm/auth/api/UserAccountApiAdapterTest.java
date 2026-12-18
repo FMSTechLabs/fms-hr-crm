@@ -35,7 +35,9 @@ class UserAccountApiAdapterTest {
     private final AuthService authService = mock(AuthService.class);
     private final com.fms.hr_crm.auth.repository.UserRepository userRepository =
             mock(com.fms.hr_crm.auth.repository.UserRepository.class);
-    private final UserAccountApiAdapter adapter = new UserAccountApiAdapter(authService, mock(com.fms.hr_crm.auth.invitation.InvitationService.class), userRepository,
+    private final com.fms.hr_crm.auth.password.PasswordChangeService passwordChange =
+            mock(com.fms.hr_crm.auth.password.PasswordChangeService.class);
+    private final UserAccountApiAdapter adapter = new UserAccountApiAdapter(authService, mock(com.fms.hr_crm.auth.invitation.InvitationService.class), passwordChange, userRepository,
             Validation.buildDefaultValidatorFactory().getValidator());
 
     @Test
@@ -99,7 +101,7 @@ class UserAccountApiAdapterTest {
         adapter.adminResetPassword(new ResetPasswordRequest("u@x.local", "NewPassword1!"));
         adapter.unlockUser(new UnlockUserRequest("u@x.local"));
 
-        verify(authService).adminResetPassword("u@x.local", "NewPassword1!");
+        verify(passwordChange).adminReset("u@x.local", "NewPassword1!");
         verify(authService).unlockUser("u@x.local");
     }
 }

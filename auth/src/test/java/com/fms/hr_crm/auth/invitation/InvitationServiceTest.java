@@ -1,5 +1,8 @@
 package com.fms.hr_crm.auth.invitation;
 
+import com.fms.hr_crm.auth.token.LinkUnavailableException;
+import com.fms.hr_crm.auth.token.SecureTokens;
+
 import com.fms.hr_crm.auth.access.SessionAccessCache;
 import com.fms.hr_crm.auth.entity.InvitationStatus;
 import com.fms.hr_crm.auth.entity.MembershipStatus;
@@ -41,14 +44,19 @@ class InvitationServiceTest {
     private final TenantMembershipRepository memberships = mock(TenantMembershipRepository.class);
     private final MembershipService membershipService = mock(MembershipService.class);
     private final UserAdministrationPolicy policy = mock(UserAdministrationPolicy.class);
-    private final InvitationTokens tokens = new InvitationTokens();
+    private final SecureTokens tokens = new SecureTokens();
     private final InvitationProperties properties = new InvitationProperties(Duration.ofHours(48), Duration.ofMinutes(1), 3);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
+    private final com.fms.hr_crm.auth.password.PasswordService passwords = new com.fms.hr_crm.auth.password.PasswordService(
+            new com.fms.hr_crm.auth.password.PasswordPolicy(new com.fms.hr_crm.auth.password.AccountSecurityProperties(8, 5,
+                    Duration.ofHours(1), Duration.ofHours(24), 3)),
+            encoder, mock(com.fms.hr_crm.auth.repository.PasswordHistoryRepository.class),
+            new com.fms.hr_crm.auth.password.AccountSecurityProperties(8, 5, Duration.ofHours(1), Duration.ofHours(24), 3));
     private final TenantDirectoryApi directory = mock(TenantDirectoryApi.class);
     private final SessionAccessCache cache = mock(SessionAccessCache.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final InvitationService service = new InvitationService(users, invitations, memberships, membershipService,
-            policy, tokens, properties, encoder, directory, cache, events);
+            policy, tokens, properties, encoder, passwords, directory, cache, events);
 
     private final UUID tenant = UUID.randomUUID();
 
@@ -220,8 +228,8 @@ class InvitationServiceTest {
 
     @Test
     void anUnknownTokenIsUnavailable() {
-        assertThatThrownBy(() -> service.preview("nope")).isInstanceOf(InvitationUnavailableException.class);
-        assertThatThrownBy(() -> service.preview(" ")).isInstanceOf(InvitationUnavailableException.class);
+        assertThatThrownBy(() -> service.preview("nope")).isInstanceOf(LinkUnavailableException.class);
+        assertThatThrownBy(() -> service.preview(" ")).isInstanceOf(LinkUnavailableException.class);
     }
 
     @Test
@@ -229,7 +237,7 @@ class InvitationServiceTest {
         var user = invitedUser();
         pending(user, "tok", LocalDateTime.now().minusHours(49), LocalDateTime.now().minusMinutes(1));
         assertThatThrownBy(() -> service.accept("tok", "Password1!", true))
-                .isInstanceOf(InvitationUnavailableException.class).hasMessageContaining("expired");
+                .isInstanceOf(LinkUnavailableException.class).hasMessageContaining("expired");
     }
 
     @Test
@@ -273,7 +281,7 @@ class InvitationServiceTest {
         pending(user, "tok", LocalDateTime.now(), LocalDateTime.now().plusHours(40));
         user.setStatus(UserStatus.INACTIVE);
         assertThatThrownBy(() -> service.accept("tok", "Password1!", true))
-                .isInstanceOf(InvitationUnavailableException.class);
+                .isInstanceOf(LinkUnavailableException.class);
     }
 
     @Test

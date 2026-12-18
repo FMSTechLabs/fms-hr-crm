@@ -74,6 +74,13 @@ app:
     expiry: 48h                # how long a link works
     resend-cooldown: 1m        # least time between two sends of one invitation
     max-sends: 5               # sends allowed for one invitation, the first included
+  # Passwords and emailed account links (Phase 2.2)
+  account-security:
+    password-min-length: 8
+    password-history: 5        # earlier passwords that may not be reused
+    reset-link-expiry: 1h
+    verify-link-expiry: 24h
+    links-per-hour: 3          # most reset or verification emails per user per hour
   seed:
     demo-users: false
   bootstrap:

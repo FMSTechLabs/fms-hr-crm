@@ -68,12 +68,4 @@ public class AuthController {
         return ResponseEntity.ok(authService.validateToken(token));
     }
 
-    /** Change password for the currently authenticated user. */
-    @PostMapping("/change-password")
-    public ResponseEntity<Void> changePassword(
-            @AuthenticationPrincipal String username,
-            @RequestBody Map<String, String> body) {
-        authService.changePassword(username, body.get("currentPassword"), body.get("newPassword"));
-        return ResponseEntity.ok().build();
-    }
 }

@@ -2,6 +2,7 @@ package com.fms.hr_crm.support;
 
 import com.fms.hr_crm.auth.invitation.InvitationSentEvent;
 import com.fms.hr_crm.auth.invitation.InvitationService;
+import com.fms.hr_crm.auth.password.AccountEmailEvent;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.event.EventListener;
 
@@ -10,13 +11,14 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Stands in for the invitee's mailbox: keeps the latest invitation token sent to each address, and accepts it the way
+ * Stands in for users' mailboxes: keeps the latest invitation, reset and verification tokens sent to each address, and accepts it the way
  * the accept-invitation page does. Add with {@code @Import(InvitationInbox.class)}.
  */
 @TestComponent
 public class InvitationInbox {
 
     private final Map<String, String> latestToken = new ConcurrentHashMap<>();
+    private final Map<String, String> latestAccountToken = new ConcurrentHashMap<>();
     private final InvitationService invitationService;
 
     public InvitationInbox(InvitationService invitationService) {
@@ -26,6 +28,24 @@ public class InvitationInbox {
     @EventListener
     void onInvitationSent(InvitationSentEvent event) {
         latestToken.put(event.email().trim().toLowerCase(), event.token());
+    }
+
+    @EventListener
+    void onAccountEmail(AccountEmailEvent event) {
+        if (event.token() != null) {
+            latestAccountToken.put(event.kind() + ":" + event.email().trim().toLowerCase(), event.token());
+        }
+    }
+
+    /** The token of the latest password-reset or verification link sent to this address. */
+    public String linkToken(String email, AccountEmailEvent.Kind kind) {
+        return Optional.ofNullable(latestAccountToken.get(kind + ":" + email.trim().toLowerCase()))
+                .orElseThrow(() -> new AssertionError("No " + kind + " link was sent to " + email));
+    }
+
+    /** Whether any link of this kind was sent to this address. */
+    public boolean hasLink(String email, AccountEmailEvent.Kind kind) {
+        return latestAccountToken.containsKey(kind + ":" + email.trim().toLowerCase());
     }
 
     /** The token of the latest invitation sent to this address. */

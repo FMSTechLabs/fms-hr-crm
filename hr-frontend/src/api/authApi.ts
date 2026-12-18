@@ -8,6 +8,7 @@ export interface UserInfo {
   tenantId: string | null
   tenantName: string | null
   userType: 'PLATFORM' | 'TENANT'
+  emailVerified: boolean
 }
 
 export interface LoginResponse {
@@ -83,6 +84,26 @@ export const restoreSession = async (): Promise<UserInfo | null> => {
     localStorage.removeItem('refreshToken')
     return null
   }
+}
+
+/** Emails a reset link if the address has an account. The server answers the same either way. */
+export const forgotPassword = async (email: string): Promise<void> => {
+  await api.post('/auth/password/forgot', { email })
+}
+
+/** Sets a new password from a reset link; every session ends. */
+export const resetPassword = async (token: string, newPassword: string): Promise<void> => {
+  await api.post('/auth/password/reset', { token, newPassword })
+}
+
+/** Emails the signed-in user a link to confirm their address. */
+export const sendVerificationEmail = async (): Promise<void> => {
+  await api.post('/auth/email/verification')
+}
+
+/** Confirms an email address from the emailed link. */
+export const verifyEmail = async (token: string): Promise<void> => {
+  await api.post('/auth/email/verify', { token })
 }
 
 export const changePassword = async (currentPassword: string, newPassword: string) => {

@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-18 (Phase 2, step 2.1). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-18 (Phase 2, step 2.2). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -57,6 +57,12 @@ Last updated: 2026-12-18 (Phase 2, step 2.1). Full run: see the step 2.1 commit 
 | 2.1 | Web app: accept-invitation page (token kept after `#`, sent only in a request body), Invite User form, Invited status with Resend and Withdraw, no password fields in tenant creation | IMPLEMENTED | lint and production build pass; not clicked through in a browser |
 | 2.1 | Audit: invitations logged (who, whom, tenant); stored audit trail for tenant-side actions comes with the notification/audit work | IMPLEMENTED | log lines in `InvitationService` |
 | 2.1 | Rate limiting of the public accept/preview endpoints | NOT_STARTED | Phase 2.4 (Bucket4j); tokens are 256-bit so guessing is not practical |
+| 2.2 | Forgot password: same 202 answer whether or not the address has an account (no enumeration); link only for ACTIVE accounts; at most 3 per hour | TESTED | `PasswordRecoveryIntegrationTest.forgotPasswordAnswersTheSameForUnknownAddresses`, `.forgotPasswordIsLimitedPerHour`, `AccountRecoveryServiceTest` |
+| 2.2 | Reset through email: single-use, 1 h link (hash stored), all other reset links used up, every session ended, "password changed" email | TESTED | `PasswordRecoveryIntegrationTest.aForgottenPasswordIsResetFromTheEmailedLink`, `AccountTokenServiceTest` |
+| 2.2 | Password strength (8–128, letter and digit, not common, not the email) and history (current + last 5 refused) on accept, reset, change and support reset | TESTED | `PasswordPolicyTest`, `PasswordServiceTest`, `PasswordRecoveryIntegrationTest` |
+| 2.2 | Change password: checks current password, applies rules, ends every session (the web app signs in again), notifies by email | TESTED | `PasswordRecoveryIntegrationTest.changingThePasswordChecksTheRulesAndEndsSessions`, `PasswordChangeServiceTest` |
+| 2.2 | Email verification: signed-in user asks for a link (24 h, 3 per hour), link confirms the address; invitation acceptance and password reset also confirm it; `emailVerified` in the login response and a banner in the web app | TESTED | `PasswordRecoveryIntegrationTest.anEmailAddressIsVerifiedFromTheLink` |
+| 2.2 | Web app: forgot-password, reset-password and confirm-email pages | IMPLEMENTED | build passes; not clicked through in a browser |
 
 ## Later phases
 

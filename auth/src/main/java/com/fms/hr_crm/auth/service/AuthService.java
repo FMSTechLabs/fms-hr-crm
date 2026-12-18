@@ -209,40 +209,7 @@ public class AuthService {
         return new RegisterResponse(saved.getId());
     }
 
-    @Transactional
-    public void changePassword(String email, String currentPassword, String newPassword) {
-        var user = findUserByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-            throw new BadCredentialsException("Current password is incorrect");
-        }
-
-        user.setPassword(passwordEncoder.encode(newPassword));
-        user.setMustChangePassword(false);
-        user.setPasswordChangedAt(LocalDateTime.now());
-        userRepository.save(user);
-
-        // Invalidate all existing sessions
-        sessionService.revokeAll(user.getId(), SessionRevokeReason.PASSWORD_CHANGED);
-        log.info("Password changed for {}", email);
-    }
-
-    /**
-     * Platform admin resets a user's password without needing their current password.
-     * All existing sessions are invalidated.
-     */
-    @Transactional
-    public void adminResetPassword(String email, String newPassword) {
-        var user = findUserByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + email));
-        user.setPassword(passwordEncoder.encode(newPassword));
-        user.setMustChangePassword(true);
-        user.setPasswordChangedAt(LocalDateTime.now());
-        userRepository.save(user);
-        sessionService.revokeAll(user.getId(), SessionRevokeReason.PASSWORD_RESET);
-        log.info("Admin reset password for {}", email);
-    }
 
     /**
      * Platform admin unlocks a suspended or inactive user, restoring their status to ACTIVE.
@@ -323,7 +290,8 @@ public class AuthService {
                 user.getEmail(),
                 user.getRole().name(),
                 user.getTenantId(),
-                user.getUserType().name()
+                user.getUserType().name(),
+                user.isEmailVerified()
         );
         return new LoginResponse(
                 accessToken,

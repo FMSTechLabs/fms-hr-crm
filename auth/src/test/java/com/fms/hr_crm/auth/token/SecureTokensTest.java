@@ -1,4 +1,4 @@
-package com.fms.hr_crm.auth.invitation;
+package com.fms.hr_crm.auth.token;
 
 import org.junit.jupiter.api.Test;
 
@@ -6,9 +6,9 @@ import java.util.HashSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class InvitationTokensTest {
+class SecureTokensTest {
 
-    private final InvitationTokens tokens = new InvitationTokens();
+    private final SecureTokens tokens = new SecureTokens();
 
     @Test
     void tokensAreLongUrlSafeAndUnique() {

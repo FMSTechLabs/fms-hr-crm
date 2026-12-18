@@ -15,7 +15,8 @@ class InvitationEmailListenerTest {
 
     private final InvitationEmailComposer composer = mock(InvitationEmailComposer.class);
     private final EmailSender sender = mock(EmailSender.class);
-    private final InvitationEmailListener listener = new InvitationEmailListener(composer, sender);
+    private final AccountEmailComposer accountComposer = mock(AccountEmailComposer.class);
+    private final InvitationEmailListener listener = new InvitationEmailListener(composer, accountComposer, sender);
 
     private final InvitationSentEvent sent = new InvitationSentEvent("a@x.local", "A", "Acme", UserRole.TENANT_AGENT,
             "t", LocalDateTime.now());
@@ -40,5 +41,14 @@ class InvitationEmailListenerTest {
         when(composer.invitation(any())).thenReturn(new EmailMessage("a@x.local", "s", "t", "h"));
         doThrow(new EmailDeliveryException("smtp down", null)).when(sender).send(any());
         assertThatCode(() -> listener.onInvitationSent(sent)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void sendsAccountEmails() {
+        var event = com.fms.hr_crm.auth.password.AccountEmailEvent.passwordChanged("a@x.local", "A");
+        var message = new EmailMessage("a@x.local", "s", "t", "h");
+        when(accountComposer.compose(event)).thenReturn(message);
+        listener.onAccountEmail(event);
+        verify(sender).send(message);
     }
 }

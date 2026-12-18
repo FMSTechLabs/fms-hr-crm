@@ -2,7 +2,7 @@ package com.fms.hr_crm.auth.controller;
 
 import com.fms.hr_crm.auth.dto.AcceptInvitationRequest;
 import com.fms.hr_crm.auth.dto.InvitationPreviewResponse;
-import com.fms.hr_crm.auth.dto.InvitationTokenRequest;
+import com.fms.hr_crm.auth.dto.TokenRequest;
 import com.fms.hr_crm.auth.invitation.InvitationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +22,7 @@ public class InvitationController {
     private final InvitationService invitationService;
 
     @PostMapping("/preview")
-    public InvitationPreviewResponse preview(@Valid @RequestBody InvitationTokenRequest request) {
+    public InvitationPreviewResponse preview(@Valid @RequestBody TokenRequest request) {
         return invitationService.preview(request.token());
     }
 
