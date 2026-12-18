@@ -27,7 +27,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
  */
 class ModuleArchitectureTest {
 
-    private static final String[] MODULES = {"auth", "platform", "tenant", "lead"};
+    private static final String[] MODULES = {"auth", "platform", "tenant"};
     private static JavaClasses classes;
 
     @BeforeAll
@@ -71,7 +71,7 @@ class ModuleArchitectureTest {
             .that().resideInAPackage("com.fms.hr_crm.common..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "com.fms.hr_crm.auth..", "com.fms.hr_crm.platform..", "com.fms.hr_crm.tenant..",
-                    "com.fms.hr_crm.lead..", "com.fms.hr_crm.app..")
+                    "com.fms.hr_crm.app..")
             .because("common is shared by every module and must not know about them");
 
     private static final ArchRule noFieldInjection = noFields()

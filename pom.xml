@@ -20,7 +20,6 @@
 		<module>auth</module>
 		<module>platform</module>
 		<module>tenant</module>
-		<module>lead</module>
 		<module>app</module>
 	</modules>
 
@@ -62,7 +61,6 @@
 			<dependency><groupId>com.fms</groupId><artifactId>auth</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>platform</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>tenant</artifactId><version>${project.version}</version></dependency>
-			<dependency><groupId>com.fms</groupId><artifactId>lead</artifactId><version>${project.version}</version></dependency>
 			<!-- Architecture rules in tests -->
 			<dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit</artifactId><version>${archunit.version}</version><scope>test</scope></dependency>
 			<!-- JWT -->

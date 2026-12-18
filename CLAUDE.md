@@ -5,7 +5,7 @@ This is a Spring Boot HR CRM system for recruitment agencies, built as a **modul
 (same layout as FundDash): one deployable app made of Maven modules. Details: `MODULE_STRUCTURE.md`.
 It uses Claude API for AI features (lead scoring, call summaries, resume parsing).
 
-- Parent Maven project: `common`, `auth`, `platform`, `tenant`, `lead`, and `app` (the only Spring Boot main)
+- Parent Maven project: `common`, `auth`, `platform`, `tenant`, and `app` (the only Spring Boot main)
 - One app, one port: 8080. No gateway, no service registry
 - Each module owns its own DB schema and Liquibase changelog; no joins across module schemas
 - Modules call each other in process through interfaces in `common.api`, never over HTTP
@@ -32,7 +32,6 @@ It uses Claude API for AI features (lead scoring, call summaries, resume parsing
 - `auth/` — JWT issuance, refresh tokens, user management (`/auth/**`, schema `auth`)
 - `platform/` — Tenant management, platform stats, subscriptions (`/api/platform/**`, schema `platform`)
 - `tenant/` — Tenant CRM and AI Calling Centre (`/api/tenant/**`, schema `tenant`)
-- `lead/` — Older recruitment leads and recruiters (`/api/leads/**`, `/api/recruiters/**`, `/api/dashboard/**`, tables in each tenant's schema)
 - Planned, no code yet: AI (Claude), calling (Twilio), WhatsApp, ops. Add them as modules, not services
 - Each module owns a security chain for its URL prefix (`SecurityChainOrder`); unclaimed URLs get 401
 
@@ -46,7 +45,7 @@ It uses Claude API for AI features (lead scoring, call summaries, resume parsing
 
 ## Database
 - h2 for development, PostgreSQL for production
-- PostgreSQL 16 (Neon), one database. Shared module schemas `auth`, `platform`, `tenant` (entities use `@Table(schema = <Module>Schema.NAME)`); tenant data (tenant and lead modules) lives in one schema per tenant, `tenant_<id hex>`, with entities that name no schema. See `docs/SAAS_ARCHITECTURE.md` §3
+- PostgreSQL 16 (Neon), one database. Shared module schemas `auth`, `platform`, `tenant` (entities use `@Table(schema = <Module>Schema.NAME)`); tenant data lives in one schema per tenant, `tenant_<id hex>`, with entities that name no schema. See `docs/SAAS_ARCHITECTURE.md` §3
 - Naming: snake_case tables, e.g. `lead_pipeline`, `call_recordings`
 - Migrations: Liquibase changelogs in `<module>/src/main/resources/db/changelog/<module>/changes/`
 - Master changelog at `<module>/src/main/resources/db/changelog/<module>/db.changelog-master.xml` includes individual files

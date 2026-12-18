@@ -13,7 +13,6 @@ HTTP between modules. The React/Vite frontend (`hr-frontend`) calls the app dire
 | `auth` | `com.fms.hr_crm.auth` | Sign-in, JWT issuance, refresh tokens, users, welcome emails. URLs `/auth/**` | `auth` |
 | `platform` | `com.fms.hr_crm.platform` | Tenants, subscriptions, licences, support tools, audit log. URLs `/api/platform/**` | `platform` |
 | `tenant` | `com.fms.hr_crm.tenant` | The tenant CRM (users, teams, leads, clients, properties, deals, tasks...) and the AI Calling Centre. URLs `/api/tenant/**` | `tenant` |
-| `lead` | `com.fms.hr_crm.lead` | Older recruitment leads and recruiters. URLs `/api/leads/**`, `/api/recruiters/**`, `/api/dashboard/**` | `lead` |
 | `app` | `com.fms.hr_crm` | `HrCrmApplication` (the only `main`), all `application-*.yaml`, CORS, the fallback security chain, and every `@SpringBootTest` | — |
 
 Dependency rule: a module depends on `common` (and, if ever needed, on modules listed before it in
@@ -46,7 +45,7 @@ Each module keeps its own:
 
 Class names may repeat across modules (`SecurityConfig`, `DashboardService`, `LeadRepository`...):
 the app names beans and repositories by their fully qualified class name. JPA entity names must be
-unique, so the lead module's `Lead` is `@Entity(name = "RecruitmentLead")`.
+unique across modules.
 
 ## Layout
 
@@ -57,7 +56,6 @@ fms-hr-crm/
 ├── auth/              src/main/java/com/fms/hr_crm/auth/...      src/main/resources/db/changelog/auth/
 ├── platform/          src/main/java/com/fms/hr_crm/platform/...  src/main/resources/db/changelog/platform/
 ├── tenant/            src/main/java/com/fms/hr_crm/tenant/...    src/main/resources/db/changelog/tenant/
-├── lead/              src/main/java/com/fms/hr_crm/lead/...      src/main/resources/db/changelog/lead/
 ├── app/               src/main/java/com/fms/hr_crm/HrCrmApplication.java
 │                      src/main/resources/application*.yaml
 │                      src/test/java/... (integration tests, one package per module)

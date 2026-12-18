@@ -18,7 +18,7 @@ This file lists what the code does **today**. Each feature is marked:
 | `auth` | — | ✅ | Login, JWT and refresh tokens, register, change password; reset/unlock for the platform's support tools (called in process) |
 | `platform` | — | ✅ | SaaS back office: tenants, status, subscriptions, licences, audit, support |
 | `tenant` | — | ✅ | The CRM each tenant uses: leads, clients, properties, appointments, deals, tasks, notes, users, teams, settings, AI Calling Centre |
-| `lead` | — | ✅ | Recruitment leads and recruiters with a status pipeline (`/api/leads`, `/api/recruiters`, `/api/dashboard`) |
+| `lead` | — | ❌ | Removed 2026-12-18 (older recruitment leads module) |
 | `common` | — | ✅ | Shared `UserRole`/`UserType`, the interfaces modules call each other through (`common.api`), the schema-aware Liquibase factory |
 | `hr-frontend` | 5173 | ✅ | React 19 + Vite SPA, with separate menus for platform users and tenant users |
 | calling | — | 📄 | No module. The frontend pages for it exist |
@@ -28,7 +28,7 @@ This file lists what the code does **today**. Each feature is marked:
 
 > **Since 2026-12-13 the backend is a modular monolith** (like FundDash): one Spring Boot app on port 8080 built from Maven modules. The registry and gateway are gone, and modules call each other through Java interfaces instead of Feign/HTTP. Sections below that mention services, ports 8081–8088 or the gateway describe the old layout; the module of the same name now holds that code.
 
-> **Domain note:** `hr-tenant-service` is modelled as a **real-estate CRM** (properties with bedrooms and sq ft, deals with sale price and commission, viewing appointments). The **recruitment** model (candidates, recruiters, position required) lives in `hr-lead-service`, and the current UI does not use it.
+> **Domain note:** `hr-tenant-service` is modelled as a **real-estate CRM** (properties with bedrooms and sq ft, deals with sale price and commission, viewing appointments). The older **recruitment** model (candidates, recruiters) was removed on 2026-12-18.
 
 ---
 
@@ -145,36 +145,15 @@ Read-only API: dashboard, leads, clients, properties, appointments, deals, setti
 
 ---
 
-## 5. Recruitment leads (`hr-lead-service`), present in the backend but not in the UI
+## 5. Recruitment leads (removed)
 
-This is the original recruitment-agency feature set. The gateway routes `/api/leads`, `/api/recruiters` and `/api/dashboard` here.
-
-| Feature | Endpoint | Status |
-|---|---|---|
-| Candidate leads: name, phone, email, company, position required, source (REFERRAL / PORTAL / WALK_IN / COLD_CALL / SOCIAL_MEDIA / OTHER) | `POST/GET /api/leads`, `GET /api/leads/{id}` | ⚠️ see §6 |
-| Duplicate check by phone or email within a tenant | — | ✅ in code |
-| **Round-robin auto-assignment** to the active recruiter with the fewest leads | — | ✅ in code |
-| Status pipeline with enforced transitions: NEW → CONTACTED → INTERESTED / NOT_INTERESTED → CONVERTED → CLOSED. Moving to CONTACTED stamps `lastContactedAt` | `POST /api/leads/{id}/transition` | ✅ in code. ⚠️ the `note` field is accepted but thrown away |
-| Reassign the recruiter | `POST /api/leads/{id}/assign?recruiterId=` | ✅ in code |
-| Soft delete (`deletedAt`) | `DELETE /api/leads/{id}` | ✅ in code |
-| Pipeline counts by status | `GET /api/leads/pipeline/stats` | ✅ in code |
-| Recruiter dashboard (pipeline + top 5 recruiters) | `GET /api/dashboard/stats` | ✅ runs |
-| Recruiters: list (with count of leads assigned), onboard, deactivate, search by name | `/api/recruiters` | ✅ runs |
-| Onboarding a recruiter also tries to create a login in calling-service | — | ⚠️ calling-service does not exist, so this fails quietly with a warning |
-| CSV lead import (name, phone, email, company, position, source, recruiter_id), with per-row errors | `CsvImportService` | ⚠️ the service exists but **no endpoint exposes it** |
-| AI score / label (HOT / WARM / COLD) fields | — | 📄 the fields exist, but no AI service fills them |
-| Internal endpoints for calling-service: campaign queue, status update, recruiter's leads, lead phone (protected by the `X-Internal-Service` header) | `/api/leads/internal/**` | ✅ in code |
-| Thymeleaf pages (`templates/dashboard.html`, `leads/`, `recruiters/`, `login.html`) | — | ⚠️ the templates exist, but no MVC controller serves them |
-
-The frontend has `LeadsPage`, `LeadDetailPage`, `RecruitersPage`, `DashboardPage`, `CallsPage`, `CallDetailPage` and `CampaignsPage` with API clients, but **none of these pages are routed in `App.tsx`**, so they cannot be reached.
-
----
+The older recruitment module (`/api/leads`, `/api/recruiters`, `/api/dashboard`) and its unrouted frontend pages were removed on 2026-12-18. Leads live in the tenant CRM (section 4).
 
 ## 6. Known gaps and bugs found during this review
 
 > **Status (branch `fix/review-bugs`):** all 11 items below are fixed, with unit and integration tests. Other fixes on that branch: tenant ids are now handled as UUID strings in the frontend; agent and viewer roles are checked by their real names (`TENANT_AGENT`, `TENANT_VIEWER`); new tasks default to the creator; the admin can see and assign every lead, client, deal and task; Clients, Deals, Appointments, Tasks, Teams and Users use dropdowns instead of typing ids; a wrong role now gets 403 instead of 401.
 >
-> **Still open:** deleting a tenant user does not disable their login; the lead-service status transition note is discarded; the CSV lead import has no endpoint.
+> **Still open:** deleting a tenant user does not disable their login.
 
 1. **Maven build fails on a clean checkout.** `hr-auth-service/.../entity/UserRole.java` is fully commented out, and `DataInitializer` imports `entity.*`, so javac reports "file does not contain class UserRole". I deleted that empty file in a scratch copy to build for this review. The repository is unchanged. The fix is to delete the file.
 2. **lead-service ignores the JWT.** It has no JWT filter, so `@AuthenticationPrincipal UserPrincipal` is always null. `/api/leads` therefore errors (403 through the gateway), while `/api/recruiters` and `/api/dashboard` fall back to a hard-coded tenant `00000000-...-0001`. All `/api/**` paths are also `permitAll()`.

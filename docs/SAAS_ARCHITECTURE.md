@@ -13,7 +13,6 @@ One Spring Boot 3.5.4 application (Java 17), a modular monolith:
 | `auth` | Identity: logins, JWT, refresh tokens, password changes, welcome email |
 | `platform` | Tenants, plans, subscriptions, licences, platform audit, support tools |
 | `tenant` | Tenant CRM (leads, clients, properties, appointments, deals, tasks, notes), tenant users and teams, settings, AI Calling Centre |
-| `lead` | Older recruitment module (API only, not extended) |
 | `app` | The `main` class, configuration, CORS, fallback security, all `@SpringBootTest` tests |
 
 Frontend: React 19 + Vite + TypeScript (`hr-frontend`). Hosting: Render (Docker web service + static site).
@@ -22,7 +21,7 @@ billing, storage) arrive as new Maven modules, never as separate services.
 
 ## 2. Database schema strategy
 
-**Built today: schema per module.** Schemas `auth`, `platform`, `tenant`, `lead`. All tenants share the `tenant`
+**Built today: schema per module.** Schemas `auth`, `platform`, `tenant`. All tenants share the `tenant`
 schema and are separated by a `tenant_id` column read from the JWT.
 
 **Target: schema per tenant** (Phase 1, steps 1.3–1.7):
@@ -32,7 +31,6 @@ schema and are separated by a `tenant_id` column read from the JWT.
 | `platform` | Tenants, status history, provisioning runs and steps, tenant schema registry, tenant migration history, plans, plan features, subscriptions, invoices, payments, licence allocations, usage, platform audit, support tickets, feature flags, outbox |
 | `auth` (the identity schema) | Global users (no tenant column), credentials, hashed refresh tokens, sessions, email verifications, password resets, invitations, login history, membership index |
 | `tenant_<n>` | One per tenant: membership profiles, roles, permissions, teams, offices, settings, all CRM records, voice configuration, calls and jobs, notification preferences, tenant audit |
-| `lead` | Unchanged |
 
 The `auth` schema keeps its name (decision Q2 in the plan): renaming a live schema adds risk and no value.
 There is no existing customer data (confirmed 2026-12-15), so the shared `tenant` schema tables are retired and
@@ -53,8 +51,8 @@ the demo tenant is re-seeded into its own schema rather than migrated.
    never carry one tenant's schema into another tenant's request; a query without a tenant fails instead of reading
    the wrong data.
 5. Platform and auth entities keep an explicit `@Table(schema = …)`. Tenant entities have no fixed schema. The
-   per-tenant changelogs (each module registers a `TenantChangelog` bean: tenant module `db.changelog-master.xml`,
-   lead module `db.changelog-tenant.xml` with `recruitment_leads` and `recruiters`) run in every tenant schema
+   per-tenant changelogs (each module registers a `TenantChangelog` bean: tenant module `db.changelog-master.xml`)
+   run in every tenant schema
    (`TenantSchemaMigrator`): when platform
    creates a tenant (`TenantSchemaApi`) and for all tenants at start-up. The module's shared `tenant` schema keeps
    cross-tenant tables (`db.changelog-shared.xml`: webhook routes) and a reference copy of the tenant tables, which

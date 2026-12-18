@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
 /**
  * The single HR CRM application. It sits in the root package so component, entity and repository
- * scanning pick up every module (auth, platform, tenant, lead) from their own Maven jars.
+ * scanning pick up every module (auth, platform, tenant) from their own Maven jars.
  * <p>
  * Modules may reuse class names (each has its own SecurityConfig, LiquibaseConfig, DashboardService,
  * LeadRepository...), so beans and repositories are named by their fully qualified class name.

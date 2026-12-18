@@ -14,7 +14,7 @@ the open decisions in §4 are settled. §5 covers configurability and the qualit
 
 ### 1.1 Architecture
 
-- One Spring Boot 3.5.4 app (Java 17) built from Maven modules `common`, `auth`, `platform`, `tenant`, `lead`, `app`.
+- One Spring Boot 3.5.4 app (Java 17) built from Maven modules `common`, `auth`, `platform`, `tenant`, `app` (the older `lead` recruitment module was removed on 2026-12-18).
   Modules talk through interfaces in `common.api`. Deployed to Render (Docker) with Neon Postgres.
 - **Database strategy today is schema per module, not schema per tenant.** There are four schemas
   (`auth`, `platform`, `tenant`, `lead`). Every tenant's CRM rows live together in the `tenant` schema and are
@@ -29,7 +29,7 @@ the open decisions in §4 are settled. §5 covers configurability and the qualit
 | `auth` | `users` (has `tenant_id`, `role`, `user_type`: one tenant per user), `refresh_tokens` | Identity schema (global) |
 | `platform` | `tenants` (plan, status, subscription and licence columns all on one row), `audit_logs` | Platform schema (split into plans, subscriptions, licences, usage…) |
 | `tenant` | `tenant_users`, `teams`, `office_locations`, `company_settings`, `leads`, `clients`, `properties`, `appointments`, `deals`, `tasks`, `notes`, `voice_provider_configs`, `voice_cost_configurations`, `voice_calls`, `voice_call_events`, `voice_call_transcripts`, `voice_jobs`, `voice_webhook_events` | One `tenant_<n>` schema per tenant (`tenant_users` becomes `tenant_memberships`) |
-| `lead` | `leads`, `recruiters` (older recruitment module) | Leave as is (not expanded, per the requirements) |
+| `lead` | `leads`, `recruiters` (older recruitment module) | Removed 2026-12-18 (vinay: not needed; the tenant CRM has leads) |
 
 ### 1.3 Identity and security today
 
@@ -78,7 +78,6 @@ The full write-up goes into `docs/SAAS_ARCHITECTURE.md` during Phase 1.
 | `platform` | tenants, tenant_status_history, provisioning runs, tenant schema registry and migration history, plans, plan_features, subscriptions, subscription_history, invoices, payments, payment_events, licence_allocations, tenant_usage, platform audit, support tickets, feature flags, outbox | Platform changelog, once per deploy |
 | `identity` (today `auth`, see decision Q2) | users (global identity, no tenant), credentials, refresh tokens (hashed), sessions, email verifications, password resets, invitations, login history, tenant_membership_index (user → tenant, role, status) | Identity changelog, once per deploy |
 | `tenant_<n>` | memberships detail, roles, permissions, teams, offices, settings, all CRM records, notes, voice config, calls, jobs, notification preferences, tenant audit | Tenant changelog, once per tenant |
-| `lead` | Recruitment module, unchanged | Lead changelog |
 
 Membership lives in two places on purpose: the **index** in identity (who belongs where, used at login and on every
 request, no schema switch needed) and the **profile** in the tenant schema (team, office, display data).

@@ -31,7 +31,6 @@ in each, and **one schema per module** of the single app:
 | `auth`     | `auth`     |
 | `platform` | `platform` |
 | `tenant`   | `tenant`   |
-| `lead`     | `lead`     |
 
 On first start the app creates each schema, then runs that module's Liquibase changelog in it
 (each schema keeps its own `databasechangelog`). Hibernate validates the tables against the entities.
