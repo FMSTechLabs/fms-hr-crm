@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.voice.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.entity.BaseEntity;
 import com.fms.hr_crm.tenant.voice.model.enums.VoiceCallStatus;
@@ -15,7 +14,7 @@ import java.util.UUID;
 
 /** One AI call to one lead. Links to the existing Lead by id; lead data itself is never copied here. */
 @Entity
-@Table(schema = TenantSchema.NAME, name = "voice_calls")
+@Table(name = "voice_calls")
 @Getter
 @Setter
 @NoArgsConstructor

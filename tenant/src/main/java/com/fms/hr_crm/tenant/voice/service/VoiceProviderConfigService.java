@@ -255,7 +255,7 @@ public class VoiceProviderConfigService {
                 .orElse(IntegrationStatus.PENDING);
         return VoiceProviderConfigResponse.from(config, status, readSettings(config.getSettingsJson()),
                 isSet(config.getCredentialRef()), isSet(config.getWebhookSecretRef()),
-                webhookUrls.forConfig(config.getProviderType(), config.getId()));
+                webhookUrls.forConfig(config.getProviderType(), config.getTenantId(), config.getId()));
     }
 
     private boolean isSet(String reference) {

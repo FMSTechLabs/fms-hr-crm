@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Collection;
 import java.util.UUID;
 
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
@@ -16,6 +18,12 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
     boolean existsByName(String name);
 
     Page<Tenant> findByStatus(TenantStatus status, Pageable pageable);
+
+    @Query("select t.id from Tenant t")
+    List<UUID> findAllIds();
+
+    @Query("select t.id from Tenant t where t.status in :statuses")
+    List<UUID> findIdsByStatusIn(@Param("statuses") Collection<TenantStatus> statuses);
 
     @Query("""
             SELECT t FROM Tenant t

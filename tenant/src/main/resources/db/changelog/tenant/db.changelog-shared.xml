@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Tables shared by all tenants, in the module's own "tenant" schema (not in any tenant's schema).
+         The per-tenant tables are in db.changelog-master.xml, which runs in every tenant schema. -->
+    <include file="db/changelog/tenant/shared/001-create-voice-webhook-routes-table.xml"/>
+</databaseChangeLog>

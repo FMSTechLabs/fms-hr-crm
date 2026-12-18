@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.enums.LeadStatus;
 import jakarta.persistence.*;
@@ -10,7 +9,7 @@ import org.hibernate.annotations.UuidGenerator;
 import java.util.UUID;
 
 @Entity
-@Table(schema = TenantSchema.NAME, name = "leads")
+@Table(name = "leads")
 @Getter
 @Setter
 @NoArgsConstructor

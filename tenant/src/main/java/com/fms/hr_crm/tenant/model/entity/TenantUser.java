@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.enums.TenantUserRole;
 import com.fms.hr_crm.tenant.model.enums.UserStatus;
@@ -11,7 +10,7 @@ import org.hibernate.annotations.UuidGenerator;
 import java.util.UUID;
 
 @Entity
-@Table(schema = TenantSchema.NAME, name = "tenant_users")
+@Table(name = "tenant_users")
 @Getter
 @Setter
 @NoArgsConstructor

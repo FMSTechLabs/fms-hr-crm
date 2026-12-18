@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.voice.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.entity.BaseEntity;
 import com.fms.hr_crm.tenant.voice.model.enums.BillingRoundingMode;
@@ -14,7 +13,7 @@ import java.util.UUID;
 
 /** Pricing for one provider configuration over a date range. */
 @Entity
-@Table(schema = TenantSchema.NAME, name = "voice_cost_configurations")
+@Table(name = "voice_cost_configurations")
 @Getter
 @Setter
 @NoArgsConstructor

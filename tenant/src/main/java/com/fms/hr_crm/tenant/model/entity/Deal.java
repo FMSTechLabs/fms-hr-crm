@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.enums.DealStatus;
 import jakarta.persistence.*;
@@ -12,7 +11,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(schema = TenantSchema.NAME, name = "deals")
+@Table(name = "deals")
 @Getter
 @Setter
 @NoArgsConstructor

@@ -19,6 +19,14 @@ public class LiquibaseConfig {
     @Bean
     public SpringLiquibase tenantLiquibase(DataSource dataSource,
                                         @Value("${spring.liquibase.enabled:true}") boolean enabled) {
+        // reference copy of the per-tenant tables (Hibernate validates entities against it); tenants get theirs
+        // from TenantSchemaMigrator
         return SchemaAwareLiquibaseFactory.create(dataSource, TenantSchema.CHANGELOG, enabled, TenantSchema.NAME);
+    }
+
+    @Bean
+    public SpringLiquibase tenantSharedLiquibase(DataSource dataSource,
+                                                 @Value("${spring.liquibase.enabled:true}") boolean enabled) {
+        return SchemaAwareLiquibaseFactory.create(dataSource, TenantSchema.SHARED_CHANGELOG, enabled, TenantSchema.NAME);
     }
 }

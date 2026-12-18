@@ -1,5 +1,7 @@
 package com.fms.hr_crm.tenant.voice.jobs;
 
+import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
+import com.fms.hr_crm.common.tenant.TenantExecutor;
 import com.fms.hr_crm.tenant.voice.config.VoiceCallingProperties;
 import com.fms.hr_crm.tenant.voice.model.entity.VoiceJob;
 import com.fms.hr_crm.tenant.voice.model.enums.VoiceJobStatus;
@@ -33,11 +35,16 @@ public class VoiceJobWorker {
     private final VoiceJobRepository repository;
     private final VoiceCallingProperties properties;
     private final Clock clock;
+    private final TenantDirectoryApi tenantDirectory;
+    private final TenantExecutor tenantExecutor;
     private final Map<VoiceJobType, VoiceJobHandler> handlers = new EnumMap<>(VoiceJobType.class);
 
     public VoiceJobWorker(VoiceJobRepository repository, VoiceCallingProperties properties, Clock clock,
+                          TenantDirectoryApi tenantDirectory, TenantExecutor tenantExecutor,
                           List<VoiceJobHandler> handlerBeans) {
         this.repository = repository;
+        this.tenantDirectory = tenantDirectory;
+        this.tenantExecutor = tenantExecutor;
         this.properties = properties;
         this.clock = clock;
         for (var handler : handlerBeans) {
@@ -55,8 +62,23 @@ public class VoiceJobWorker {
         }
     }
 
-    /** Claims and runs every job that is due now. Returns how many jobs ran. */
+    /**
+     * Claims and runs every job that is due now, tenant by tenant (each tenant's jobs are in its own schema; only
+     * ACTIVE and TRIAL tenants run). One tenant failing does not stop the others. Returns how many jobs ran.
+     */
     public int runDueJobs() {
+        int ran = 0;
+        for (var tenantId : tenantDirectory.listActiveTenantIds()) {
+            try {
+                ran += tenantExecutor.callAs(tenantId, this::runDueJobsOfCurrentTenant);
+            } catch (RuntimeException e) {
+                log.error("Voice jobs of tenant {} could not run: {}", tenantId, e.toString());
+            }
+        }
+        return ran;
+    }
+
+    private int runDueJobsOfCurrentTenant() {
         var now = clock.instant();
         var ids = repository.findDueJobIds(now, PageRequest.of(0, properties.workerBatchSize()));
         int ran = 0;

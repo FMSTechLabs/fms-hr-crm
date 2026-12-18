@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.enums.PropertyCategory;
 import com.fms.hr_crm.tenant.model.enums.PropertyStatus;
@@ -12,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 @Entity
-@Table(schema = TenantSchema.NAME, name = "properties")
+@Table(name = "properties")
 @Getter
 @Setter
 @NoArgsConstructor

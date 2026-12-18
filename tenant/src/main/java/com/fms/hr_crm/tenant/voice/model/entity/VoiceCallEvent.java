@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.voice.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.entity.BaseEntity;
 import com.fms.hr_crm.tenant.voice.model.enums.VoiceCallEventSource;
@@ -14,7 +13,7 @@ import java.util.UUID;
 
 /** One entry in a call's timeline (status change, transcript ready, ...). */
 @Entity
-@Table(schema = TenantSchema.NAME, name = "voice_call_events")
+@Table(name = "voice_call_events")
 @Getter
 @Setter
 @NoArgsConstructor

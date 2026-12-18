@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.voice.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.entity.BaseEntity;
 import com.fms.hr_crm.tenant.voice.model.enums.VoiceJobStatus;
@@ -14,7 +13,7 @@ import java.util.UUID;
 
 /** A unit of background work, stored in the database so it survives restarts and runs on one instance only. */
 @Entity
-@Table(schema = TenantSchema.NAME, name = "voice_jobs")
+@Table(name = "voice_jobs")
 @Getter
 @Setter
 @NoArgsConstructor

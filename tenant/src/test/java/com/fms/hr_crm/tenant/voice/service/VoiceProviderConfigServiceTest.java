@@ -14,6 +14,7 @@ import com.fms.hr_crm.tenant.voice.provider.ProviderUsagePolicy;
 import com.fms.hr_crm.tenant.voice.provider.VoiceProviderRegistry;
 import com.fms.hr_crm.tenant.voice.provider.bolna.BolnaApiClient;
 import com.fms.hr_crm.tenant.voice.provider.bolna.BolnaVoiceProviderAdapter;
+import com.fms.hr_crm.tenant.voice.service.webhook.VoiceWebhookRouteService;
 import com.fms.hr_crm.tenant.voice.service.webhook.VoiceWebhookUrls;
 import com.fms.hr_crm.tenant.voice.provider.mock.MockVoiceProviderAdapter;
 import com.fms.hr_crm.tenant.voice.provider.model.IntegrationStatus;
@@ -36,6 +37,8 @@ import static org.mockito.Mockito.*;
 class VoiceProviderConfigServiceTest {
 
     private static final UUID TENANT = UUID.randomUUID();
+    private static final UUID ROUTE_KEY = UUID.randomUUID();
+    private final VoiceWebhookRouteService routes = mock(VoiceWebhookRouteService.class);
 
     private VoiceProviderConfigRepository repository;
     private VoiceProviderConfigService service;
@@ -43,6 +46,7 @@ class VoiceProviderConfigServiceTest {
     @BeforeEach
     void setUp() {
         repository = mock(VoiceProviderConfigRepository.class);
+        when(routes.routeKeyFor(any(), any())).thenReturn(ROUTE_KEY);
         when(repository.save(any())).thenAnswer(inv -> {
             VoiceProviderConfig c = inv.getArgument(0);
             if (c.getId() == null) c.setId(UUID.randomUUID());
@@ -57,7 +61,7 @@ class VoiceProviderConfigServiceTest {
                 .withProperty("VOICE_BOLNA_API_KEY", "secret-value")
                 .withProperty("VOICE_MOCK_WEBHOOK_SECRET", "whsec"));
         service = new VoiceProviderConfigService(repository, registry, policy, resolver, objectMapper,
-                new VoiceWebhookUrls(new VoiceProperties(true, false, "https://crm.example.test")));
+                new VoiceWebhookUrls(new VoiceProperties(true, false, "https://crm.example.test"), routes));
     }
 
     private static CreateVoiceProviderConfigRequest create(ProviderType type, String credentialRef, Map<String, String> settings, Boolean isDefault) {
@@ -71,7 +75,8 @@ class VoiceProviderConfigServiceTest {
         assertThat(response.credentialRef()).isEqualTo("VOICE_BOLNA_API_KEY");
         assertThat(response.credentialConfigured()).isTrue();
         assertThat(response.integrationStatus()).isEqualTo(IntegrationStatus.AVAILABLE);
-        assertThat(response.webhookUrl()).isEqualTo("https://crm.example.test/api/tenant/voice/webhooks/bolna/" + response.id());
+        assertThat(response.webhookUrl()).isEqualTo("https://crm.example.test/api/tenant/voice/webhooks/bolna/" + ROUTE_KEY);
+        verify(routes).routeKeyFor(TENANT, response.id());
         assertThat(response.settings()).containsEntry("region", "in");
         assertThat(response.toString()).doesNotContain("secret-value");
     }

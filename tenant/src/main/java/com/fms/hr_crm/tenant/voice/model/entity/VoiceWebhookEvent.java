@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.voice.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.entity.BaseEntity;
 import com.fms.hr_crm.tenant.voice.model.enums.VoiceWebhookStatus;
@@ -17,7 +16,7 @@ import java.util.UUID;
  * The raw payload is kept only until the event is applied, then cleared.
  */
 @Entity
-@Table(schema = TenantSchema.NAME, name = "voice_webhook_events")
+@Table(name = "voice_webhook_events")
 @Getter
 @Setter
 @NoArgsConstructor

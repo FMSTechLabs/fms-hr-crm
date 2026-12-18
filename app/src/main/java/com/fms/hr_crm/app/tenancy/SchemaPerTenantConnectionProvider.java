@@ -15,6 +15,9 @@ import java.util.Locale;
  * tenant's schema; on release it is pointed back at the empty {@link TenantSchemas#NONE} schema before it returns to
  * the pool, so no connection can carry one tenant's schema into another tenant's work. Module entities that name their
  * schema ({@code auth}, {@code platform}, …) are unaffected; tenant entities without a schema follow the tenant.
+ * <p>
+ * Hibernate's own start-up work (schema validation) uses {@link #getAnyConnection()}, which points at a reference
+ * schema holding the same tenant tables (the tenant module's shared schema), never at a real tenant.
  */
 @Slf4j
 public class SchemaPerTenantConnectionProvider implements MultiTenantConnectionProvider<String> {
@@ -22,9 +25,11 @@ public class SchemaPerTenantConnectionProvider implements MultiTenantConnectionP
     private final transient DataSource dataSource;
     /** True on databases that fold unquoted names to upper case (H2); schemas are created unquoted. */
     private final boolean upperCaseNames;
+    private final String referenceSchema;
 
-    public SchemaPerTenantConnectionProvider(DataSource dataSource) {
+    public SchemaPerTenantConnectionProvider(DataSource dataSource, String referenceSchema) {
         this.dataSource = dataSource;
+        this.referenceSchema = referenceSchema;
         SchemaAwareLiquibaseFactory.ensureSchemaExists(dataSource, TenantSchemas.NONE);
         try (var connection = dataSource.getConnection()) {
             this.upperCaseNames = connection.getMetaData().storesUpperCaseIdentifiers();
@@ -40,17 +45,24 @@ public class SchemaPerTenantConnectionProvider implements MultiTenantConnectionP
 
     @Override
     public Connection getAnyConnection() throws SQLException {
-        return dataSource.getConnection();
+        var connection = dataSource.getConnection();
+        try {
+            connection.setSchema(stored(referenceSchema));
+        } catch (SQLException | RuntimeException e) {
+            connection.close();
+            throw e;
+        }
+        return connection;
     }
 
     @Override
     public void releaseAnyConnection(Connection connection) throws SQLException {
-        connection.close();
+        releaseConnection(null, connection);
     }
 
     @Override
     public Connection getConnection(String schema) throws SQLException {
-        var connection = getAnyConnection();
+        var connection = dataSource.getConnection();
         try {
             connection.setSchema(stored(TenantSchemas.requireValid(schema)));
         } catch (SQLException | RuntimeException e) {

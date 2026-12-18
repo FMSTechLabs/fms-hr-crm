@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-18 (Phase 1, step 1.4b). Full run: 309 tests, 0 failures, line coverage 71.1% (`./mvnw verify`).
+Last updated: 2026-12-18 (Phase 1, step 1.5). Full run: 320 tests, 0 failures, line coverage 71.5% (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -26,11 +26,13 @@ Last updated: 2026-12-18 (Phase 1, step 1.4b). Full run: 309 tests, 0 failures, 
 | 1.3 | Logout ends only that device; password change or reset and account disable end every session (§4.4, §5) | TESTED | `SessionLifecycleIntegrationTest.logoutEndsOnlyThatDevicesSession`, `.changingThePasswordEndsEverySession` |
 | 1.4b | Tenant context from the verified token only (`TenantContextFilter`, `TenantContext`, `TenantExecutor` for background work) (§3.2) | TESTED | `TenantContextTest`, `TenantContextFilterTest` (header/param tenant ids ignored), `AccessTokenVerifierTest` |
 | 1.4b | Hibernate schema-per-tenant on the shared pool: tenant schema on borrow, empty `no_tenant` schema on release, schema names validated (§3.2) | TESTED | `SchemaPerTenantConnectionProviderTest`, `SchemaPerTenantIntegrationTest` (Postgres: own schema per tenant, reused connections fall back to `no_tenant`) |
-| 1.4b | Each new tenant gets its own (still empty) schema `tenant_<id hex>` | TESTED | `TenantSchemaServiceTest`, `TenantServiceCreateTest`; tables move in with 1.5–1.7 |
+| 1.4b | Each new tenant gets its own schema `tenant_<id hex>` | TESTED | `TenantSchemaServiceTest`, `TenantServiceCreateTest` |
 | 1.4a | Immediate revocation: every request checks the token's session, the user, the membership and the tenant (ACTIVE or TRIAL), in one shared `AccessTokenVerifier` used by all four modules; a 10-second cache is cleared by every logout, password change, status change and tenant suspension; tokens without a session are refused (§5) | TESTED | `AccessTokenVerifierTest`, `SessionAccessServiceTest`, `SessionAccessCacheTest`, `SessionLifecycleIntegrationTest.logoutLocksTheAccessTokenOutAtOnce`, `.suspendingTheTenantLocksSignedInUsersOutAtOnce` |
 | 1.4a | Demo tenant: local and test runs seed a real active "Demo Agency" tenant with admin@demo.local and recruiter@demo.local (they used to point at tenants that didn't exist) | TESTED | `DemoTenantSeederTest`, `AuthSecurityIntegrationTest` |
-| 1.5 | Per-tenant Liquibase with lock and history (§3.4) | NOT_STARTED | |
-| 1.5 | Voice worker and webhooks run per tenant | NOT_STARTED | |
+| 1.5 | Tenant entities have no fixed schema; the tenant changelog runs in each tenant's schema when the tenant is created (`TenantSchemaApi`) and for every tenant at start-up; Liquibase's lock and history tables live in each tenant schema, one failing tenant does not stop the others (§3.4) | TESTED | `TenantSchemaStartupMigratorTest`, `SchemaPerTenantIntegrationTest.aNewTenantsSchemaHasAllTenantTables`, `.aTenantsDataIsWrittenToItsOwnSchemaOnly` (Postgres, `ddl-auto: validate` against the reference schema) |
+| 1.5 | Module calls into the tenant module run as that tenant in a new transaction (`TenantUserApiAdapter`) | TESTED | `TenantUserApiAdapterTest`, every test that creates a tenant through the platform API |
+| 1.5 | Voice worker runs each ACTIVE/TRIAL tenant's due jobs inside that tenant; webhooks arrive on a random route key (`tenant.voice_webhook_routes`) that names the tenant and configuration, the config id no longer works as an address | TESTED | `VoiceJobWorkerTest`, `VoiceWebhookRouteServiceTest`, `VoiceCallFlowIntegrationTest` |
+| 1.5 | Older `lead` module (`/api/leads`) still keeps its rows in the shared `lead` schema with a `tenant_id` filter | NOT_STARTED | Decide in 1.7: move into tenant schemas or retire the module |
 | 1.6 | Provisioning state machine, idempotent retry (§3.3) | NOT_STARTED | |
 | 1.7 | Retire shared tenant tables, re-seed demo tenant | NOT_STARTED | No existing customer data (confirmed 2026-12-15) |
 | 1.8 | Isolation test suite, 13 cases (§21) | NOT_STARTED | |

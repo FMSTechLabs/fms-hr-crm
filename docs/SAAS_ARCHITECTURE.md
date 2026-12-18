@@ -38,7 +38,7 @@ The `auth` schema keeps its name (decision Q2 in the plan): renaming a live sche
 There is no existing customer data (confirmed 2026-12-15), so the shared `tenant` schema tables are retired and
 the demo tenant is re-seeded into its own schema rather than migrated.
 
-## 3. Tenant isolation (built in step 1.4b; tenant tables move into the schemas in 1.5–1.7)
+## 3. Tenant isolation (built in steps 1.4b and 1.5)
 
 1. The JWT filter authenticates the identity. Tokens carry a session id and a membership id, never a schema.
 2. `AccessTokenVerifier` checks session, user, membership and tenant status on every request (cached 10 s, evicted on
@@ -52,8 +52,15 @@ the demo tenant is re-seeded into its own schema rather than migrated.
    empty `no_tenant` schema on release, so a pooled connection can
    never carry one tenant's schema into another tenant's request; a query without a tenant fails instead of reading
    the wrong data.
-5. Platform and auth entities keep an explicit `@Table(schema = …)`. Tenant entities have no fixed schema.
+5. Platform and auth entities keep an explicit `@Table(schema = …)`. Tenant entities have no fixed schema. The
+   tenant changelog (`db.changelog-master.xml`) runs in every tenant schema (`TenantSchemaMigrator`): when platform
+   creates a tenant (`TenantSchemaApi`) and for all tenants at start-up. The module's shared `tenant` schema keeps
+   cross-tenant tables (`db.changelog-shared.xml`: webhook routes) and a reference copy of the tenant tables, which
+   Hibernate's start-up validation reads through `getAnyConnection()`; requests never use it. Module calls into the
+   tenant module run as the named tenant in a new transaction, so they get a connection in that schema.
 6. Background work (voice job worker, outbox, webhooks, scheduled jobs) runs through `TenantExecutor.runAs(tenant, work)`.
+   The voice worker visits each ACTIVE/TRIAL tenant in turn. Voice webhooks carry a random route key
+   (`tenant.voice_webhook_routes`) that names the tenant and configuration; the event is processed inside that tenant.
    Request-supplied tenant ids and schema names are never used for authorization or schema selection.
 
 ## 4. Identity architecture

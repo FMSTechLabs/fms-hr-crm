@@ -10,6 +10,7 @@ import com.fms.hr_crm.tenant.voice.repository.VoiceCallRepository;
 import com.fms.hr_crm.tenant.voice.repository.VoiceJobRepository;
 import com.fms.hr_crm.tenant.voice.service.VoiceProviderConfigService;
 import com.fms.hr_crm.tenant.voice.support.MutableClock;
+import com.fms.hr_crm.common.tenant.TenantContext;
 import com.fms.hr_crm.support.TestAccess;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,7 +30,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.net.URI;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -76,6 +79,7 @@ class VoiceCallFlowIntegrationTest {
     private String agent;
     private String otherAgent;
     private String configId;
+    private String webhookPath;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -92,6 +96,8 @@ class VoiceCallFlowIntegrationTest {
                                 """))
                 .andExpect(status().isCreated()).andReturn();
         configId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        String webhookUrl = JsonPath.read(result.getResponse().getContentAsString(), "$.webhookUrl");
+        webhookPath = URI.create(webhookUrl).getPath();
         mvc.perform(post("/api/tenant/voice/costs").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"providerConfigId":"%s","effectiveFrom":"%s","currency":"INR","aiRatePerMinute":6,
@@ -101,9 +107,14 @@ class VoiceCallFlowIntegrationTest {
                 .andExpect(status().isCreated());
     }
 
+    /** Repositories and services called straight from the test need the tenant, as a request or job would have. */
+    private <T> T inTenant(Supplier<T> work) {
+        return TenantContext.callAs(tenant, work);
+    }
+
     private UUID lead(String phone, UUID assignedAgent) {
-        return leadRepository.save(Lead.builder().tenantId(tenant).firstName("Priya").lastName("Sharma")
-                .phone(phone).assignedAgentId(assignedAgent).build()).getId();
+        return inTenant(() -> leadRepository.save(Lead.builder().tenantId(tenant).firstName("Priya").lastName("Sharma")
+                .phone(phone).assignedAgentId(assignedAgent).build()).getId());
     }
 
     private MockHttpServletRequestBuilder startCall(String auth, UUID leadId) {
@@ -156,21 +167,22 @@ class VoiceCallFlowIntegrationTest {
                 .andExpect(jsonPath("$.transcript", not(empty())))
                 .andExpect(jsonPath("$.events[*].eventType", hasItems("STATUS_CHANGED", "TRANSCRIPT_READY", "RECORDING_READY")))
                 .andExpect(jsonPath("$.events[*].status", hasItems("QUEUED", "DIALING", "RINGING", "IN_PROGRESS", "COMPLETED")));
-        assertThat(jobRepository.countByStatus(VoiceJobStatus.DEAD)).isZero();
+        assertThat(inTenant(() -> jobRepository.countByStatus(VoiceJobStatus.DEAD))).isZero();
 
         // A provider retrying an already delivered webhook changes nothing.
-        var call = callRepository.findById(UUID.fromString(callId)).orElseThrow();
-        var eventsBefore = eventRepository.findAllByCallIdOrderByOccurredAtAscCreatedAtAsc(call.getId()).size();
-        var context = configService.resolveContext(tenant, UUID.fromString(configId));
+        var call = inTenant(() -> callRepository.findById(UUID.fromString(callId)).orElseThrow());
+        var eventsBefore = inTenant(() -> eventRepository.findAllByCallIdOrderByOccurredAtAscCreatedAtAsc(call.getId()).size());
+        var context = inTenant(() -> configService.resolveContext(tenant, UUID.fromString(configId)));
         var replay = mockAdapter.renderWebhook(context, mockAdapter.plannedEvents(call.getProviderCallId()).get(2));
-        var request = post("/api/tenant/voice/webhooks/mock/" + configId).contentType(MediaType.APPLICATION_JSON).content(replay.body());
+        assertThat(webhookPath).startsWith("/api/tenant/voice/webhooks/mock/").doesNotContain(configId);
+        var request = post(webhookPath).contentType(MediaType.APPLICATION_JSON).content(replay.body());
         replay.headers().forEach(request::header);
         mvc.perform(request).andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted").value(0)).andExpect(jsonPath("$.duplicates").value(1));
-        assertThat(eventRepository.findAllByCallIdOrderByOccurredAtAscCreatedAtAsc(call.getId())).hasSize(eventsBefore);
+        assertThat(inTenant(() -> eventRepository.findAllByCallIdOrderByOccurredAtAscCreatedAtAsc(call.getId()))).hasSize(eventsBefore);
 
         // Tampered webhooks are rejected without a JWT being involved.
-        var forged = post("/api/tenant/voice/webhooks/mock/" + configId).contentType(MediaType.APPLICATION_JSON)
+        var forged = post(webhookPath).contentType(MediaType.APPLICATION_JSON)
                 .content(replay.body().replaceFirst("\\{", "{\"forged\":true,"));
         replay.headers().forEach(forged::header);
         mvc.perform(forged).andExpect(status().isUnauthorized());
@@ -231,7 +243,10 @@ class VoiceCallFlowIntegrationTest {
     void webhookForUnknownConfigIsRejected() throws Exception {
         mvc.perform(post("/api/tenant/voice/webhooks/mock/" + UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/tenant/voice/webhooks/bolna/" + configId).contentType(MediaType.APPLICATION_JSON).content("{}"))
+        // the configuration id itself is not a valid webhook address
+        mvc.perform(post("/api/tenant/voice/webhooks/mock/" + configId).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(webhookPath.replace("/mock/", "/bolna/")).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
     }
 }

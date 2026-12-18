@@ -29,13 +29,13 @@ class SchemaPerTenantConnectionProviderTest {
         when(dataSource.getConnection()).thenReturn(connection);
         when(connection.createStatement()).thenReturn(mock(Statement.class));
         when(connection.getMetaData()).thenReturn(metaData);
-        provider = new SchemaPerTenantConnectionProvider(dataSource);
+        provider = new SchemaPerTenantConnectionProvider(dataSource, "tenant");
     }
 
     @Test
     void onDatabasesThatUpperCaseNamesTheStoredNameIsUsed() throws Exception {
         when(metaData.storesUpperCaseIdentifiers()).thenReturn(true);
-        var h2Provider = new SchemaPerTenantConnectionProvider(dataSource);
+        var h2Provider = new SchemaPerTenantConnectionProvider(dataSource, "tenant");
         var schema = TenantSchemas.forTenant(UUID.randomUUID());
 
         h2Provider.getConnection(schema);
@@ -79,10 +79,13 @@ class SchemaPerTenantConnectionProviderTest {
     }
 
     @Test
-    void anyConnectionIsAPlainPooledConnection() throws Exception {
+    void anyConnectionPointsAtTheReferenceSchemaAndIsResetOnRelease() throws Exception {
         assertThat(provider.getAnyConnection()).isSameAs(connection);
         provider.releaseAnyConnection(connection);
-        verify(connection, atLeastOnce()).close();
+        InOrder order = inOrder(connection);
+        order.verify(connection).setSchema("tenant");
+        order.verify(connection).setSchema(TenantSchemas.NONE);
+        order.verify(connection).close();
         assertThat(provider.supportsAggressiveRelease()).isFalse();
         assertThat(provider.unwrap(SchemaPerTenantConnectionProvider.class)).isSameAs(provider);
         assertThatThrownBy(() -> provider.unwrap(String.class)).isInstanceOf(IllegalArgumentException.class);
