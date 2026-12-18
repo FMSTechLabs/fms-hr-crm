@@ -11,6 +11,8 @@ const PLATFORM_LINKS: (NavItem & { roles?: string[] })[] = [
   { to: '/platform/tenants',       label: 'Tenants',       section: null },
   { to: '/platform/subscriptions', label: 'Subscriptions', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
   { to: '/platform/plans',         label: 'Plans',         section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
+  { to: '/platform/billing',       label: 'Billing',       section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
+  { to: '/platform/billing/settings', label: 'Billing settings', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
   { to: '/platform/audit',         label: 'Audit Logs',    section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
   { to: '/platform/support',       label: 'Support',       section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
   { to: '/platform/requests',      label: 'Customer requests', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
@@ -33,6 +35,7 @@ const TENANT_LINKS: NavItem[] = [
   { to: '/tenant/admin/settings',  label: 'Settings',            section: 'Admin', permission: 'COMPANY_SETTINGS_MANAGE' },
   { to: '/tenant/account',         label: 'Account',             section: 'Admin',
     anyOf: ['BILLING_VIEW', 'COMPANY_SETTINGS_MANAGE'] },
+  { to: '/tenant/billing',         label: 'Billing',             section: 'Admin', permission: 'BILLING_VIEW' },
 ]
 
 /** "My Leads" for someone who sees only their own records, "Team Leads" for a team's. */
@@ -83,6 +86,7 @@ export default function Sidebar() {
                 <div style={styles.sectionLabel}>{l.section}</div>
               )}
               <NavLink
+                end={links.some(o => o.to.startsWith(l.to + '/'))}
                 to={l.to}
                 style={({ isActive }) => ({
                   ...styles.link,

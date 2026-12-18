@@ -5,6 +5,7 @@ import com.fms.hr_crm.platform.model.dto.CreateTenantRequest;
 import com.fms.hr_crm.platform.model.dto.ProvisioningStatusResponse;
 import com.fms.hr_crm.platform.model.entity.Tenant;
 import com.fms.hr_crm.platform.plan.TestPlans;
+import com.fms.hr_crm.platform.billing.SubscriptionLifecycle;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
 import com.fms.hr_crm.platform.validator.TenantValidator;
@@ -24,7 +25,8 @@ class TenantServiceCreateTest {
     private final TenantValidator validator = mock(TenantValidator.class);
     private final TenantProvisioningService provisioning = mock(TenantProvisioningService.class);
     private final TenantService service = new TenantService(mock(TenantRepository.class), helper, validator,
-            mapper, provisioning, TestPlans.catalogue(TestPlans.starter()), mock(ApplicationEventPublisher.class));
+            mapper, provisioning, TestPlans.catalogue(TestPlans.starter()), mock(SubscriptionLifecycle.class),
+            mock(ApplicationEventPublisher.class));
 
     @Test
     void createTenantRegistersThenProvisionsWithTheAdminPassword() {

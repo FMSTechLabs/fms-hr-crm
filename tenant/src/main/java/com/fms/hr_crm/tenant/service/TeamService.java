@@ -19,6 +19,7 @@ import java.util.UUID;
 public class TeamService {
 
     private final TeamRepository teamRepository;
+    private final com.fms.hr_crm.tenant.billing.PlanGuard planGuard;
 
     public List<TeamResponse> listTeams(UUID tenantId) {
         log.info("Listing teams for tenant {}", tenantId);
@@ -34,6 +35,7 @@ public class TeamService {
     @Transactional
     public TeamResponse createTeam(UUID tenantId, CreateTeamRequest request) {
         log.info("Creating team {} for tenant {}", request.name(), tenantId);
+        planGuard.assertCanAddTeam(tenantId);
         var team = Team.builder()
                 .tenantId(tenantId)
                 .name(request.name())

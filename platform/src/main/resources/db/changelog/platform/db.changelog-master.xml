@@ -12,5 +12,7 @@
     <include file="db/changelog/platform/changes/005-self-service-registration.xml"/>
     <include file="db/changelog/platform/changes/006-account-requests.xml"/>
     <include file="db/changelog/platform/changes/007-plans.xml"/>
+    <include file="db/changelog/platform/changes/008-billing.xml"/>
+    <include file="db/changelog/platform/changes/009-usage-snapshots.xml"/>
 
 </databaseChangeLog>

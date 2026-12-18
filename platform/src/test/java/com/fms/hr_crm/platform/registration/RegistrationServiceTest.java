@@ -12,6 +12,7 @@ import com.fms.hr_crm.platform.model.entity.Tenant;
 import com.fms.hr_crm.platform.model.entity.TenantProvisioningRun;
 import com.fms.hr_crm.platform.plan.PlanCatalogue;
 import com.fms.hr_crm.platform.plan.TestPlans;
+import com.fms.hr_crm.platform.billing.SubscriptionLifecycle;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.service.NewTenantDetails;
 import com.fms.hr_crm.platform.service.TenantProvisioningService;
@@ -40,7 +41,8 @@ class RegistrationServiceTest {
     private final UserAccountApi accounts = mock(UserAccountApi.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final PlanCatalogue plans = TestPlans.catalogue(TestPlans.starter(), TestPlans.enterprise());
-    private final RegistrationService service = new RegistrationService(provisioning, tenants, plans, accounts, publisher);
+    private final RegistrationService service = new RegistrationService(provisioning, tenants, plans, accounts,
+            mock(SubscriptionLifecycle.class), publisher);
 
     private final Tenant tenant = new Tenant();
     private final TenantProvisioningRun run = new TenantProvisioningRun();

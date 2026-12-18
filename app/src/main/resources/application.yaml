@@ -87,6 +87,22 @@ app:
     max-failures: 5
     lock-duration: 15m
   # Requests per client address to the public auth endpoints (Phase 2.4, in memory)
+  # Starting values of the billing settings; platform staff change them on the Billing settings screen.
+  # The UPI id is where customers pay (not a secret). Seller details print on invoices.
+  billing:
+    upi-id: vinay.panwar95@icici
+    payee-name: HR CRM
+    seller-name: HR CRM
+    seller-address:
+    seller-tax-id:
+    grace-days: 7
+    expire-after-days: 30
+    renewal-notice-days: 7
+    trial-notice-days: 3
+    invoice-prefix: INV
+    jobs:
+      enabled: true
+      cron: "0 15 1 * * *"   # daily, UTC
   rate-limit:
     enabled: true
     login:       { requests: 10, period: 1m }

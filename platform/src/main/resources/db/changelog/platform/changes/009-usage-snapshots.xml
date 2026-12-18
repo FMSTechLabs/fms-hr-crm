@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS step 4.5: one row of usage per tenant per day, written by the daily billing run (again the same day
+         updates the row), for usage history and the platform usage report. -->
+    <changeSet id="009-create-usage-snapshots" author="hr-crm">
+        <createTable tableName="usage_snapshots">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_usage_snapshots_tenant" references="tenants(id)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="snapshot_date" type="DATE"><constraints nullable="false"/></column>
+            <column name="plan_code" type="VARCHAR(30)"/>
+            <column name="users" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="recruiters" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="viewers" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="teams" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="ai_seconds_month" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="ai_calls_month" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="recorded_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="usage_snapshots" columnNames="tenant_id, snapshot_date"
+                             constraintName="uq_usage_snapshots_tenant_date"/>
+        <createIndex tableName="usage_snapshots" indexName="idx_usage_snapshots_date">
+            <column name="snapshot_date"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

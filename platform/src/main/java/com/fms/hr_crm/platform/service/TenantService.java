@@ -10,6 +10,7 @@ import com.fms.hr_crm.platform.model.enums.AuditAction;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
 import com.fms.hr_crm.platform.validator.TenantValidator;
+import com.fms.hr_crm.platform.billing.SubscriptionLifecycle;
 import com.fms.hr_crm.platform.plan.PlanCatalogue;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class TenantService {
     private final TenantMapper             tenantMapper;
     private final TenantProvisioningService tenantProvisioningService;
     private final PlanCatalogue            planCatalogue;
+    private final SubscriptionLifecycle    subscriptions;
     private final ApplicationEventPublisher publisher;
 
     /** Returns a single tenant by id. */
@@ -71,6 +73,7 @@ public class TenantService {
 
         var tenant = tenantProvisioningService.register(request,
                 NewTenantDetails.backOffice(actor, t -> planCatalogue.applyTrial(t, plan, now)));
+        subscriptions.startTrial(tenant);
         log.info("Tenant created: id={}, name={}, plan={}", tenant.getId(), tenant.getName(), tenant.getPlan());
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), actor,
                 AuditAction.TENANT_CREATED,
@@ -95,7 +98,7 @@ public class TenantService {
 
         tenant.setName(request.name());
         if (!tenant.getPlan().equals(request.plan())) {
-            planCatalogue.applyLimits(tenant, planCatalogue.require(request.plan()));
+            subscriptions.changePlan(id, request.plan(), actor);
         }
         tenantRepository.save(tenant);
         log.info("Tenant {} updated: name='{}' plan={}", id, request.name(), request.plan());

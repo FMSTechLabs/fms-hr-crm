@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS steps 4.2-4.4: subscriptions with their own lifecycle, invoices, payments (manual UPI first),
+         billing settings and tax rules. -->
+    <changeSet id="008-create-subscriptions" author="hr-crm">
+        <createTable tableName="subscriptions">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_subscriptions_tenant"
+                             foreignKeyName="fk_subscriptions_tenant" references="tenants(id)" deleteCascade="true"/>
+            </column>
+            <column name="plan_code" type="VARCHAR(30)"><constraints nullable="false"/></column>
+            <column name="billing_cycle" type="VARCHAR(10)" defaultValue="MONTHLY"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="trial_ends_at" type="TIMESTAMP"/>
+            <column name="current_period_start" type="TIMESTAMP"/>
+            <column name="current_period_end" type="TIMESTAMP"/>
+            <column name="grace_ends_at" type="TIMESTAMP"/>
+            <column name="suspended_at" type="TIMESTAMP"/>
+            <column name="cancelled_at" type="TIMESTAMP"/>
+            <column name="ended_at" type="TIMESTAMP"/>
+            <column name="trial_notice_sent_at" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="subscriptions" indexName="idx_subscriptions_status">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="008-create-invoices" author="hr-crm">
+        <createTable tableName="invoices">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_invoices_tenant" references="tenants(id)"/>
+            </column>
+            <column name="number" type="VARCHAR(40)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_invoices_number"/>
+            </column>
+            <column name="status" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="purpose" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="plan_code" type="VARCHAR(30)"><constraints nullable="false"/></column>
+            <column name="plan_name" type="VARCHAR(100)"><constraints nullable="false"/></column>
+            <column name="billing_cycle" type="VARCHAR(10)"><constraints nullable="false"/></column>
+            <column name="period_start" type="TIMESTAMP"/>
+            <column name="period_end" type="TIMESTAMP"/>
+            <column name="customer_name" type="VARCHAR(255)"><constraints nullable="false"/></column>
+            <column name="customer_email" type="VARCHAR(255)"><constraints nullable="false"/></column>
+            <column name="customer_country" type="VARCHAR(100)"/>
+            <column name="seller_name" type="VARCHAR(200)"/>
+            <column name="seller_address" type="VARCHAR(500)"/>
+            <column name="seller_tax_id" type="VARCHAR(50)"/>
+            <column name="currency" type="VARCHAR(3)"><constraints nullable="false"/></column>
+            <column name="subtotal" type="DECIMAL(12,2)"><constraints nullable="false"/></column>
+            <column name="discount" type="DECIMAL(12,2)" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="discount_reason" type="VARCHAR(200)"/>
+            <column name="tax_name" type="VARCHAR(40)"/>
+            <column name="tax_rate" type="DECIMAL(5,2)" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="tax_amount" type="DECIMAL(12,2)" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="total" type="DECIMAL(12,2)"><constraints nullable="false"/></column>
+            <column name="issued_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="due_at" type="TIMESTAMP"/>
+            <column name="paid_at" type="TIMESTAMP"/>
+            <column name="voided_at" type="TIMESTAMP"/>
+            <column name="void_reason" type="VARCHAR(200)"/>
+            <column name="created_by" type="VARCHAR(255)"/>
+            <column name="version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="invoices" indexName="idx_invoices_tenant">
+            <column name="tenant_id"/>
+            <column name="issued_at"/>
+        </createIndex>
+
+        <createTable tableName="invoice_counters">
+            <column name="counter_year" type="INT"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="last_number" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="008-create-payments" author="hr-crm">
+        <createTable tableName="payments">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="invoice_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_payments_invoice" references="invoices(id)"/>
+            </column>
+            <column name="tenant_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="gateway" type="VARCHAR(30)"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(30)"><constraints nullable="false"/></column>
+            <!-- UPI transaction id (UTR) or the provider's payment id; one payment per reference, ever -->
+            <column name="reference" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_payments_reference"/>
+            </column>
+            <column name="amount" type="DECIMAL(12,2)"><constraints nullable="false"/></column>
+            <column name="currency" type="VARCHAR(3)"><constraints nullable="false"/></column>
+            <column name="paid_on" type="DATE"/>
+            <column name="submitted_by" type="VARCHAR(255)"/>
+            <column name="submitted_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="verified_by" type="VARCHAR(255)"/>
+            <column name="verified_at" type="TIMESTAMP"/>
+            <column name="rejection_reason" type="VARCHAR(300)"/>
+            <column name="refunded_at" type="TIMESTAMP"/>
+            <column name="refund_reason" type="VARCHAR(300)"/>
+            <column name="version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="payments" indexName="idx_payments_status">
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="payments" indexName="idx_payments_invoice">
+            <column name="invoice_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="008-create-billing-settings" author="hr-crm">
+        <!-- one row (id 1), created from app.billing defaults on first use, then edited by platform staff -->
+        <createTable tableName="billing_settings">
+            <column name="id" type="INT"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="upi_id" type="VARCHAR(100)"/>
+            <column name="payee_name" type="VARCHAR(100)"/>
+            <column name="qr_enabled" type="BOOLEAN" defaultValueBoolean="true"><constraints nullable="false"/></column>
+            <column name="grace_days" type="INT" defaultValueNumeric="7"><constraints nullable="false"/></column>
+            <column name="expire_after_days" type="INT" defaultValueNumeric="30"><constraints nullable="false"/></column>
+            <column name="renewal_notice_days" type="INT" defaultValueNumeric="7"><constraints nullable="false"/></column>
+            <column name="trial_notice_days" type="INT" defaultValueNumeric="3"><constraints nullable="false"/></column>
+            <column name="invoice_prefix" type="VARCHAR(20)" defaultValue="INV"><constraints nullable="false"/></column>
+            <column name="seller_name" type="VARCHAR(200)"/>
+            <column name="seller_address" type="VARCHAR(500)"/>
+            <column name="seller_tax_id" type="VARCHAR(50)"/>
+            <column name="updated_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_by" type="VARCHAR(255)"/>
+            <column name="version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+
+        <!-- tax added to invoices by the customer's country; no rule means no tax -->
+        <createTable tableName="tax_rules">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="country" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_tax_rules_country"/>
+            </column>
+            <column name="tax_name" type="VARCHAR(40)"><constraints nullable="false"/></column>
+            <column name="rate" type="DECIMAL(5,2)"><constraints nullable="false"/></column>
+        </createTable>
+        <insert tableName="tax_rules">
+            <column name="id" value="0193f000-0000-7000-8000-000000000101"/>
+            <column name="country" value="India"/>
+            <column name="tax_name" value="GST"/>
+            <column name="rate" valueNumeric="18.00"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

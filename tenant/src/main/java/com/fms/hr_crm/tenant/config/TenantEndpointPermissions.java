@@ -71,6 +71,15 @@ final class TenantEndpointPermissions {
         auth.requestMatchers(GET, account + "/audit").hasAuthority(COMPANY_SETTINGS_MANAGE.name());
         auth.requestMatchers(account + "/**").denyAll();
 
+        // Billing: see with BILLING_VIEW, act with BILLING_MANAGE (cancel / resume: owners, checked in the service)
+        final String billing = "/api/tenant/billing";
+        auth.requestMatchers(GET, billing + "/overview", billing + "/usage", billing + "/invoices",
+                billing + "/invoices/*/pdf")
+                .hasAuthority(BILLING_VIEW.name());
+        auth.requestMatchers(POST, billing + "/plan", billing + "/invoices/*/payments", billing + "/cancel",
+                billing + "/resume").hasAuthority(BILLING_MANAGE.name());
+        auth.requestMatchers(billing + "/**").denyAll();
+
         // AI Calling Centre
         auth.requestMatchers(GET, "/api/tenant/voice/calls", "/api/tenant/voice/calls/**").hasAuthority(AI_CALLS_VIEW.name());
         auth.requestMatchers("/api/tenant/voice/calls", "/api/tenant/voice/calls/**").hasAuthority(AI_CALLS_CREATE.name());

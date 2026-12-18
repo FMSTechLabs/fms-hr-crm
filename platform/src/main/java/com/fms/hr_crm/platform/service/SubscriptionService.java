@@ -1,13 +1,14 @@
 package com.fms.hr_crm.platform.service;
 
+import com.fms.hr_crm.platform.billing.SubscriptionLifecycle;
 import com.fms.hr_crm.platform.event.PlatformAuditEvent;
 import com.fms.hr_crm.platform.mapper.TenantMapper;
 import com.fms.hr_crm.platform.model.dto.TenantResponse;
 import com.fms.hr_crm.platform.model.dto.UpdateSubscriptionRequest;
 import com.fms.hr_crm.platform.model.entity.Tenant;
+import com.fms.hr_crm.platform.model.enums.AuditAction;
 import com.fms.hr_crm.platform.plan.Plan;
 import com.fms.hr_crm.platform.plan.PlanCatalogue;
-import com.fms.hr_crm.platform.model.enums.AuditAction;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
 import lombok.RequiredArgsConstructor;
@@ -19,11 +20,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * Manages tenant subscription plan and lifecycle (update, renew, cancel, upgrade, downgrade).
+ * Back-office subscription changes by platform staff (set plan and end date, give months, cancel, upgrade,
+ * downgrade), carried out by {@link SubscriptionLifecycle} so the subscription and the tenant row stay in step.
  */
 @Service
 @RequiredArgsConstructor
@@ -34,21 +35,23 @@ public class SubscriptionService {
     private final TenantHelper             tenantHelper;
     private final TenantMapper             tenantMapper;
     private final PlanCatalogue            planCatalogue;
+    private final SubscriptionLifecycle    lifecycle;
     private final ApplicationEventPublisher publisher;
 
-    /** Updates plan and/or expiry date. */
+    /** Sets the plan and, when given, the end of the trial or paid period. */
     @Transactional
     public TenantResponse updateSubscription(UUID tenantId, UpdateSubscriptionRequest request, String actor) {
         var tenant = tenantHelper.findOrThrow(tenantId);
         var oldPlan = tenant.getPlan();
-        planCatalogue.applyLimits(tenant, planCatalogue.require(request.plan()));
-        tenant.setSubscriptionExpiresAt(request.expiresAt());
-        tenantRepository.save(tenant);
+        lifecycle.changePlan(tenantId, request.plan(), actor);
+        if (request.expiresAt() != null) {
+            lifecycle.setAccessEnd(tenantId, request.expiresAt(), actor);
+        }
         log.info("Tenant {} subscription updated: {} → {}", tenantId, oldPlan, request.plan());
         publisher.publishEvent(new PlatformAuditEvent(this, tenantId, actor,
                 AuditAction.SUBSCRIPTION_UPDATED,
-                "Plan: " + oldPlan + " → " + request.plan() + ", expires: " + request.expiresAt()));
-        return tenantMapper.toResponse(tenant);
+                "Plan: " + oldPlan + " → " + request.plan() + ", ends: " + request.expiresAt()));
+        return tenantMapper.toResponse(tenantHelper.findOrThrow(tenantId));
     }
 
     /** Returns all tenants with subscription info, latest first. */
@@ -57,33 +60,28 @@ public class SubscriptionService {
         return tenantRepository.findAll(pageable).map(tenantMapper::toResponse);
     }
 
-    /** Extends the subscription expiry by the given number of months. */
+    /** Gives the tenant paid months (paid outside the system, or a goodwill extension). */
     @Transactional
     public TenantResponse renew(UUID tenantId, int months, String actor) {
-        var tenant = tenantHelper.findOrThrow(tenantId);
-        var base = tenant.getSubscriptionExpiresAt() != null
-                ? tenant.getSubscriptionExpiresAt() : LocalDateTime.now();
-        var newExpiry = base.plusMonths(months);
-        tenant.setSubscriptionExpiresAt(newExpiry);
-        tenantRepository.save(tenant);
-        log.info("Tenant {} subscription renewed by {} months, expires {}", tenantId, months, newExpiry);
+        tenantHelper.findOrThrow(tenantId);
+        var s = lifecycle.extend(tenantId, months, actor);
+        log.info("Tenant {} subscription renewed by {} months, ends {}", tenantId, months, s.getCurrentPeriodEnd());
         publisher.publishEvent(new PlatformAuditEvent(this, tenantId, actor,
                 AuditAction.SUBSCRIPTION_RENEWED,
-                "Renewed by " + months + " months, new expiry: " + newExpiry));
-        return tenantMapper.toResponse(tenant);
+                "Renewed by " + months + " months, new end: " + s.getCurrentPeriodEnd()));
+        return tenantMapper.toResponse(tenantHelper.findOrThrow(tenantId));
     }
 
-    /** Cancels the subscription — sets expiry to now so it lapses immediately. */
+    /** Cancels: access continues until the trial or paid period ends, then the subscription expires. */
     @Transactional
     public TenantResponse cancel(UUID tenantId, String actor) {
         var tenant = tenantHelper.findOrThrow(tenantId);
-        tenant.setSubscriptionExpiresAt(LocalDateTime.now());
-        tenantRepository.save(tenant);
+        lifecycle.cancel(tenantId, actor);
         log.info("Tenant {} subscription cancelled", tenantId);
         publisher.publishEvent(new PlatformAuditEvent(this, tenantId, actor,
                 AuditAction.SUBSCRIPTION_CANCELLED,
                 "Subscription cancelled for tenant '" + tenant.getName() + "'"));
-        return tenantMapper.toResponse(tenant);
+        return tenantMapper.toResponse(tenantHelper.findOrThrow(tenantId));
     }
 
     /** Upgrades to a higher plan (later in the plans' display order). Rejects if the target is not higher. */
@@ -111,21 +109,19 @@ public class SubscriptionService {
     }
 
     private int rank(Tenant tenant) {
-        return planCatalogue.find(tenant.getPlan()).map(this::rank).orElse(Integer.MIN_VALUE);
+        return planCatalogue.find(tenant.getPlan()).map(Plan::getSortOrder).orElse(Integer.MIN_VALUE);
     }
 
-    private int rank(Plan plan) {
+    private static int rank(Plan plan) {
         return plan.getSortOrder();
     }
 
-    private TenantResponse applyPlanChange(Tenant tenant, Plan newPlan,
-                                            String actor, AuditAction action) {
+    private TenantResponse applyPlanChange(Tenant tenant, Plan newPlan, String actor, AuditAction action) {
         var oldPlan = tenant.getPlan();
-        planCatalogue.applyLimits(tenant, newPlan);
-        tenantRepository.save(tenant);
+        lifecycle.changePlan(tenant.getId(), newPlan.getCode(), actor);
         log.info("Tenant {} plan changed: {} → {} ({})", tenant.getId(), oldPlan, newPlan.getCode(), action);
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), actor, action,
                 "Plan: " + oldPlan + " → " + newPlan.getCode()));
-        return tenantMapper.toResponse(tenant);
+        return tenantMapper.toResponse(tenantHelper.findOrThrow(tenant.getId()));
     }
 }

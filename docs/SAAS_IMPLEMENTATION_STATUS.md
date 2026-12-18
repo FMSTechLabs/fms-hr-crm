@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 4, step 4.1). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 4, steps 4.1–4.6). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -102,6 +102,14 @@ Last updated: 2026-12-19 (Phase 4, step 4.1). Full run: see the step 2.1 commit 
 | 3.4 | Not in Phase 3 (planned): changing plan, invoices and payments (Phase 4); storage metering (file storage phase); the data export file itself is prepared by platform staff for now | PLANNED | |
 | 4.1 | Plans as data: `platform.plans` (+ `plan_features`, `plan_highlights`) with monthly and annual price, currency, trial days, limits (users, team members, read-only seats, teams, storage, AI minutes and calls), support level, feature flags (CRM, REPORTS, CUSTOM_ROLES, AI_CALLING, AUDIT_HISTORY, API_ACCESS), offered / sold online / highlighted; seeded with the three starting plans (placeholder prices). `TenantPlan` enum and `app.plans` config removed; tenants store the plan code and their own copy of the limits | TESTED | `PlanCatalogueTest`, `PlanAdminServiceTest`, `PlanAdminIntegrationTest` |
 | 4.1 | Plan admin API `/api/platform/plans` (list: TENANTS_VIEW; create / edit: SUBSCRIPTIONS_MANAGE); plans are retired, never deleted; Plans screen; platform screens read plans from the API instead of hard-coded lists and limits | TESTED | `PlanAdminIntegrationTest`; screens checked by build |
+| 4.2 | Subscriptions (`platform.subscriptions`, one per tenant) with states TRIAL, ACTIVE, PAST_DUE, GRACE_PERIOD, SUSPENDED, CANCELLED, EXPIRED and an allowed-moves table; trial on sign-up; existing tenants back-filled; paying moves any state to ACTIVE; SUSPENDED and EXPIRED are read-only (changes answered 402 `SUBSCRIPTION_READ_ONLY`, billing and account stay open); data is never deleted | TESTED | `SubscriptionLifecycleTest`, `SubscriptionWriteFilterTest`, `BillingScenarioIntegrationTest` |
+| 4.2 | Daily billing run (01:15 UTC, `app.billing.jobs.*`; also `POST /api/platform/billing/run-daily`): trial reminder, renewal invoice, trial end → grace, period end → past due, grace end → suspended unless a payment is being checked, suspended for `expire_after_days` → expired; each subscription in its own transaction, safe to repeat | TESTED | `SmallBillingServicesTest`, `BillingScenarioIntegrationTest.unpaidRenewalFollowsTheGracePolicy…` |
+| 4.3 | Invoices: numbered `INV-YYYY-00001` per year (locked counter), price without tax plus tax by customer country (`tax_rules`, India GST 18% seeded), discount, void, seller and customer snapshot, PDF (OpenPDF) attached to the email; one open invoice per tenant | TESTED | `InvoiceServiceTest`, `SmallBillingServicesTest` |
+| 4.4 | Manual UPI behind `PaymentGateway` (`ManualUpiPaymentGateway`): UPI link and QR from billing settings (default `vinay.panwar95@icici`), customer reports the 12-digit UTR and date, UTR unique, staff Confirm (invoice paid, subscription active, trial tenant activated, receipt emailed) or Reject with a reason; refund recorded | TESTED | `PaymentServiceTest`, `BillingScenarioIntegrationTest.trialToPaidWithManualUpi` |
+| 4.4 | Billing settings and tax rules edited by platform staff (`/api/platform/billing/settings`, `/tax-rules`); customer cancel and resume are owner-only | TESTED | `SmallBillingServicesTest`, `TenantBillingServiceTest`, `BillingScenarioIntegrationTest.onlyOwnersCancel…` |
+| 4.5 | Plan limits enforced on the server from plan data: total users, sales and viewer seats, teams, custom roles (feature), AI calling (feature, minutes and calls per month); 402 `PLAN_LIMIT` with an upgrade message; nothing is removed when a limit is reached | TESTED | `PlanGuardTest`, `BillingScenarioIntegrationTest.planLimitsBlockAddingMore…` |
+| 4.5 | Usage metering: `platform.usage_snapshots` one row per tenant per day (re-run updates it), usage history and platform usage report (`/api/platform/billing/usage`), customer usage with a warning from 80% (`/api/tenant/billing/usage`) | TESTED | `UsageMeteringServiceTest`, `TenantUsageServiceTest`, `BillingScenarioIntegrationTest` |
+| 4.6 | Screens: customer Billing (status, usage, plan picker, invoice with UPI QR and UTR form, invoices with PDF, cancel / resume), read-only banner; platform Billing (payments to verify, subscriptions, invoices, usage) and Billing settings | TESTED | checked in the browser on h2 (choose plan → QR → UTR → staff confirm → active) |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases
@@ -110,7 +118,7 @@ Last updated: 2026-12-19 (Phase 4, step 4.1). Full run: see the step 2.1 commit 
 |---|---|---|
 | 2 | Verification, password reset, lockout, sessions, roles and permissions (2.2–2.7) | NOT_STARTED |
 | 3 | Public registration, onboarding, customer account area | NOT_STARTED |
-| 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | NOT_STARTED |
+| 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | DONE (4.1–4.6) |
 | 5 | Notification module and outbox, CRM enhancements, Supabase file storage | NOT_STARTED |
 | 6 | AI Calling Centre phases 3–5 and compliance | NOT_STARTED |
 | 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |

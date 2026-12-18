@@ -17,7 +17,7 @@ class LicenseGuardTest {
 
     private final TenantDirectoryApi platform = mock(TenantDirectoryApi.class);
     private final TenantUserRepository users = mock(TenantUserRepository.class);
-    private final LicenseGuard guard = new LicenseGuard(platform, users);
+    private final LicenseGuard guard = new LicenseGuard(platform, users, org.mockito.Mockito.mock(com.fms.hr_crm.tenant.billing.PlanGuard.class));
     private final UUID tenant = UUID.randomUUID();
 
     @Test

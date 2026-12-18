@@ -27,6 +27,15 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    @ExceptionHandler(com.fms.hr_crm.tenant.billing.PlanLimitException.class)
+    public ResponseEntity<Map<String, Object>> handlePlanLimit(com.fms.hr_crm.tenant.billing.PlanLimitException ex) {
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(Map.of(
+                "status", HttpStatus.PAYMENT_REQUIRED.value(),
+                "error", "PLAN_LIMIT",
+                "message", ex.getMessage(),
+                "timestamp", LocalDateTime.now().toString()));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleBadRequest(IllegalArgumentException ex) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage());

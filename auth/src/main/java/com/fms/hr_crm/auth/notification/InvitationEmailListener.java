@@ -3,6 +3,7 @@ package com.fms.hr_crm.auth.notification;
 import com.fms.hr_crm.auth.invitation.AccountActivatedEvent;
 import com.fms.hr_crm.auth.invitation.InvitationSentEvent;
 import com.fms.hr_crm.auth.password.AccountEmailEvent;
+import com.fms.hr_crm.common.event.EmailRequestedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -39,6 +40,14 @@ public class InvitationEmailListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onAccountEmail(AccountEmailEvent event) {
         send(event.kind().name(), event.email(), () -> accountComposer.compose(event));
+    }
+
+    /** Emails other modules ask for (invoices, receipts, billing notices). */
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onEmailRequested(EmailRequestedEvent event) {
+        send("Requested", event.to(), () -> new EmailMessage(event.to(), event.subject(), event.textBody(),
+                event.htmlBody(), event.attachments()));
     }
 
     private void send(String kind, String to, java.util.function.Supplier<EmailMessage> message) {

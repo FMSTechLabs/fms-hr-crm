@@ -6,6 +6,8 @@ export interface Plan {
   name: string
   description: string
   monthlyPrice: number | null
+  annualPrice: number | null
+  trialDays: number
   currency: string
   maxRecruiters: number | null
   maxViewers: number | null

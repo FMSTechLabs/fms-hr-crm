@@ -8,6 +8,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import VerifyEmailBanner from './components/VerifyEmailBanner'
+import ReadOnlyBanner from './components/ReadOnlyBanner'
 
 // Platform pages
 import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
@@ -42,6 +43,9 @@ import LandingPage from './pages/public/LandingPage'
 import AccountPage from './pages/tenant/account/AccountPage'
 import RequestsPage from './pages/platform/RequestsPage'
 import PlansPage from './pages/platform/PlansPage'
+import PaymentsPage from './pages/platform/PaymentsPage'
+import BillingSettingsPage from './pages/platform/BillingSettingsPage'
+import BillingPage from './pages/tenant/billing/BillingPage'
 import FeaturesPage from './pages/public/FeaturesPage'
 import PricingPage from './pages/public/PricingPage'
 import RegisterPage from './pages/public/RegisterPage'
@@ -101,6 +105,7 @@ function AppRoutes() {
       <Sidebar />
       <main style={{ flex: 1, background: '#f1f5f9', overflowY: 'auto' }}>
         {user.emailVerified === false && <VerifyEmailBanner />}
+        {user.userType === 'TENANT' && <ReadOnlyBanner />}
         <Routes>
           <Route path="/" element={<Navigate to={defaultPath} replace />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />
@@ -115,6 +120,8 @@ function AppRoutes() {
           <Route path="/platform/support"       element={<SupportPage />} />
           <Route path="/platform/requests"      element={<RequestsPage />} />
           <Route path="/platform/plans"         element={<PlansPage />} />
+          <Route path="/platform/billing"       element={<PaymentsPage />} />
+          <Route path="/platform/billing/settings" element={<BillingSettingsPage />} />
 
           {/* ── Tenant CRM ────────────────────────────────────────── */}
           <Route path="/tenant/dashboard"    element={<TenantDashboardPage />} />
@@ -131,6 +138,7 @@ function AppRoutes() {
           <Route path="/tenant/admin/roles"    element={<RolesPage />} />
           <Route path="/tenant/admin/settings" element={<SettingsPage />} />
           <Route path="/tenant/account"        element={<AccountPage />} />
+          <Route path="/tenant/billing"        element={<BillingPage />} />
 
           {/* ── AI Calling Centre (admin) ─────────────────────────── */}
           <Route path="/tenant/voice/providers" element={<VoiceProvidersPage />} />

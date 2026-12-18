@@ -41,6 +41,8 @@
 		<java.version>17</java.version>
 		<spring-cloud.version>2025.0.0</spring-cloud.version>
 		<jjwt.version>0.12.6</jjwt.version>
+		<!-- invoice PDFs; not in the Spring Boot BOM -->
+		<openpdf.version>2.0.3</openpdf.version>
 		<!-- not in the Spring Boot BOM; no transitive dependencies -->
 		<bucket4j.version>8.23.0</bucket4j.version>
 		<archunit.version>1.4.1</archunit.version>
@@ -70,6 +72,7 @@
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-impl</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
 			<!-- Rate limiting of the public auth endpoints (in memory, single instance) -->
+			<dependency><groupId>com.github.librepdf</groupId><artifactId>openpdf</artifactId><version>${openpdf.version}</version></dependency>
 			<dependency><groupId>com.bucket4j</groupId><artifactId>bucket4j_jdk17-core</artifactId><version>${bucket4j.version}</version></dependency>
 		</dependencies>
 	</dependencyManagement>

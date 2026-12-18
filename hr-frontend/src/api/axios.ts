@@ -11,6 +11,9 @@ export function getAccessToken() {
   return accessToken
 }
 
+/** Sent on window when the server refuses a change because the subscription is read-only. */
+export const READ_ONLY_EVENT = 'subscription-read-only'
+
 const api = axios.create({
   // Set per environment in .env.development / .env.preprod / .env.production
   baseURL: import.meta.env.VITE_API_BASE_URL || undefined,
@@ -78,6 +81,11 @@ api.interceptors.response.use(
     const original = err.config as typeof err.config & { _retry?: boolean }
     const url = original?.url ?? ''
     const isAuthCall = url.includes('/auth/login') || url.includes('/auth/refresh')
+
+    const body = err.response?.data as { error?: string; message?: string } | undefined
+    if (err.response?.status === 402 && body?.error === 'SUBSCRIPTION_READ_ONLY') {
+      window.dispatchEvent(new CustomEvent(READ_ONLY_EVENT, { detail: body.message }))
+    }
 
     if (err.response?.status === 401 && !original._retry && !isAuthCall) {
       original._retry = true

@@ -80,6 +80,7 @@ public class VoiceCallService {
     private final ObjectMapper objectMapper;
     private final Clock clock;
     private final RecordAccess recordAccess;
+    private final com.fms.hr_crm.tenant.billing.PlanGuard planGuard;
 
     /** Queues an AI call to a lead. The same Idempotency-Key always returns the same call. */
     @Transactional
@@ -96,6 +97,7 @@ public class VoiceCallService {
         var lead = leadRepository.findByIdAndTenantId(request.leadId(), tenantId)
                 .orElseThrow(() -> new VoiceResourceNotFoundException("Lead", request.leadId()));
         assertCanCall(user, lead);
+        planGuard.assertCanStartAiCall(tenantId);
 
         var config = chooseConfig(tenantId, request.providerConfigId());
         var readiness = configService.checkReadiness(tenantId, config.getId());

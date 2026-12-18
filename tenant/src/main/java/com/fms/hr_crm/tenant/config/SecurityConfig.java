@@ -13,6 +13,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fms.hr_crm.common.api.platform.SubscriptionAccessApi;
+import com.fms.hr_crm.tenant.billing.SubscriptionWriteFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -27,7 +30,9 @@ public class SecurityConfig {
 
     @Bean
     @Order(SecurityChainOrder.TENANT)
-    public SecurityFilterChain tenantSecurityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
+    public SecurityFilterChain tenantSecurityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter,
+                                                         SubscriptionAccessApi subscriptionAccessApi,
+                                                         ObjectMapper objectMapper) throws Exception {
         http
             .securityMatcher("/api/tenant/**")
             .cors(Customizer.withDefaults())
@@ -41,7 +46,9 @@ public class SecurityConfig {
             })
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+            // suspended or expired subscriptions are read-only
+            .addFilterAfter(new SubscriptionWriteFilter(subscriptionAccessApi, objectMapper), JwtAuthFilter.class);
         return http.build();
     }
 

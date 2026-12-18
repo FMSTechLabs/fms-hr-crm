@@ -9,6 +9,7 @@ import com.fms.hr_crm.platform.model.entity.ProvisioningRunStatus;
 import com.fms.hr_crm.platform.model.entity.SignupSource;
 import com.fms.hr_crm.platform.model.entity.TenantProvisioningRun;
 import com.fms.hr_crm.platform.model.enums.AuditAction;
+import com.fms.hr_crm.platform.billing.SubscriptionLifecycle;
 import com.fms.hr_crm.platform.plan.Plan;
 import com.fms.hr_crm.platform.plan.PlanCatalogue;
 import com.fms.hr_crm.platform.repository.TenantRepository;
@@ -49,6 +50,7 @@ public class RegistrationService {
     private final TenantRepository tenantRepository;
     private final PlanCatalogue planCatalogue;
     private final UserAccountApi userAccountApi;
+    private final SubscriptionLifecycle subscriptions;
     private final ApplicationEventPublisher publisher;
 
     /** Registers a new agency and provisions it. */
@@ -92,6 +94,7 @@ public class RegistrationService {
         com.fms.hr_crm.platform.model.entity.Tenant tenant;
         try {
             tenant = provisioningService.register(createRequest, details);
+            subscriptions.startTrial(tenant);
         } catch (DataIntegrityViolationException e) {
             // the same form submitted twice at once, or a name taken a moment ago
             return provisioningService.findByRegistrationKey(request.registrationKey())

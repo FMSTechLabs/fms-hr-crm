@@ -23,6 +23,7 @@ public class LicenseGuard {
 
     private final TenantDirectoryApi tenantDirectoryApi;
     private final TenantUserRepository  userRepository;
+    private final com.fms.hr_crm.tenant.billing.PlanGuard planGuard;
 
     /**
      * Throws {@link IllegalStateException} when adding one more user with {@code role} would exceed the licence.
@@ -30,6 +31,11 @@ public class LicenseGuard {
      * not limited.
      */
     public void assertCanAdd(UUID tenantId, TenantUserRole role) {
+        planGuard.assertCanAddUser(tenantId);
+        assertSeat(tenantId, role);
+    }
+
+    private void assertSeat(UUID tenantId, TenantUserRole role) {
         if (role == null || role.managesOrganisation()) {
             return;
         }
@@ -56,7 +62,7 @@ public class LicenseGuard {
     public void assertCanChange(UUID tenantId, TenantUserRole from, TenantUserRole to) {
         if (to != null && to != from && !(RECRUITER_SEATS.contains(from) && RECRUITER_SEATS.contains(to))
                 && !(VIEWER_SEATS.contains(from) && VIEWER_SEATS.contains(to))) {
-            assertCanAdd(tenantId, to);
+            assertSeat(tenantId, to);
         }
     }
 }

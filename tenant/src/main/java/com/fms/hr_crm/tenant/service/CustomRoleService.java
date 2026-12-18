@@ -36,6 +36,7 @@ public class CustomRoleService {
     private final RoleMapper roleMapper;
     private final TenantAccessResolver accessResolver;
     private final TenantAuditRecorder audit;
+    private final com.fms.hr_crm.tenant.billing.PlanGuard planGuard;
 
     public RoleCatalogueResponse catalogue() {
         var permissions = Arrays.stream(Permission.values()).filter(Permission::isTenantPermission).toList();
@@ -52,6 +53,7 @@ public class CustomRoleService {
 
     @Transactional
     public CustomRoleResponse create(UUID tenantId, CustomRoleRequest request) {
+        planGuard.requireFeature(tenantId, com.fms.hr_crm.tenant.billing.PlanGuard.CUSTOM_ROLES, "Custom roles");
         if (repository.existsByTenantIdAndNameIgnoreCase(tenantId, request.name().trim())) {
             throw new IllegalStateException("A role named '" + request.name().trim() + "' already exists");
         }
