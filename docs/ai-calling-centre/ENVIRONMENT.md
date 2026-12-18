@@ -4,9 +4,9 @@
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `VOICE_SANDBOX_ENABLED` | `true` | Only the sandbox (mock) provider can place calls. Keep `true` in development. |
-| `VOICE_LIVE_CALLS_AUTHORIZED` | `false` | Must be set to `true` (and sandbox off) before any real provider may dial. Requires the owner's explicit go-ahead. |
-| `VOICE_PUBLIC_WEBHOOK_BASE_URL` | `http://localhost:8080` | Public URL providers use to reach the webhook endpoint. Use an HTTPS tunnel in local testing. |
+| `voice.sandbox-enabled` (application file) | `true` | Only the sandbox (mock) provider can place calls. Keep `true` in development. |
+| `voice.live-calls-authorized` (application file) | `false` | Must be set to `true` (and sandbox off) before any real provider may dial. Requires the owner's explicit go-ahead. |
+| `voice.public-webhook-base-url` (application file) | `http://localhost:8080` | Public URL providers use to reach the webhook endpoint. Use an HTTPS tunnel in local testing. |
 | `voice.calling.lead-cooldown-seconds` | `60` | Minimum gap between two AI calls to the same lead. |
 | `voice.calling.poll-interval-seconds` | `60` | Status check with the provider while a call runs (fallback for lost webhooks). |
 | `voice.calling.poll-give-up-minutes` | `180` | A call with no final status after this long is closed as `STATUS_UNKNOWN`. |
@@ -62,11 +62,11 @@ The sandbox picks the outcome from the last digit of the number dialled (or the 
 
 ## Setting up Bolna (when you're ready to test it)
 
-Nothing below places a call until `VOICE_SANDBOX_ENABLED=false` **and** `VOICE_LIVE_CALLS_AUTHORIZED=true`.
+Nothing below places a call until `voice.sandbox-enabled: false` **and** `voice.live-calls-authorized: true`.
 
 1. In the Bolna dashboard, create the agent (prompt, voice, language) and connect telephony (Exotel, Vobiz or Plivo for India). Note the agent id and the caller number. Trial accounts can only call verified numbers.
 2. Put the API key in the server environment, e.g. `VOICE_BOLNA_API_KEY=bn-...`. It never goes into the database or the browser.
 3. In **AI Calling Centre → Providers & Pricing**, add a Bolna provider: API key reference `VOICE_BOLNA_API_KEY`, agent id, caller number in E.164, and whether the number is registered for service (1600) or promotional (140) calls.
-4. Copy the **Webhook URL** shown on the provider card into the Bolna agent's webhook setting. It must be reachable from the internet (set `VOICE_PUBLIC_WEBHOOK_BASE_URL`, e.g. an HTTPS tunnel locally). Optional: add a custom header `X-Webhook-Token` in Bolna and put the same value in a `VOICE_BOLNA_WEBHOOK_TOKEN` variable referenced as the provider's webhook secret. Bolna sends from 13.203.39.153, 13.126.9.249 and 13.202.133.53 if you want a firewall rule.
+4. Copy the **Webhook URL** shown on the provider card into the Bolna agent's webhook setting. It must be reachable from the internet (set `voice.public-webhook-base-url` in the application file, e.g. an HTTPS tunnel locally). Optional: add a custom header `X-Webhook-Token` in Bolna and put the same value in a `VOICE_BOLNA_WEBHOOK_TOKEN` variable referenced as the provider's webhook secret. Bolna sends from 13.203.39.153, 13.126.9.249 and 13.202.133.53 if you want a firewall rule.
 5. Optional, only if you confirm the unit with Bolna: settings `reported_cost_unit=CENTS` (or `UNITS`) and `reported_cost_currency=USD` to store Bolna's own reported cost next to the CRM estimate.
 6. Click **Check setup**. When it says ready, and with the owner's go-ahead, turn sandbox off and live calls on, then try one call to a number you own.

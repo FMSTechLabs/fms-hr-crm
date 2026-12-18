@@ -9,9 +9,12 @@
 | prod      | `prod`         | `.env.prod`      | Neon branch `main`        | `hr-frontend/.env.production`  |
 | offline   | `h2`           | none             | in-memory H2 (lost on restart) | `hr-frontend/.env.development` |
 
-- Backend env files live in the repo root and are **git-ignored**. Copy the matching
-  `.env.<env>.example` and fill it in. On a server you can set the same variables in the
-  host's environment instead of using a file.
+- **Rule:** plain settings (database URL, frontend and webhook URLs, SMTP host, sender, flags) are
+  committed in `app/src/main/resources/application-<env>.yaml`. Only secrets are environment
+  variables: `DB_USER`, `DB_PASS`, `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
+  `BOOTSTRAP_ADMIN_PASSWORD`, `VOICE_SANDBOX_WEBHOOK_SECRET` and provider keys `VOICE_<NAME>_API_KEY`.
+- Backend env files (secrets only) live in the repo root and are **git-ignored**. Copy the matching
+  `.env.<env>.example` and fill it in. On a server set the same variables in the host's environment.
 - `local`, `preprod` and `prod` all pull in the `postgres` profile (`application-postgres.yaml`
   in the `app` module) through `spring.profiles.group`.
 - Frontend `.env.*` files hold only public `VITE_*` values and are committed.
@@ -44,39 +47,35 @@ Databases created before the modular-monolith change have old `auth_svc`, `platf
 
 Connection string: Neon console → branch → **Connect** → choose the **direct** host (not the
 `-pooler` one, because Hikari already pools and Liquibase needs a real session). Convert
-`postgresql://USER:PASS@HOST/hrcrm?sslmode=require` into:
+`postgresql://USER:PASS@HOST/hrcrm?sslmode=require` into `spring.datasource.url:
+jdbc:postgresql://HOST/hrcrm?sslmode=require` in `application-<env>.yaml`, and `DB_USER=USER`,
+`DB_PASS=PASS` in the env file.
 
-```
-DB_URL=jdbc:postgresql://HOST/hrcrm?sslmode=require
-DB_USER=USER
-DB_PASS=PASS
-```
-
-`DB_POOL_MIN_IDLE=0` lets Neon suspend the compute when idle (saves free-tier hours); the first
+`spring.datasource.hikari.minimum-idle: 0` lets Neon suspend the compute when idle (saves free-tier hours); the first
 request after a pause takes a few seconds.
 
 First users: `local` seeds the demo users (`owner@hrcrm.local` / `Owner123!` …). `preprod` and
-`prod` create only one platform admin from `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`,
+`prod` create only one platform admin from `app.bootstrap.admin-email` / `BOOTSTRAP_ADMIN_PASSWORD`,
 and only when the users table is empty; that admin must change the password on first login.
 
 ## Email when a user is created
 
 Every user created through `POST /auth/register` (new tenant admins from the platform, users
-added by a tenant admin) gets a welcome email with the login link (`APP_BASE_URL`), their email
+added by a tenant admin) gets a welcome email with the login link (`app.mail.login-url`), their email
 and temporary password. Outside `local`/`h2` the user must change that password on first login
-(`AUTH_FORCE_PASSWORD_CHANGE`, default `true`).
+(`auth.users.force-password-change`, default `true`).
 
 The email is sent after the user is saved, on a background thread; a mail failure is logged and
 never blocks user creation.
 
 Plain SMTP, so any provider works:
 
-| Provider  | MAIL_HOST                         | MAIL_PORT | MAIL_USERNAME / MAIL_PASSWORD        |
+| Provider  | `spring.mail.host`                | port      | MAIL_USERNAME / MAIL_PASSWORD (env)  |
 |-----------|-----------------------------------|-----------|--------------------------------------|
 | Brevo     | `smtp-relay.brevo.com`            | 587       | SMTP login / SMTP key                |
 | Resend    | `smtp.resend.com`                 | 587       | `resend` / API key                   |
 | Amazon SES| `email-smtp.<region>.amazonaws.com` | 587     | SES SMTP credentials                 |
 | Gmail     | `smtp.gmail.com`                  | 587       | address / app password               |
 
-`MAIL_FROM` must be an address or domain verified with the provider. With `MAIL_ENABLED=false`
+`app.mail.from` must be an address or domain verified with the provider. With `app.mail.enabled: false`
 (the local default) the service only logs `Would have sent to … : <subject>`.

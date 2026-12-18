@@ -16,7 +16,7 @@ public class LoggingEmailSender implements EmailSender {
 
     @Override
     public void send(EmailMessage message) {
-        log.info("Email sending is disabled (MAIL_ENABLED=false). Would have sent to {}: {}",
+        log.info("Email sending is disabled (app.mail.enabled=false). Would have sent to {}: {}",
                 message.to(), message.subject());
     }
 }

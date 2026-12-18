@@ -1,7 +1,31 @@
-# prod environment. Env values: .env.prod or the host's environment (see .env.prod.example).
+# prod environment. Secrets (DB_USER, DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD,
+# BOOTSTRAP_ADMIN_PASSWORD, VOICE_SANDBOX_WEBHOOK_SECRET): the host's environment (Render dashboard) or .env.prod.
+spring:
+  datasource:
+    # Neon console → project → branch "main" → Connect → Java, DIRECT host (not "-pooler")
+    url: jdbc:postgresql://CHANGE-ME-prod-host.neon.tech/hrcrm?sslmode=require
+    hikari:
+      minimum-idle: 1
+  mail:
+    host: smtp-relay.brevo.com
+
 app:
+  cors:
+    allowed-origins: https://hr-crm-web.onrender.com
+  mail:
+    enabled: false          # switch to true once MAIL_USERNAME and MAIL_PASSWORD are set
+    from: no-reply@CHANGE-ME.example.com
+    from-name: HR CRM
+    login-url: https://hr-crm-web.onrender.com
   seed:
-    demo-users: false       # only BOOTSTRAP_ADMIN_EMAIL is created on an empty database
+    demo-users: false       # only the bootstrap admin is created on an empty database
+  bootstrap:
+    admin-email:            # CHANGE ME: first platform admin (used only on an empty database)
+
+voice:
+  sandbox-enabled: false
+  live-calls-authorized: false
+  public-webhook-base-url: https://hr-crm-api.onrender.com
 
 logging:
   level:

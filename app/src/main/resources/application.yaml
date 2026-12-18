@@ -1,5 +1,11 @@
-# HR CRM: one Spring Boot app built from the auth, platform, tenant and lead modules.
-# Profiles: h2 (in-memory, nothing to set up), local / preprod / prod (Neon Postgres, values from .env.<profile>).
+# HR CRM: one Spring Boot app built from the auth, platform, tenant modules.
+# Profiles: h2 (in-memory, nothing to set up), local / preprod / prod (Neon Postgres).
+#
+# Configuration rule: plain settings (URLs, ports, flags, names) live in these application files, per environment in
+# application-<profile>.yaml. Only secrets come from environment variables (.env.<profile> locally, the host's
+# dashboard in the cloud): DB_USER, DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD, BOOTSTRAP_ADMIN_PASSWORD and
+# the VOICE_*_SECRET / VOICE_*_API_KEY values. Any setting can still be overridden by Spring's usual environment
+# variable names (e.g. APP_MAIL_ENABLED) in an emergency, but do not rely on that.
 spring:
   profiles:
     group:
@@ -21,16 +27,16 @@ spring:
       - org.springframework.boot.autoconfigure.security.reactive.ReactiveUserDetailsServiceAutoConfiguration
   # SMTP connection. Any provider works (Brevo, Resend, Amazon SES, Gmail app password).
   mail:
-    host: ${MAIL_HOST:localhost}
-    port: ${MAIL_PORT:587}
+    host: localhost
+    port: 587
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
-          auth: ${MAIL_SMTP_AUTH:true}
+          auth: true
           starttls:
-            enable: ${MAIL_STARTTLS:true}
+            enable: true
           connectiontimeout: 10000
           timeout: 10000
           writetimeout: 10000
@@ -47,39 +53,39 @@ jwt:
 auth:
   jwt:
     secret: ${jwt.secret}
-    expiration-ms: ${JWT_EXPIRATION_MS:900000}       # 15 minutes
+    expiration-ms: 900000       # 15 minutes
   refresh-token:
-    expiration-days: ${REFRESH_TOKEN_DAYS:7}
+    expiration-days: 7
   users:
     # New users created by an admin must set their own password on first login.
-    force-password-change: ${AUTH_FORCE_PASSWORD_CHANGE:true}
+    force-password-change: true
 
 app:
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+    allowed-origins: http://localhost:5173,http://localhost:3000
   mail:
     # false: emails are only logged (recipient + subject), nothing is sent.
-    enabled: ${MAIL_ENABLED:false}
-    from: ${MAIL_FROM:no-reply@hrcrm.local}
-    from-name: ${MAIL_FROM_NAME:HR CRM}
-    login-url: ${APP_BASE_URL:http://localhost:5173}
+    enabled: false
+    from: no-reply@hrcrm.local
+    from-name: HR CRM
+    login-url: http://localhost:5173      # public URL of the web app, used in emails
   seed:
     demo-users: false
   bootstrap:
     # First platform admin, created only when the users table is empty (preprod / prod).
-    admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    admin-email:                          # set per environment in application-<profile>.yaml
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
 
 # AI Calling Centre. Real providers can only dial when sandbox is off AND live calls are explicitly authorized.
 voice:
-  sandbox-enabled: ${VOICE_SANDBOX_ENABLED:true}
-  live-calls-authorized: ${VOICE_LIVE_CALLS_AUTHORIZED:false}
-  public-webhook-base-url: ${VOICE_PUBLIC_WEBHOOK_BASE_URL:http://localhost:8080}
+  sandbox-enabled: true
+  live-calls-authorized: false
+  public-webhook-base-url: http://localhost:8080
 
 management:
   health:
     mail:
-      enabled: ${MAIL_ENABLED:false}
+      enabled: ${app.mail.enabled}
   endpoints:
     web:
       exposure:

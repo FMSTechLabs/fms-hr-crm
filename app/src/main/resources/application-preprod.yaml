@@ -1,7 +1,29 @@
-# preprod environment. Env values: .env.preprod or the host's environment (see .env.preprod.example).
+# preprod environment. Secrets (DB_USER, DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD,
+# BOOTSTRAP_ADMIN_PASSWORD, VOICE_SANDBOX_WEBHOOK_SECRET): .env.preprod or the host's environment.
+spring:
+  datasource:
+    # Neon console → project → branch "preprod" → Connect → Java, DIRECT host (not "-pooler")
+    url: jdbc:postgresql://CHANGE-ME-preprod-host.neon.tech/hrcrm?sslmode=require
+  mail:
+    host: smtp-relay.brevo.com
+
 app:
+  cors:
+    allowed-origins: https://CHANGE-ME-preprod-web.example.com
+  mail:
+    enabled: false          # switch to true once MAIL_USERNAME and MAIL_PASSWORD are set
+    from: no-reply@CHANGE-ME.example.com
+    from-name: HR CRM (Pre-prod)
+    login-url: https://CHANGE-ME-preprod-web.example.com
   seed:
-    demo-users: false       # only BOOTSTRAP_ADMIN_EMAIL is created on an empty database
+    demo-users: false       # only the bootstrap admin is created on an empty database
+  bootstrap:
+    admin-email:            # CHANGE ME: first platform admin (used only on an empty database)
+
+voice:
+  sandbox-enabled: true
+  live-calls-authorized: false
+  public-webhook-base-url: https://CHANGE-ME-preprod-api.example.com
 
 logging:
   level:
