@@ -40,6 +40,7 @@ public class SecurityConfig {
                     .hasAuthority("SUPPORT_ACTIONS")
                 .requestMatchers(HttpMethod.GET, "/api/platform/**").hasAuthority("TENANTS_VIEW")
                 .requestMatchers("/api/platform/reset-password", "/api/platform/unlock-user").hasAuthority("SUPPORT_ACTIONS")
+                .requestMatchers("/api/platform/plans", "/api/platform/plans/**").hasAuthority("SUBSCRIPTIONS_MANAGE")
                 .requestMatchers("/api/platform/tenants/*/subscription/**", "/api/platform/tenants/*/subscription",
                         "/api/platform/tenants/*/license").hasAuthority("SUBSCRIPTIONS_MANAGE")
                 .anyRequest().hasAuthority("TENANTS_MANAGE")

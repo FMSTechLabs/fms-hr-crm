@@ -71,7 +71,7 @@ public class TenantProvisioningService {
 
     /** Saves a new back-office tenant in PROVISIONING with its provisioning run, and commits both. */
     public Tenant register(CreateTenantRequest request) {
-        return register(request, NewTenantDetails.backOffice(null));
+        return register(request, NewTenantDetails.backOffice(null, tenant -> { }));
     }
 
     /** Saves a new tenant in PROVISIONING with its provisioning run, and commits both. */

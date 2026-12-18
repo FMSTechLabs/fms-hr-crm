@@ -2,7 +2,7 @@ import api from './axios'
 
 /** A plan on the pricing page. A null price means "contact us"; a null limit means unlimited. */
 export interface Plan {
-  code: 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE'
+  code: string
   name: string
   description: string
   monthlyPrice: number | null

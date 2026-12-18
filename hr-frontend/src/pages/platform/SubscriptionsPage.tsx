@@ -1,30 +1,28 @@
+import { usePlans, planColor } from '../../api/plansApi'
 import { useEffect, useState } from 'react'
 import {
   getSubscriptions, updateSubscription, renewSubscription, cancelSubscription,
   type TenantResponse, type TenantPlan, type UpdateSubscriptionRequest,
 } from '../../api/platformApi'
 
-const PLAN_COLOR: Record<TenantPlan, string> = {
-  STARTER:      '#64748b',
-  PROFESSIONAL: '#3b82f6',
-  ENTERPRISE:   '#7c3aed',
-}
-const PLANS: TenantPlan[] = ['STARTER', 'PROFESSIONAL', 'ENTERPRISE']
 
-const PLAN_DEFAULTS: Record<TenantPlan, Omit<UpdateSubscriptionRequest, 'plan' | 'subscriptionExpiresAt'>> = {
-  STARTER:      { maxRecruiters: 5,   maxViewers: 10,  storageLimitMb: 5120,   resumeUploadLimit: 500  },
-  PROFESSIONAL: { maxRecruiters: 25,  maxViewers: 50,  storageLimitMb: 20480,  resumeUploadLimit: 2000 },
-  ENTERPRISE:   { maxRecruiters: 100, maxViewers: 200, storageLimitMb: 102400, resumeUploadLimit: 10000 },
-}
 
 export default function SubscriptionsPage() {
+  const plans = usePlans()
+  const limitsOf = (code: string) => {
+    const p = plans.find((x) => x.code === code)
+    return {
+      maxRecruiters: p?.maxRecruiters ?? 0, maxViewers: p?.maxViewers ?? 0,
+      storageLimitMb: p?.storageLimitMb ?? 0,
+    }
+  }
   const [tenants,  setTenants]  = useState<TenantResponse[]>([])
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
   const [success,  setSuccess]  = useState('')
   const [editing,  setEditing]  = useState<string | null>(null)
   const [form,     setForm]     = useState<UpdateSubscriptionRequest>({
-    plan: 'STARTER', maxRecruiters: 5, maxViewers: 10, storageLimitMb: 5120, resumeUploadLimit: 500,
+    plan: '', maxRecruiters: 0, maxViewers: 0, storageLimitMb: 0, resumeUploadLimit: 0,
   })
   const [months,   setMonths]   = useState<Record<string, number>>({})
 
@@ -42,10 +40,10 @@ export default function SubscriptionsPage() {
     setEditing(t.id)
     setForm({
       plan: t.plan,
-      maxRecruiters: t.maxRecruiters ?? PLAN_DEFAULTS[t.plan].maxRecruiters,
-      maxViewers: t.maxViewers ?? PLAN_DEFAULTS[t.plan].maxViewers,
-      storageLimitMb: t.storageLimitMb ?? PLAN_DEFAULTS[t.plan].storageLimitMb,
-      resumeUploadLimit: t.resumeUploadLimit ?? PLAN_DEFAULTS[t.plan].resumeUploadLimit,
+      maxRecruiters: t.maxRecruiters ?? limitsOf(t.plan).maxRecruiters,
+      maxViewers: t.maxViewers ?? limitsOf(t.plan).maxViewers,
+      storageLimitMb: t.storageLimitMb ?? limitsOf(t.plan).storageLimitMb,
+      resumeUploadLimit: t.resumeUploadLimit ?? 0,
       subscriptionExpiresAt: t.subscriptionExpiresAt,
     })
   }
@@ -100,7 +98,7 @@ export default function SubscriptionsPage() {
               <div style={s.cardHeader}>
                 <div>
                   <span style={s.tenantName}>{t.name}</span>
-                  <span style={{ ...s.planBadge, color: PLAN_COLOR[t.plan], borderColor: PLAN_COLOR[t.plan] }}>{t.plan}</span>
+                  <span style={{ ...s.planBadge, color: planColor(t.plan), borderColor: planColor(t.plan) }}>{t.plan}</span>
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {editing !== t.id ? (
@@ -137,10 +135,10 @@ export default function SubscriptionsPage() {
                       value={form.plan}
                       onChange={(e) => {
                         const p = e.target.value as TenantPlan
-                        setForm({ ...form, plan: p, ...PLAN_DEFAULTS[p] })
+                        setForm({ ...form, plan: p, ...limitsOf(p) })
                       }}
                     >
-                      {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                      {plans.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
                     </select>
                   </div>
                   {[

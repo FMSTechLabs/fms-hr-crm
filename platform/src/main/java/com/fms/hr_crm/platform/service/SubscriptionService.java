@@ -5,7 +5,8 @@ import com.fms.hr_crm.platform.mapper.TenantMapper;
 import com.fms.hr_crm.platform.model.dto.TenantResponse;
 import com.fms.hr_crm.platform.model.dto.UpdateSubscriptionRequest;
 import com.fms.hr_crm.platform.model.entity.Tenant;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
+import com.fms.hr_crm.platform.plan.Plan;
+import com.fms.hr_crm.platform.plan.PlanCatalogue;
 import com.fms.hr_crm.platform.model.enums.AuditAction;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
@@ -32,6 +33,7 @@ public class SubscriptionService {
     private final TenantRepository         tenantRepository;
     private final TenantHelper             tenantHelper;
     private final TenantMapper             tenantMapper;
+    private final PlanCatalogue            planCatalogue;
     private final ApplicationEventPublisher publisher;
 
     /** Updates plan and/or expiry date. */
@@ -39,7 +41,7 @@ public class SubscriptionService {
     public TenantResponse updateSubscription(UUID tenantId, UpdateSubscriptionRequest request, String actor) {
         var tenant = tenantHelper.findOrThrow(tenantId);
         var oldPlan = tenant.getPlan();
-        tenant.setPlan(request.plan());
+        planCatalogue.applyLimits(tenant, planCatalogue.require(request.plan()));
         tenant.setSubscriptionExpiresAt(request.expiresAt());
         tenantRepository.save(tenant);
         log.info("Tenant {} subscription updated: {} → {}", tenantId, oldPlan, request.plan());
@@ -84,36 +86,46 @@ public class SubscriptionService {
         return tenantMapper.toResponse(tenant);
     }
 
-    /** Upgrades to a higher plan. Rejects if the target is not higher than current. */
+    /** Upgrades to a higher plan (later in the plans' display order). Rejects if the target is not higher. */
     @Transactional
-    public TenantResponse upgrade(UUID tenantId, TenantPlan newPlan, String actor) {
+    public TenantResponse upgrade(UUID tenantId, String planCode, String actor) {
         var tenant = tenantHelper.findOrThrow(tenantId);
-        if (newPlan.ordinal() <= tenant.getPlan().ordinal()) {
+        var newPlan = planCatalogue.require(planCode);
+        if (rank(newPlan) <= rank(tenant)) {
             throw new IllegalArgumentException(
-                    "Cannot upgrade: target plan " + newPlan + " is not higher than current " + tenant.getPlan());
+                    "Cannot upgrade: target plan " + newPlan.getCode() + " is not higher than current " + tenant.getPlan());
         }
         return applyPlanChange(tenant, newPlan, actor, AuditAction.SUBSCRIPTION_UPGRADED);
     }
 
-    /** Downgrades to a lower plan. Rejects if the target is not lower than current. */
+    /** Downgrades to a lower plan (earlier in the plans' display order). Rejects if the target is not lower. */
     @Transactional
-    public TenantResponse downgrade(UUID tenantId, TenantPlan newPlan, String actor) {
+    public TenantResponse downgrade(UUID tenantId, String planCode, String actor) {
         var tenant = tenantHelper.findOrThrow(tenantId);
-        if (newPlan.ordinal() >= tenant.getPlan().ordinal()) {
+        var newPlan = planCatalogue.require(planCode);
+        if (rank(newPlan) >= rank(tenant)) {
             throw new IllegalArgumentException(
-                    "Cannot downgrade: target plan " + newPlan + " is not lower than current " + tenant.getPlan());
+                    "Cannot downgrade: target plan " + newPlan.getCode() + " is not lower than current " + tenant.getPlan());
         }
         return applyPlanChange(tenant, newPlan, actor, AuditAction.SUBSCRIPTION_DOWNGRADED);
     }
 
-    private TenantResponse applyPlanChange(Tenant tenant, TenantPlan newPlan,
+    private int rank(Tenant tenant) {
+        return planCatalogue.find(tenant.getPlan()).map(this::rank).orElse(Integer.MIN_VALUE);
+    }
+
+    private int rank(Plan plan) {
+        return plan.getSortOrder();
+    }
+
+    private TenantResponse applyPlanChange(Tenant tenant, Plan newPlan,
                                             String actor, AuditAction action) {
         var oldPlan = tenant.getPlan();
-        tenant.setPlan(newPlan);
+        planCatalogue.applyLimits(tenant, newPlan);
         tenantRepository.save(tenant);
-        log.info("Tenant {} plan changed: {} → {} ({})", tenant.getId(), oldPlan, newPlan, action);
+        log.info("Tenant {} plan changed: {} → {} ({})", tenant.getId(), oldPlan, newPlan.getCode(), action);
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), actor, action,
-                "Plan: " + oldPlan + " → " + newPlan));
+                "Plan: " + oldPlan + " → " + newPlan.getCode()));
         return tenantMapper.toResponse(tenant);
     }
 }

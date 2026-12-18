@@ -1,3 +1,4 @@
+import { usePlans, planColor } from '../../api/plansApi'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -14,14 +15,8 @@ const STATUS_COLOR: Record<string, string> = {
   PROVISIONING_FAILED: '#dc2626',
 }
 
-const PLAN_COLOR: Record<string, string> = {
-  STARTER:      '#64748b',
-  PROFESSIONAL: '#3b82f6',
-  ENTERPRISE:   '#7c3aed',
-}
 
 const STATUS_FILTERS: Array<TenantStatus | ''> = ['', 'ACTIVE', 'TRIAL', 'SUSPENDED', 'INACTIVE']
-const PLANS: TenantPlan[] = ['STARTER', 'PROFESSIONAL', 'ENTERPRISE']
 
 const EMPTY_FORM: CreateTenantRequest = {
   name: '', plan: 'STARTER', adminEmail: '',
@@ -29,6 +24,7 @@ const EMPTY_FORM: CreateTenantRequest = {
 }
 
 export default function PlatformDashboardPage() {
+  const plans = usePlans()
   const { user } = useAuth()
 
   const [stats,      setStats]      = useState<PlatformStats | null>(null)
@@ -169,7 +165,7 @@ export default function PlatformDashboardPage() {
                 <label style={s.label}>Plan *</label>
                 <select style={s.input} value={form.plan}
                   onChange={(e) => setForm((f) => ({ ...f, plan: e.target.value as TenantPlan }))}>
-                  {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  {plans.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
                 </select>
               </div>
             </div>
@@ -236,7 +232,7 @@ export default function PlatformDashboardPage() {
                     <div style={{ fontSize: 11, color: '#94a3b8' }}>#{t.id}</div>
                   </td>
                   <td style={s.td}>
-                    <span style={{ ...s.planBadge, color: PLAN_COLOR[t.plan], borderColor: PLAN_COLOR[t.plan] }}>
+                    <span style={{ ...s.planBadge, color: planColor(t.plan), borderColor: planColor(t.plan) }}>
                       {t.plan}
                     </span>
                   </td>

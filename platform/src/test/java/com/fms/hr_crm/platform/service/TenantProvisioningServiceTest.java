@@ -6,7 +6,6 @@ import com.fms.hr_crm.platform.model.dto.RetryProvisioningRequest;
 import com.fms.hr_crm.platform.model.entity.ProvisioningRunStatus;
 import com.fms.hr_crm.platform.model.entity.ProvisioningStep;
 import com.fms.hr_crm.platform.model.entity.Tenant;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.model.entity.TenantProvisioningRun;
 import com.fms.hr_crm.platform.model.entity.TenantProvisioningStepRecord;
 import com.fms.hr_crm.platform.model.entity.TenantStatus;
@@ -69,7 +68,7 @@ class TenantProvisioningServiceTest {
 
     @Test
     void registerSavesTheTenantInProvisioningAndRemembersItsTargetStatus() {
-        var request = new CreateTenantRequest("Acme", TenantPlan.STARTER, "admin@acme.local", "Asha", "A");
+        var request = new CreateTenantRequest("Acme", "STARTER", "admin@acme.local", "Asha", "A");
         var fresh = new Tenant();
         fresh.setStatus(TenantStatus.TRIAL);
         when(mapper.toTenant(request)).thenReturn(fresh);

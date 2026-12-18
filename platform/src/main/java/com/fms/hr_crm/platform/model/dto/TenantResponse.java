@@ -24,7 +24,7 @@ public record TenantResponse(
         return new TenantResponse(
                 t.getId(),
                 t.getName(),
-                t.getPlan().name(),
+                t.getPlan(),
                 t.getStatus().name(),
                 t.getAdminEmail(),
                 t.getUserCount(),

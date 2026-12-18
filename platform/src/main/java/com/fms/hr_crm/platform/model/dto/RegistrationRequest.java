@@ -1,6 +1,5 @@
 package com.fms.hr_crm.platform.model.dto;
 
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -25,7 +24,7 @@ public record RegistrationRequest(
         @NotBlank @Size(max = 60) String country,
         @NotBlank @Size(max = 64) String timezone,
         @NotBlank @Size(min = 3, max = 3) String currency,
-        @NotNull TenantPlan plan,
+        @NotBlank String plan,
         @AssertTrue(message = "must be accepted") boolean acceptTerms,
         String website
 ) {

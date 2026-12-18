@@ -17,7 +17,7 @@ public class TenantMapper {
         return new TenantResponse(
                 tenant.getId(),
                 tenant.getName(),
-                tenant.getPlan().name(),
+                tenant.getPlan(),
                 tenant.getStatus().name(),
                 tenant.getAdminEmail(),
                 tenant.getUserCount(),
@@ -35,7 +35,7 @@ public class TenantMapper {
     public Tenant toTenant(CreateTenantRequest request) {
         var tenant = new Tenant();
         tenant.setName(request.name());
-        tenant.setPlan(request.plan());
+        tenant.setPlan(request.plan().trim().toUpperCase(java.util.Locale.ROOT));
         tenant.setStatus(TenantStatus.TRIAL);
         tenant.setAdminEmail(request.adminEmail());
         return tenant;

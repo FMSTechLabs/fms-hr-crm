@@ -10,6 +10,7 @@ const PLATFORM_LINKS: (NavItem & { roles?: string[] })[] = [
   { to: '/platform/dashboard',     label: 'Dashboard',     section: null },
   { to: '/platform/tenants',       label: 'Tenants',       section: null },
   { to: '/platform/subscriptions', label: 'Subscriptions', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
+  { to: '/platform/plans',         label: 'Plans',         section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
   { to: '/platform/audit',         label: 'Audit Logs',    section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
   { to: '/platform/support',       label: 'Support',       section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
   { to: '/platform/requests',      label: 'Customer requests', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },

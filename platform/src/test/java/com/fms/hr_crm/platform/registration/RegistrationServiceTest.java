@@ -9,10 +9,9 @@ import com.fms.hr_crm.platform.model.entity.ProvisioningRunStatus;
 import com.fms.hr_crm.platform.model.entity.ProvisioningStep;
 import com.fms.hr_crm.platform.model.entity.SignupSource;
 import com.fms.hr_crm.platform.model.entity.Tenant;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.model.entity.TenantProvisioningRun;
 import com.fms.hr_crm.platform.plan.PlanCatalogue;
-import com.fms.hr_crm.platform.plan.PlanProperties;
+import com.fms.hr_crm.platform.plan.TestPlans;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.service.NewTenantDetails;
 import com.fms.hr_crm.platform.service.TenantProvisioningService;
@@ -40,9 +39,7 @@ class RegistrationServiceTest {
     private final TenantRepository tenants = mock(TenantRepository.class);
     private final UserAccountApi accounts = mock(UserAccountApi.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-    private final PlanCatalogue plans = new PlanCatalogue(new PlanProperties(14, List.of(
-            new PlanProperties.Plan(TenantPlan.STARTER, "Starter", "", BigDecimal.TEN, "INR", 3, 2, 100L, true, false, null),
-            new PlanProperties.Plan(TenantPlan.ENTERPRISE, "Enterprise", "", null, "INR", null, null, null, false, false, null))));
+    private final PlanCatalogue plans = TestPlans.catalogue(TestPlans.starter(), TestPlans.enterprise());
     private final RegistrationService service = new RegistrationService(provisioning, tenants, plans, accounts, publisher);
 
     private final Tenant tenant = new Tenant();
@@ -59,7 +56,7 @@ class RegistrationServiceTest {
         when(accounts.mayOwnNewTenant(any())).thenReturn(true);
     }
 
-    private static RegistrationRequest request(TenantPlan plan, String website) {
+    private static RegistrationRequest request(String plan, String website) {
         return new RegistrationRequest(KEY, " Acme Homes ", "Olga", "O", "olga@acme.local", "+91 98765 43210",
                 "India", "Asia/Kolkata", "inr", plan, true, website);
     }
@@ -79,7 +76,7 @@ class RegistrationServiceTest {
     void registersASelfServiceTenantOnATrialAndProvisionsIt() {
         provisioningSucceeds();
 
-        var response = service.register(request(TenantPlan.STARTER, null));
+        var response = service.register(request("STARTER", null));
 
         assertThat(response.status()).isEqualTo("READY");
         assertThat(response.email()).isEqualTo("olga@acme.local");
@@ -107,7 +104,7 @@ class RegistrationServiceTest {
     void theSameFormSubmittedAgainReturnsTheSameRegistration() {
         when(provisioning.findByRegistrationKey(KEY)).thenReturn(Optional.of(run));
 
-        assertThat(service.register(request(TenantPlan.STARTER, null)).status()).isEqualTo("READY");
+        assertThat(service.register(request("STARTER", null)).status()).isEqualTo("READY");
         verify(provisioning, never()).register(any(), any());
     }
 
@@ -119,14 +116,14 @@ class RegistrationServiceTest {
         run.setLastError("SQLException: secret detail");
         when(provisioning.findByRegistrationKey(KEY)).thenReturn(Optional.empty(), Optional.of(run));
 
-        var response = service.register(request(TenantPlan.STARTER, null));
+        var response = service.register(request("STARTER", null));
         assertThat(response.status()).isEqualTo("DELAYED");
         assertThat(response.toString()).doesNotContain("secret");
     }
 
     @Test
     void botsFillingTheHoneypotCreateNothing() {
-        var response = service.register(request(TenantPlan.STARTER, "http://spam.example"));
+        var response = service.register(request("STARTER", "http://spam.example"));
         assertThat(response.status()).isEqualTo("READY");
         verifyNoInteractions(provisioning);
     }
@@ -134,7 +131,7 @@ class RegistrationServiceTest {
     @Test
     void plansSoldByUsCannotBeBoughtOnline() {
         when(provisioning.findByRegistrationKey(KEY)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.register(request(TenantPlan.ENTERPRISE, null)))
+        assertThatThrownBy(() -> service.register(request("ENTERPRISE", null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("contact us");
     }
 
@@ -142,10 +139,10 @@ class RegistrationServiceTest {
     void refusesUnknownTimeZonesAndCurrencies() {
         when(provisioning.findByRegistrationKey(KEY)).thenReturn(Optional.empty());
         var badZone = new RegistrationRequest(KEY, "A", "O", "O", "o@a.local", "1234567", "India", "Mars/Base",
-                "INR", TenantPlan.STARTER, true, null);
+                "INR", "STARTER", true, null);
         assertThatThrownBy(() -> service.register(badZone)).hasMessageContaining("time zone");
         var badCurrency = new RegistrationRequest(KEY, "A", "O", "O", "o@a.local", "1234567", "India", "UTC",
-                "XYZ", TenantPlan.STARTER, true, null);
+                "XYZ", "STARTER", true, null);
         assertThatThrownBy(() -> service.register(badCurrency)).hasMessageContaining("currency");
     }
 
@@ -153,12 +150,12 @@ class RegistrationServiceTest {
     void refusesATakenNameOrAnAddressThatCannotOwnAnAgency() {
         when(provisioning.findByRegistrationKey(KEY)).thenReturn(Optional.empty());
         when(tenants.existsByName("Acme Homes")).thenReturn(true);
-        assertThatThrownBy(() -> service.register(request(TenantPlan.STARTER, null)))
+        assertThatThrownBy(() -> service.register(request("STARTER", null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("already registered");
 
         when(tenants.existsByName("Acme Homes")).thenReturn(false);
         when(accounts.mayOwnNewTenant("olga@acme.local")).thenReturn(false);
-        assertThatThrownBy(() -> service.register(request(TenantPlan.STARTER, null)))
+        assertThatThrownBy(() -> service.register(request("STARTER", null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("cannot register");
     }
 
@@ -167,7 +164,7 @@ class RegistrationServiceTest {
         when(provisioning.findByRegistrationKey(KEY)).thenReturn(Optional.empty(), Optional.of(run));
         when(provisioning.register(any(), any())).thenThrow(new DataIntegrityViolationException("dup"));
 
-        assertThat(service.register(request(TenantPlan.STARTER, null)).status()).isEqualTo("READY");
+        assertThat(service.register(request("STARTER", null)).status()).isEqualTo("READY");
     }
 
     @Test

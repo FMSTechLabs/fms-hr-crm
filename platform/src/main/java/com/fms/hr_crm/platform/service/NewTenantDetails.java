@@ -16,8 +16,8 @@ import java.util.function.Consumer;
 public record NewTenantDetails(String createdBy, String registrationKey, String timezone, String currency,
                                Consumer<Tenant> setup) {
 
-    /** A tenant a platform admin creates in the back office. */
-    public static NewTenantDetails backOffice(String actor) {
-        return new NewTenantDetails(actor, null, null, null, tenant -> { });
+    /** A tenant a platform admin creates in the back office; {@code setup} gives it its plan's limits. */
+    public static NewTenantDetails backOffice(String actor, Consumer<Tenant> setup) {
+        return new NewTenantDetails(actor, null, null, null, setup);
     }
 }

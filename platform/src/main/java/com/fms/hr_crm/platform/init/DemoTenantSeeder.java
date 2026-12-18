@@ -5,7 +5,6 @@ import com.fms.hr_crm.common.api.auth.UserAccountApi;
 import com.fms.hr_crm.common.api.tenant.ProvisionTenantUserRequest;
 import com.fms.hr_crm.common.api.tenant.TenantUserApi;
 import com.fms.hr_crm.platform.model.dto.CreateTenantRequest;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.service.TenantService;
 import com.fms.hr_crm.platform.service.TenantStatusService;
@@ -84,7 +83,7 @@ public class DemoTenantSeeder implements ApplicationRunner {
     }
 
     private void seed() {
-        var tenant = tenantService.createTenant(new CreateTenantRequest(DEMO_TENANT, TenantPlan.PROFESSIONAL,
+        var tenant = tenantService.createTenant(new CreateTenantRequest(DEMO_TENANT, "PROFESSIONAL",
                 "admin@demo.local", "Tenant", "Admin"), OWNER_EMAIL);
         tenantStatusService.activate(tenant.id(), OWNER_EMAIL);
         var adminId = userAccountApi.findUserIdByEmail("admin@demo.local").orElseThrow();

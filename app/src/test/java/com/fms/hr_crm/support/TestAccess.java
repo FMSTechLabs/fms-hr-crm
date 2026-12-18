@@ -9,7 +9,6 @@ import com.fms.hr_crm.auth.service.MembershipService;
 import com.fms.hr_crm.auth.service.SessionService;
 import com.fms.hr_crm.common.model.UserRole;
 import com.fms.hr_crm.platform.model.entity.Tenant;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.model.entity.TenantStatus;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.service.TenantSchemaService;
@@ -55,7 +54,7 @@ public class TestAccess {
         var id = transactions.execute(status -> {
             var tenant = new Tenant();
             tenant.setName("Test tenant " + UUID.randomUUID());
-            tenant.setPlan(TenantPlan.ENTERPRISE);
+            tenant.setPlan("ENTERPRISE");
             tenant.setStatus(TenantStatus.ACTIVE);
             tenant.setAdminEmail("admin-" + UUID.randomUUID() + "@test.local");
             return tenantRepository.save(tenant).getId();

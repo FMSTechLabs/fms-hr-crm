@@ -29,7 +29,7 @@ public class PublicController {
 
     @GetMapping("/plans")
     public List<PlanResponse> plans() {
-        return planCatalogue.list();
+        return planCatalogue.offered();
     }
 
     @PostMapping("/register")

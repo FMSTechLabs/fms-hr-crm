@@ -3,10 +3,9 @@ package com.fms.hr_crm.platform.api;
 import com.fms.hr_crm.platform.account.AccountRequestService;
 import com.fms.hr_crm.platform.model.entity.AuditLog;
 import com.fms.hr_crm.platform.model.entity.Tenant;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.model.entity.TenantStatus;
 import com.fms.hr_crm.platform.plan.PlanCatalogue;
-import com.fms.hr_crm.platform.plan.PlanProperties;
+import com.fms.hr_crm.platform.plan.TestPlans;
 import com.fms.hr_crm.platform.repository.AuditLogRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
 import org.junit.jupiter.api.Test;
@@ -28,15 +27,14 @@ class TenantAccountApiAdapterTest {
     private final TenantHelper helper = mock(TenantHelper.class);
     private final AccountRequestService requests = mock(AccountRequestService.class);
     private final AuditLogRepository audit = mock(AuditLogRepository.class);
-    private final PlanCatalogue plans = new PlanCatalogue(new PlanProperties(14, List.of(new PlanProperties.Plan(
-            TenantPlan.STARTER, "Starter", "", BigDecimal.TEN, "INR", 3, 2, 100L, true, false, null))));
+    private final PlanCatalogue plans = TestPlans.catalogue(TestPlans.starter());
     private final TenantAccountApiAdapter adapter = new TenantAccountApiAdapter(helper, plans, requests, audit);
     private final UUID tenantId = UUID.randomUUID();
 
     @Test
     void subscriptionShowsThePlanAndTheTenantsLimits() {
         var tenant = new Tenant();
-        tenant.setPlan(TenantPlan.STARTER);
+        tenant.setPlan("STARTER");
         tenant.setStatus(TenantStatus.TRIAL);
         tenant.setMaxRecruiters(3);
         tenant.setSubscriptionExpiresAt(LocalDateTime.of(2027, 1, 2, 0, 0));
@@ -49,7 +47,7 @@ class TenantAccountApiAdapterTest {
         assertThat(sub.maxRecruiters()).isEqualTo(3);
         assertThat(sub.expiresAt()).isEqualTo(LocalDateTime.of(2027, 1, 2, 0, 0));
 
-        tenant.setPlan(TenantPlan.ENTERPRISE);
+        tenant.setPlan("ENTERPRISE");
         assertThat(adapter.subscription(tenantId).planName()).isEqualTo("ENTERPRISE");
     }
 

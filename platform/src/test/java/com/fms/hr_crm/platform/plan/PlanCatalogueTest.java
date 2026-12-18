@@ -1,51 +1,61 @@
 package com.fms.hr_crm.platform.plan;
 
 import com.fms.hr_crm.platform.model.entity.Tenant;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import org.junit.jupiter.api.Test;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PlanCatalogueTest {
 
-    static final PlanProperties.Plan STARTER = new PlanProperties.Plan(TenantPlan.STARTER, "Starter", "Small",
-            BigDecimal.valueOf(999), "INR", 3, 2, 2048L, true, false, List.of("Leads"));
-    static final PlanProperties.Plan ENTERPRISE = new PlanProperties.Plan(TenantPlan.ENTERPRISE, "Enterprise", "Big",
-            null, "INR", null, null, null, false, false, null);
+    private final Plan retired = TestPlans.plan("OLD", "Old", null, 1, 1, 5, true);
+    private final PlanCatalogue catalogue;
 
-    private final PlanCatalogue catalogue = new PlanCatalogue(new PlanProperties(14, List.of(STARTER, ENTERPRISE)));
-
-    @Test
-    void listsEveryPlanInOrder() {
-        var plans = catalogue.list();
-        assertThat(plans).extracting(p -> p.code()).containsExactly("STARTER", "ENTERPRISE");
-        assertThat(plans.get(0).monthlyPrice()).isEqualByComparingTo("999");
-        assertThat(plans.get(1).monthlyPrice()).isNull();
-        assertThat(plans.get(1).features()).isEmpty();
+    PlanCatalogueTest() {
+        retired.setActive(false);
+        catalogue = TestPlans.catalogue(retired, TestPlans.starter(), TestPlans.enterprise());
     }
 
     @Test
-    void onlySelfServicePlansCanBeBoughtOnline() {
-        assertThat(catalogue.selfService(TenantPlan.STARTER)).contains(STARTER);
-        assertThat(catalogue.selfService(TenantPlan.ENTERPRISE)).isEmpty();
-        assertThat(catalogue.selfService(TenantPlan.PROFESSIONAL)).isEmpty();
+    void offeredLeavesOutInactivePlansButAllKeepsThem() {
+        assertThat(catalogue.offered()).extracting("code").containsExactly("STARTER", "ENTERPRISE");
+        assertThat(catalogue.all()).extracting("code").containsExactly("OLD", "STARTER", "ENTERPRISE");
     }
 
     @Test
-    void aTrialGetsThePlansLimitsAndEndsAfterTheTrialDays() {
+    void findIgnoresCaseAndSpaces() {
+        assertThat(catalogue.find(" starter ")).isPresent();
+        assertThat(catalogue.find(null)).isEmpty();
+        assertThat(catalogue.require("STARTER").getName()).isEqualTo("Starter");
+        assertThatThrownBy(() -> catalogue.require("GOLD")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void selfServiceOnlyForActivePlansSoldOnline() {
+        assertThat(catalogue.selfService("STARTER")).isPresent();
+        assertThat(catalogue.selfService("ENTERPRISE")).isEmpty();
+        assertThat(catalogue.selfService("OLD")).isEmpty();
+    }
+
+    @Test
+    void applyTrialCopiesLimitsAndSetsTheEnd() {
         var tenant = new Tenant();
-        var now = LocalDateTime.of(2026, 12, 19, 10, 0);
-        catalogue.applyTrial(tenant, STARTER, now);
-
-        assertThat(tenant.getPlan()).isEqualTo(TenantPlan.STARTER);
+        var now = LocalDateTime.of(2027, 1, 1, 9, 0);
+        catalogue.applyTrial(tenant, TestPlans.starter(), now);
+        assertThat(tenant.getPlan()).isEqualTo("STARTER");
         assertThat(tenant.getMaxRecruiters()).isEqualTo(3);
         assertThat(tenant.getMaxViewers()).isEqualTo(2);
-        assertThat(tenant.getStorageLimitMb()).isEqualTo(2048L);
         assertThat(tenant.getSubscriptionExpiresAt()).isEqualTo(now.plusDays(14));
-        assertThat(catalogue.trialDays()).isEqualTo(14);
+    }
+
+    @Test
+    void applyLimitsOfAnUnlimitedPlanClearsThem() {
+        var tenant = new Tenant();
+        tenant.setMaxRecruiters(3);
+        catalogue.applyLimits(tenant, TestPlans.enterprise());
+        assertThat(tenant.getPlan()).isEqualTo("ENTERPRISE");
+        assertThat(tenant.getMaxRecruiters()).isNull();
     }
 }

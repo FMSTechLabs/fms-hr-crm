@@ -1,7 +1,6 @@
 package com.fms.hr_crm.platform.controller;
 
 import com.fms.hr_crm.platform.model.entity.Tenant;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import org.junit.jupiter.api.Test;
@@ -65,7 +64,7 @@ class PlatformSecurityIntegrationTest {
     void tenantDirectoryReturnsLicenceLimits() {
         var tenant = new Tenant();
         tenant.setName("Licence Test " + UUID.randomUUID());
-        tenant.setPlan(TenantPlan.STARTER);
+        tenant.setPlan("STARTER");
         tenant.setAdminEmail("admin@licence.local");
         tenant.setMaxRecruiters(3);
         tenant = tenantRepository.save(tenant);

@@ -1,7 +1,8 @@
 import api from './axios'
 
 export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'TRIAL' | 'INACTIVE' | 'PROVISIONING' | 'PROVISIONING_FAILED'
-export type TenantPlan   = 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE'
+/** A plan's code; the plans themselves come from the server (plansApi). */
+export type TenantPlan   = string
 
 export interface TenantResponse {
   id: string

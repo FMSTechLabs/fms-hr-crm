@@ -10,6 +10,8 @@ import com.fms.hr_crm.platform.model.enums.AuditAction;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
 import com.fms.hr_crm.platform.validator.TenantValidator;
+import com.fms.hr_crm.platform.plan.PlanCatalogue;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,6 +41,7 @@ public class TenantService {
     private final TenantValidator          tenantValidator;
     private final TenantMapper             tenantMapper;
     private final TenantProvisioningService tenantProvisioningService;
+    private final PlanCatalogue            planCatalogue;
     private final ApplicationEventPublisher publisher;
 
     /** Returns a single tenant by id. */
@@ -63,8 +66,11 @@ public class TenantService {
      */
     public TenantResponse createTenant(CreateTenantRequest request, String actor) {
         tenantValidator.validateUniqueName(request.name());
+        var plan = planCatalogue.require(request.plan());
+        var now = LocalDateTime.now();
 
-        var tenant = tenantProvisioningService.register(request, NewTenantDetails.backOffice(actor));
+        var tenant = tenantProvisioningService.register(request,
+                NewTenantDetails.backOffice(actor, t -> planCatalogue.applyTrial(t, plan, now)));
         log.info("Tenant created: id={}, name={}, plan={}", tenant.getId(), tenant.getName(), tenant.getPlan());
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), actor,
                 AuditAction.TENANT_CREATED,
@@ -88,7 +94,9 @@ public class TenantService {
         }
 
         tenant.setName(request.name());
-        tenant.setPlan(request.plan());
+        if (!tenant.getPlan().equals(request.plan())) {
+            planCatalogue.applyLimits(tenant, planCatalogue.require(request.plan()));
+        }
         tenantRepository.save(tenant);
         log.info("Tenant {} updated: name='{}' plan={}", id, request.name(), request.plan());
 

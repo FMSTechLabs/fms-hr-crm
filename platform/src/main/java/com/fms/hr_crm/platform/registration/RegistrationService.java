@@ -9,6 +9,7 @@ import com.fms.hr_crm.platform.model.entity.ProvisioningRunStatus;
 import com.fms.hr_crm.platform.model.entity.SignupSource;
 import com.fms.hr_crm.platform.model.entity.TenantProvisioningRun;
 import com.fms.hr_crm.platform.model.enums.AuditAction;
+import com.fms.hr_crm.platform.plan.Plan;
 import com.fms.hr_crm.platform.plan.PlanCatalogue;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.service.NewTenantDetails;
@@ -54,7 +55,8 @@ public class RegistrationService {
     public RegistrationResponse register(RegistrationRequest request) {
         if (request.website() != null && !request.website().isBlank()) {
             log.warn("Sign-up with the honeypot filled in ignored ({})", request);
-            return new RegistrationResponse(READY, request.companyName().trim(), request.email(), planCatalogue.trialDays());
+            return new RegistrationResponse(READY, request.companyName().trim(), request.email(),
+                    planCatalogue.find(request.plan()).map(Plan::getTrialDays).orElse(14));
         }
         var earlier = provisioningService.findByRegistrationKey(request.registrationKey());
         if (earlier.isPresent()) {
@@ -85,7 +87,7 @@ public class RegistrationService {
             tenant.setContactPhone(request.phone().trim());
             tenant.setTermsAcceptedAt(now);
         });
-        var createRequest = new CreateTenantRequest(companyName, plan.code(), email,
+        var createRequest = new CreateTenantRequest(companyName, plan.getCode(), email,
                 request.firstName().trim(), request.lastName().trim());
         com.fms.hr_crm.platform.model.entity.Tenant tenant;
         try {
@@ -97,9 +99,9 @@ public class RegistrationService {
                     .orElseThrow(() -> new IllegalStateException("An agency called '" + companyName
                             + "' is already registered. Sign in, or choose a different name."));
         }
-        log.info("Agency '{}' signed up for {} (tenant {})", companyName, plan.code(), tenant.getId());
+        log.info("Agency '{}' signed up for {} (tenant {})", companyName, plan.getCode(), tenant.getId());
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), SELF_SIGN_UP, AuditAction.TENANT_CREATED,
-                "Tenant '" + companyName + "' registered online (plan=" + plan.code() + ")"));
+                "Tenant '" + companyName + "' registered online (plan=" + plan.getCode() + ")"));
 
         var provisioning = provisioningService.provision(tenant.getId());
         if (provisioning.failedStep() != null) {
@@ -121,8 +123,10 @@ public class RegistrationService {
     private RegistrationResponse response(TenantProvisioningRun run) {
         var status = run.getStatus() == ProvisioningRunStatus.SUCCEEDED ? READY
                 : run.getStatus() == ProvisioningRunStatus.FAILED ? DELAYED : SETTING_UP;
-        var name = tenantRepository.findById(run.getTenantId()).map(t -> t.getName()).orElse("");
-        return new RegistrationResponse(status, name, run.getAdminEmail(), planCatalogue.trialDays());
+        var tenant = tenantRepository.findById(run.getTenantId());
+        var name = tenant.map(t -> t.getName()).orElse("");
+        var trialDays = tenant.flatMap(t -> planCatalogue.find(t.getPlan())).map(Plan::getTrialDays).orElse(14);
+        return new RegistrationResponse(status, name, run.getAdminEmail(), trialDays);
     }
 
     private static String zone(String value) {

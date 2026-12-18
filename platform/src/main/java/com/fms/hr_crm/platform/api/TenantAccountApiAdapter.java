@@ -2,6 +2,7 @@ package com.fms.hr_crm.platform.api;
 
 import com.fms.hr_crm.common.api.platform.TenantAccountApi;
 import com.fms.hr_crm.platform.account.AccountRequestService;
+import com.fms.hr_crm.platform.plan.Plan;
 import com.fms.hr_crm.platform.plan.PlanCatalogue;
 import com.fms.hr_crm.platform.repository.AuditLogRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
@@ -33,10 +34,10 @@ public class TenantAccountApiAdapter implements TenantAccountApi {
     public Subscription subscription(UUID tenantId) {
         var tenant = tenantHelper.findOrThrow(tenantId);
         var plan = planCatalogue.find(tenant.getPlan());
-        return new Subscription(tenant.getPlan().name(),
-                plan.map(p -> p.name()).orElse(tenant.getPlan().name()),
-                plan.map(p -> p.monthlyPrice()).orElse(null),
-                plan.map(p -> p.currency()).orElse(null),
+        return new Subscription(tenant.getPlan(),
+                plan.map(Plan::getName).orElse(tenant.getPlan()),
+                plan.map(Plan::getMonthlyPrice).orElse(null),
+                plan.map(Plan::getCurrency).orElse(null),
                 tenant.getStatus().name(), tenant.getSubscriptionExpiresAt(), tenant.getMaxRecruiters(),
                 tenant.getMaxViewers(), tenant.getStorageLimitMb(), tenant.getCreatedAt());
     }

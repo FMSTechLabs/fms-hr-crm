@@ -32,5 +32,8 @@ public enum AuditAction {
     USER_UNLOCKED,
     // Customer requests (support, data export, cancellation)
     ACCOUNT_REQUEST_CREATED,
-    ACCOUNT_REQUEST_UPDATED
+    ACCOUNT_REQUEST_UPDATED,
+    // Plans
+    PLAN_CREATED,
+    PLAN_UPDATED
 }

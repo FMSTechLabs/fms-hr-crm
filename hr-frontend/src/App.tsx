@@ -41,6 +41,7 @@ import RolesPage from './pages/tenant/admin/RolesPage'
 import LandingPage from './pages/public/LandingPage'
 import AccountPage from './pages/tenant/account/AccountPage'
 import RequestsPage from './pages/platform/RequestsPage'
+import PlansPage from './pages/platform/PlansPage'
 import FeaturesPage from './pages/public/FeaturesPage'
 import PricingPage from './pages/public/PricingPage'
 import RegisterPage from './pages/public/RegisterPage'
@@ -113,6 +114,7 @@ function AppRoutes() {
           <Route path="/platform/audit"         element={<AuditPage />} />
           <Route path="/platform/support"       element={<SupportPage />} />
           <Route path="/platform/requests"      element={<RequestsPage />} />
+          <Route path="/platform/plans"         element={<PlansPage />} />
 
           {/* ── Tenant CRM ────────────────────────────────────────── */}
           <Route path="/tenant/dashboard"    element={<TenantDashboardPage />} />

@@ -26,9 +26,9 @@ public class Tenant {
     @Column(nullable = false, unique = true)
     private String name;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private TenantPlan plan;
+    /** Code of the tenant's {@code Plan}. */
+    @Column(nullable = false, length = 30)
+    private String plan;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)

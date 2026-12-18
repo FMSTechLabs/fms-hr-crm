@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 3 complete, step 3.4). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 4, step 4.1). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -88,7 +88,7 @@ Last updated: 2026-12-19 (Phase 3 complete, step 3.4). Full run: see the step 2.
 | 2.7 | Web app: Roles page (built-in roles, custom roles: create, edit, delete), Users page (role picker with owner rules, custom role per user, actions by permission), Account security page (devices, sign out one or all others, recent sign-ins, organisations), organisation picker | MANUAL | same; `npm run build:prod` and lint pass |
 | 2.7 | Phase 2 done-when: scenario B (owner invites a sales agent into a team, link, password, sign-in, only own records) and deactivation cutting access on the next request | TESTED | `InviteEmployeeScenarioIntegrationTest` |
 | 2.7 | Session times now use the server's zone like the rest of auth (they used the voice module's UTC clock, so "last used" showed hours off) | TESTED | `SessionServiceTest`; storing every timestamp in UTC is a later clean-up |
-| 3.1 | Public plans (`GET /api/public/plans`, from `app.plans` in application.yaml) | TESTED | `PlanCatalogueTest`, `CustomerRegistrationIntegrationTest` |
+| 3.1 | Public plans (`GET /api/public/plans`; from the `plans` table since 4.1) | TESTED | `PlanCatalogueTest`, `CustomerRegistrationIntegrationTest` |
 | 3.1 | Public sign-up (`POST /api/public/register`): idempotent by registration key, honeypot, per-address rate limit (`app.rate-limit.registration`), terms acceptance, plan limits and trial, no internal errors shown | TESTED | `RegistrationServiceTest`, `RegistrationRateLimitFilterTest`, `CustomerRegistrationIntegrationTest` |
 | 3.1 | Provisioning step INITIALIZE_DEFAULTS (company settings with the chosen time zone and currency, in the tenant schema); first owner invited through `UserAccountApi.inviteFirstOwner`, activation email for self sign-ups | TESTED | `TenantProvisioningStepsTest`, `InvitationServiceTest`, `InvitationEmailComposerTest` |
 | 3.1 | Phase 3 done-when: scenario A (plans, register, activation email, activate, sign in, dashboard, manage company settings) | TESTED | `CustomerRegistrationIntegrationTest` |
@@ -100,6 +100,8 @@ Last updated: 2026-12-19 (Phase 3 complete, step 3.4). Full run: see the step 2.
 | 3.3 | Web app: Account page (subscription & usage, notifications, requests, audit history, tabs by permission), platform Customer requests page | MANUAL | checked in the browser on h2 |
 | 3.4 | Tenant dashboard: plan, trial days left, team seats, pending invitations and AI minutes from the real overview, for people who see billing | MANUAL | checked in the browser on h2 |
 | 3.4 | Not in Phase 3 (planned): changing plan, invoices and payments (Phase 4); storage metering (file storage phase); the data export file itself is prepared by platform staff for now | PLANNED | |
+| 4.1 | Plans as data: `platform.plans` (+ `plan_features`, `plan_highlights`) with monthly and annual price, currency, trial days, limits (users, team members, read-only seats, teams, storage, AI minutes and calls), support level, feature flags (CRM, REPORTS, CUSTOM_ROLES, AI_CALLING, AUDIT_HISTORY, API_ACCESS), offered / sold online / highlighted; seeded with the three starting plans (placeholder prices). `TenantPlan` enum and `app.plans` config removed; tenants store the plan code and their own copy of the limits | TESTED | `PlanCatalogueTest`, `PlanAdminServiceTest`, `PlanAdminIntegrationTest` |
+| 4.1 | Plan admin API `/api/platform/plans` (list: TENANTS_VIEW; create / edit: SUBSCRIPTIONS_MANAGE); plans are retired, never deleted; Plans screen; platform screens read plans from the API instead of hard-coded lists and limits | TESTED | `PlanAdminIntegrationTest`; screens checked by build |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases

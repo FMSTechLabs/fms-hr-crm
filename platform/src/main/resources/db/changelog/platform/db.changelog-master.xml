@@ -11,5 +11,6 @@
     <include file="db/changelog/platform/changes/004-tenant-provisioning.xml"/>
     <include file="db/changelog/platform/changes/005-self-service-registration.xml"/>
     <include file="db/changelog/platform/changes/006-account-requests.xml"/>
+    <include file="db/changelog/platform/changes/007-plans.xml"/>
 
 </databaseChangeLog>

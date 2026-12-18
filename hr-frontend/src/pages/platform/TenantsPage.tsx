@@ -4,6 +4,7 @@ import {
   type TenantResponse, type TenantStatus, type TenantPlan, type CreateTenantRequest,
 } from '../../api/platformApi'
 import ProvisioningPanel from './ProvisioningPanel'
+import { usePlans, planColor } from '../../api/plansApi'
 
 const STATUS_FILTERS: Array<TenantStatus | ''> = ['', 'ACTIVE', 'TRIAL', 'SUSPENDED', 'INACTIVE', 'PROVISIONING_FAILED']
 
@@ -18,13 +19,7 @@ const STATUS_COLOR: Record<TenantStatus, string> = {
 
 const isProvisioning = (s: TenantStatus) => s === 'PROVISIONING' || s === 'PROVISIONING_FAILED'
 
-const PLAN_COLOR: Record<TenantPlan, string> = {
-  STARTER:      '#64748b',
-  PROFESSIONAL: '#3b82f6',
-  ENTERPRISE:   '#7c3aed',
-}
 
-const PLANS: TenantPlan[] = ['STARTER', 'PROFESSIONAL', 'ENTERPRISE']
 
 const EMPTY_FORM: CreateTenantRequest = {
   name: '',
@@ -35,6 +30,7 @@ const EMPTY_FORM: CreateTenantRequest = {
 }
 
 export default function TenantsPage() {
+  const plans = usePlans()
   const [tenants,    setTenants]    = useState<TenantResponse[]>([])
   const [total,      setTotal]      = useState(0)
   const [page,       setPage]       = useState(0)
@@ -150,8 +146,8 @@ export default function TenantsPage() {
                   value={form.plan}
                   onChange={(e) => setForm((f) => ({ ...f, plan: e.target.value as TenantPlan }))}
                 >
-                  {PLANS.map((p) => (
-                    <option key={p} value={p}>{p}</option>
+                  {plans.map((p) => (
+                    <option key={p.code} value={p.code}>{p.name}{p.active ? '' : ' (not offered)'}</option>
                   ))}
                 </select>
               </div>
@@ -223,7 +219,7 @@ export default function TenantsPage() {
                     <div style={{ fontSize: 12, color: '#94a3b8' }}>#{t.id}</div>
                   </td>
                   <td style={styles.td}>
-                    <span style={{ ...styles.planBadge, color: PLAN_COLOR[t.plan], borderColor: PLAN_COLOR[t.plan] }}>
+                    <span style={{ ...styles.planBadge, color: planColor(t.plan), borderColor: planColor(t.plan) }}>
                       {t.plan}
                     </span>
                   </td>
