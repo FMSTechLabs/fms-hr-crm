@@ -13,6 +13,8 @@ public interface TenantMembershipRepository extends JpaRepository<TenantMembersh
 
     List<TenantMembership> findAllByUserId(UUID userId);
 
+    boolean existsByTenantId(UUID tenantId);
+
     boolean existsByUserIdAndTenantId(UUID userId, UUID tenantId);
 
     void deleteAllByUserId(UUID userId);

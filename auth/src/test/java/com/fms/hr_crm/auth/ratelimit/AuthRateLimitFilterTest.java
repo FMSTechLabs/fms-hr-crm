@@ -1,5 +1,7 @@
 package com.fms.hr_crm.auth.ratelimit;
 
+import com.fms.hr_crm.common.ratelimit.RateLimit;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -11,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AuthRateLimitFilterTest {
 
-    private final RateLimitProperties.Limit twoPerHour = new RateLimitProperties.Limit(2, Duration.ofHours(1));
+    private final RateLimit twoPerHour = new RateLimit(2, Duration.ofHours(1));
 
     private MockHttpServletResponse call(AuthRateLimitFilter filter, String method, String path, String ip)
             throws Exception {

@@ -46,6 +46,21 @@ public class TenantProvisioningRun {
     @Column(name = "admin_last_name", nullable = false, length = 100)
     private String adminLastName;
 
+    /** A platform admin's email, or {@code self-sign-up}. */
+    @Column(name = "created_by")
+    private String createdBy;
+
+    /** The sign-up page's key for this registration, so a repeated submit finds it. Null for back-office tenants. */
+    @Column(name = "registration_key", length = 64, unique = true)
+    private String registrationKey;
+
+    /** Starting company settings for the tenant's own schema; null keeps the defaults. */
+    @Column(name = "timezone", length = 64)
+    private String timezone;
+
+    @Column(name = "currency", length = 3)
+    private String currency;
+
     @Column(name = "admin_user_id")
     private UUID adminUserId;
 

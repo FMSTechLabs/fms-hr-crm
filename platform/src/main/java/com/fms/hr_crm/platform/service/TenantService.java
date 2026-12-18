@@ -64,7 +64,7 @@ public class TenantService {
     public TenantResponse createTenant(CreateTenantRequest request, String actor) {
         tenantValidator.validateUniqueName(request.name());
 
-        var tenant = tenantProvisioningService.register(request);
+        var tenant = tenantProvisioningService.register(request, NewTenantDetails.backOffice(actor));
         log.info("Tenant created: id={}, name={}, plan={}", tenant.getId(), tenant.getName(), tenant.getPlan());
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), actor,
                 AuditAction.TENANT_CREATED,

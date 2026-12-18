@@ -69,10 +69,16 @@ public class TenantProvisioningService {
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /** Saves a new tenant in PROVISIONING with its provisioning run, and commits both. */
+    /** Saves a new back-office tenant in PROVISIONING with its provisioning run, and commits both. */
     public Tenant register(CreateTenantRequest request) {
+        return register(request, NewTenantDetails.backOffice(null));
+    }
+
+    /** Saves a new tenant in PROVISIONING with its provisioning run, and commits both. */
+    public Tenant register(CreateTenantRequest request, NewTenantDetails details) {
         return newTransaction.execute(status -> {
             var tenant = tenantMapper.toTenant(request);
+            details.setup().accept(tenant);
             var targetStatus = tenant.getStatus();
             tenant.setStatus(TenantStatus.PROVISIONING);
             tenant = tenantRepository.save(tenant);
@@ -83,6 +89,10 @@ public class TenantProvisioningService {
             run.setAdminEmail(request.adminEmail());
             run.setAdminFirstName(request.adminFirstName());
             run.setAdminLastName(request.adminLastName());
+            run.setCreatedBy(details.createdBy());
+            run.setRegistrationKey(details.registrationKey());
+            run.setTimezone(details.timezone());
+            run.setCurrency(details.currency());
             runRepository.save(run);
             log.info("Tenant {} ('{}') registered, provisioning to {}", tenant.getId(), tenant.getName(), targetStatus);
             return tenant;
@@ -175,6 +185,11 @@ public class TenantProvisioningService {
             log.info("Recorded provisioning of existing tenant {}", tenantId);
             return true;
         }));
+    }
+
+    /** The provisioning record of a sign-up, by the key its page sent. */
+    public java.util.Optional<TenantProvisioningRun> findByRegistrationKey(String registrationKey) {
+        return runRepository.findByRegistrationKey(registrationKey);
     }
 
     /** The tenant's provisioning state, for the platform UI. */

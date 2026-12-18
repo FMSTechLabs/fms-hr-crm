@@ -26,6 +26,41 @@ public class InvitationEmailComposer {
     private final AppMailProperties properties;
 
     public EmailMessage invitation(InvitationSentEvent event) {
+        return event.activation() ? activation(event) : joinInvitation(event);
+    }
+
+    /** For the owner of a newly registered organisation: confirm the email and choose a password. */
+    private EmailMessage activation(InvitationSentEvent event) {
+        var name = greetingName(event.firstName());
+        var workspace = workspace(event.workspaceName());
+        var link = baseUrl() + ACCEPT_PATH + event.token();
+        var expires = EXPIRY.format(event.expiresAt()) + " (server time)";
+        var subject = "Activate your " + workspace + " account";
+
+        var text = """
+                Hi %s,
+
+                Thanks for registering %s. Open this link to confirm your email address and activate the account:
+                %s
+
+                This link can be used once and expires on %s.
+
+                If you did not register, you can ignore this email and nothing will be activated.
+                """.formatted(name, workspace, link, expires);
+
+        var html = """
+                <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1f2937;max-width:520px">
+                  <p>Hi %s,</p>
+                  <p>Thanks for registering <strong>%s</strong>. Open the link to confirm your email address and activate the account.</p>
+                  <p><a href="%s" style="display:inline-block;background:#2563eb;color:#ffffff;padding:10px 18px;border-radius:6px;text-decoration:none">Activate account</a></p>
+                  <p>This link can be used once and expires on %s.</p>
+                  <p style="color:#6b7280;font-size:13px">If you did not register, you can ignore this email and nothing will be activated.</p>
+                </div>
+                """.formatted(esc(name), esc(workspace), esc(link), esc(expires));
+        return new EmailMessage(event.email(), subject, text, html);
+    }
+
+    private EmailMessage joinInvitation(InvitationSentEvent event) {
         var name = greetingName(event.firstName());
         var workspace = workspace(event.workspaceName());
         var role = readableRole(event.role().name());

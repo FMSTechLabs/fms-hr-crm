@@ -76,6 +76,87 @@ class InvitationServiceTest {
         return new InviteUserRequest("ravi@x.local", "Ravi", "A", "SALES_AGENT", "TENANT", tenant);
     }
 
+    // ── first owner of a new organisation ──
+
+    @Test
+    void theFirstOwnerOfASignUpIsInvitedWithoutACallerAndGetsTheActivationEmail() {
+        when(users.findByNormalizedEmail("owner@new.local")).thenReturn(Optional.empty());
+
+        service.inviteFirstOwner(tenant, "owner@new.local", "Olga", "O", "self-sign-up");
+
+        verify(policy, never()).assertMayCreate(any(), any(), any(), any());
+        var sent = ArgumentCaptor.forClass(Object.class);
+        verify(events, atLeastOnce()).publishEvent(sent.capture());
+        assertThat(sent.getAllValues()).anySatisfy(e -> {
+            assertThat(e).isInstanceOf(InvitationSentEvent.class);
+            assertThat(((InvitationSentEvent) e).activation()).isTrue();
+            assertThat(((InvitationSentEvent) e).role()).isEqualTo(UserRole.TENANT_OWNER);
+        });
+    }
+
+    @Test
+    void aBackOfficeFirstOwnerGetsAnOrdinaryInvitation() {
+        when(users.findByNormalizedEmail("owner@new.local")).thenReturn(Optional.empty());
+
+        service.inviteFirstOwner(tenant, "owner@new.local", "Olga", "O", "staff@platform.local");
+
+        var sent = ArgumentCaptor.forClass(Object.class);
+        verify(events, atLeastOnce()).publishEvent(sent.capture());
+        assertThat(sent.getAllValues()).anySatisfy(e -> assertThat(((InvitationSentEvent) e).activation()).isFalse());
+    }
+
+    @Test
+    void aSecondFirstOwnerIsRefusedOnceTheOrganisationHasMembers() {
+        when(users.findByNormalizedEmail("other@new.local")).thenReturn(Optional.empty());
+        when(memberships.existsByTenantId(tenant)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.inviteFirstOwner(tenant, "other@new.local", "O", "O", "self-sign-up"))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void aRetriedFirstOwnerInvitationReturnsTheOneAlreadySent() {
+        var owner = new User();
+        owner.setId(UUID.randomUUID());
+        when(users.findByNormalizedEmail("owner@new.local")).thenReturn(Optional.of(owner));
+        when(membershipService.find(owner.getId(), tenant))
+                .thenReturn(Optional.of(new com.fms.hr_crm.auth.entity.TenantMembership()));
+
+        assertThat(service.inviteFirstOwner(tenant, "owner@new.local", "O", "O", "self-sign-up").userId())
+                .isEqualTo(owner.getId());
+        verify(invitations, never()).save(any());
+    }
+
+    @Test
+    void aFirstOwnerNeedsATenant() {
+        assertThatThrownBy(() -> service.inviteFirstOwner(null, "a@b.local", "A", "B", "x"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void onlyNewAddressesAndActiveTenantAccountsMayOwnANewOrganisation() {
+        when(users.findByNormalizedEmail("new@x.local")).thenReturn(Optional.empty());
+        assertThat(service.mayOwnNewTenant("new@x.local")).isTrue();
+
+        var member = new User();
+        member.setUserType(UserType.TENANT);
+        member.setStatus(UserStatus.ACTIVE);
+        when(users.findByNormalizedEmail("member@x.local")).thenReturn(Optional.of(member));
+        assertThat(service.mayOwnNewTenant("member@x.local")).isTrue();
+
+        var invited = new User();
+        invited.setUserType(UserType.TENANT);
+        invited.setStatus(UserStatus.INVITED);
+        when(users.findByNormalizedEmail("invited@x.local")).thenReturn(Optional.of(invited));
+        assertThat(service.mayOwnNewTenant("invited@x.local")).isFalse();
+
+        var staff = new User();
+        staff.setUserType(UserType.PLATFORM);
+        staff.setStatus(UserStatus.ACTIVE);
+        when(users.findByNormalizedEmail("staff@x.local")).thenReturn(Optional.of(staff));
+        assertThat(service.mayOwnNewTenant("staff@x.local")).isFalse();
+    }
+
     // ── invite ──
 
     @Test

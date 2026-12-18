@@ -172,7 +172,7 @@ class TenantProvisioningServiceTest {
         var status = service.status(tenant.getId());
 
         assertThat(status.steps()).extracting(s -> s.step()).containsExactly(
-                "CREATE_SCHEMA", "CREATE_ADMIN_LOGIN", "CREATE_ADMIN_PROFILE", "ACTIVATE");
+                "CREATE_SCHEMA", "CREATE_ADMIN_LOGIN", "CREATE_ADMIN_PROFILE", "INITIALIZE_DEFAULTS", "ACTIVATE");
         assertThat(status.steps().get(0).completed()).isTrue();
         assertThat(status.steps().get(1).completed()).isFalse();
         assertThat(status.tenantStatus()).isEqualTo("PROVISIONING");

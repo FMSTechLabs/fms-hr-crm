@@ -28,9 +28,11 @@ public class AuthProvisionService {
      *
      * @return the new auth user id
      */
-    public UUID inviteFirstAdmin(UUID tenantId, String email, String firstName, String lastName) {
-        log.info("Inviting first admin {} of tenant {}", email, tenantId);
-        return invite(tenantId, email, firstName, lastName, UserRole.TENANT_OWNER);
+    public UUID inviteFirstAdmin(UUID tenantId, String email, String firstName, String lastName, String createdBy) {
+        log.info("Inviting first owner {} of tenant {}", email, tenantId);
+        var response = userAccountApi.inviteFirstOwner(tenantId, email, firstName, lastName,
+                createdBy == null ? "platform" : createdBy);
+        return response != null ? response.userId() : null;
     }
 
     /**

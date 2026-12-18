@@ -27,6 +27,16 @@ class InvitationEmailComposerTest {
     }
 
     @Test
+    void aNewOrganisationsOwnerIsAskedToActivateTheAccount() {
+        var email = composer.invitation(new InvitationSentEvent("o@x.local", "Olga", "Acme <Homes>",
+                UserRole.TENANT_OWNER, "tok9", LocalDateTime.of(2026, 12, 20, 9, 30), true));
+        assertThat(email.subject()).isEqualTo("Activate your Acme <Homes> account");
+        assertThat(email.textBody()).contains("Thanks for registering Acme <Homes>")
+                .contains("https://app.x.local/accept-invitation#token=tok9");
+        assertThat(email.htmlBody()).contains("Activate account").contains("Acme &lt;Homes&gt;");
+    }
+
+    @Test
     void platformStaffInvitationsNameTheProduct() {
         var email = composer.invitation(new InvitationSentEvent("s@x.local", null, null,
                 UserRole.PLATFORM_ADMIN, "t", LocalDateTime.now()));

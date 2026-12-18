@@ -54,7 +54,7 @@ class TenantProvisioningIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.attempts").value(1))
-                .andExpect(jsonPath("$.steps.length()").value(4))
+                .andExpect(jsonPath("$.steps.length()").value(5))
                 .andExpect(jsonPath("$.steps[?(@.completed == false)]").isEmpty());
         // the admin is invited: no password was chosen for them, they set it from the emailed link
         login(email).andExpect(status().is4xxClientError());

@@ -11,4 +11,6 @@ public interface TenantProvisioningRunRepository extends JpaRepository<TenantPro
     Optional<TenantProvisioningRun> findByTenantId(UUID tenantId);
 
     boolean existsByTenantId(UUID tenantId);
+
+    Optional<TenantProvisioningRun> findByRegistrationKey(String registrationKey);
 }

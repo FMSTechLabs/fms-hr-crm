@@ -1,5 +1,6 @@
 package com.fms.hr_crm.platform.service;
 
+import com.fms.hr_crm.common.api.tenant.TenantSetupApi;
 import com.fms.hr_crm.common.event.TenantStatusChangedEvent;
 import com.fms.hr_crm.platform.model.entity.ProvisioningRunStatus;
 import com.fms.hr_crm.platform.model.entity.ProvisioningStep;
@@ -23,7 +24,8 @@ class TenantProvisioningStepsTest {
     private final AuthProvisionService auth = mock(AuthProvisionService.class);
     private final TenantUserProvisionService profiles = mock(TenantUserProvisionService.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-    private final TenantProvisioningSteps steps = new TenantProvisioningSteps(schemas, auth, profiles, publisher);
+    private final TenantSetupApi setup = mock(TenantSetupApi.class);
+    private final TenantProvisioningSteps steps = new TenantProvisioningSteps(schemas, auth, profiles, setup, publisher);
 
     private final Tenant tenant = tenant();
     private final TenantProvisioningRun run = run();
@@ -37,7 +39,9 @@ class TenantProvisioningStepsTest {
     @Test
     void loginStepInvitesTheAdminAndRemembersTheirId() {
         var userId = UUID.randomUUID();
-        when(auth.inviteFirstAdmin(tenant.getId(), "admin@acme.local", "Asha", "A")).thenReturn(userId);
+        run.setCreatedBy("staff@platform.local");
+        when(auth.inviteFirstAdmin(tenant.getId(), "admin@acme.local", "Asha", "A", "staff@platform.local"))
+                .thenReturn(userId);
 
         steps.execute(ProvisioningStep.CREATE_ADMIN_LOGIN, run, tenant);
 
@@ -56,6 +60,14 @@ class TenantProvisioningStepsTest {
         run.setAdminUserId(UUID.randomUUID());
         steps.execute(ProvisioningStep.CREATE_ADMIN_PROFILE, run, tenant);
         verify(profiles).createAdminProfile(tenant.getId(), run.getAdminUserId(), "admin@acme.local", "Asha", "A");
+    }
+
+    @Test
+    void defaultsStepCreatesTheStartingCompanySettings() {
+        run.setTimezone("Asia/Kolkata");
+        run.setCurrency("INR");
+        steps.execute(ProvisioningStep.INITIALIZE_DEFAULTS, run, tenant);
+        verify(setup).applyDefaults(new TenantSetupApi.TenantDefaults(tenant.getId(), "Acme", "Asia/Kolkata", "INR"));
     }
 
     @Test

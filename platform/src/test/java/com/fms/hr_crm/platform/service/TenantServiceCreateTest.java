@@ -32,7 +32,7 @@ class TenantServiceCreateTest {
         var tenant = new Tenant();
         tenant.setId(UUID.randomUUID());
         tenant.setName("Acme");
-        when(provisioning.register(request)).thenReturn(tenant);
+        when(provisioning.register(eq(request), argThat(d -> "owner@x.local".equals(d.createdBy())))).thenReturn(tenant);
         when(provisioning.provision(tenant.getId())).thenReturn(new ProvisioningStatusResponse(
                 tenant.getId(), "SUCCEEDED", "TRIAL", 1, null, null, "admin@acme.local", null, null, List.of()));
         when(helper.findOrThrow(tenant.getId())).thenReturn(tenant);
@@ -41,7 +41,7 @@ class TenantServiceCreateTest {
 
         var order = inOrder(validator, provisioning, mapper);
         order.verify(validator).validateUniqueName("Acme");
-        order.verify(provisioning).register(request);
+        order.verify(provisioning).register(eq(request), any(NewTenantDetails.class));
         order.verify(provisioning).provision(tenant.getId());
         order.verify(mapper).toResponse(any(Tenant.class));
     }

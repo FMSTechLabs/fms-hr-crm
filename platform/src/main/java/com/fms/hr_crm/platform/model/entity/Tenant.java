@@ -72,6 +72,21 @@ public class Tenant {
     @Column(name = "subscription_expires_at")
     private LocalDateTime subscriptionExpiresAt;
 
+    /** How the tenant was created: by platform staff, or by its customer on the public sign-up page. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "signup_source", nullable = false, length = 20)
+    private SignupSource signupSource = SignupSource.PLATFORM;
+
+    @Column(name = "country", length = 60)
+    private String country;
+
+    @Column(name = "contact_phone", length = 30)
+    private String contactPhone;
+
+    /** When the customer accepted the terms and privacy policy at sign-up. */
+    @Column(name = "terms_accepted_at")
+    private LocalDateTime termsAcceptedAt;
+
     @PreUpdate
     void onUpdate() {
         this.updatedAt = LocalDateTime.now();

@@ -13,6 +13,15 @@
 	<description>Shared code for every module: roles, user types, the in-process APIs modules call each other through, and the schema-aware Liquibase factory</description>
 
 	<dependencies>
+		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-core</artifactId>
+		</dependency>
+		<!-- version from the Spring Boot BOM; holds one rate-limit bucket per client, dropped when idle -->
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
 		<!-- AccessTokenVerifier: every module checks access tokens the same way -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>

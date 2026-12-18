@@ -1,5 +1,6 @@
 package com.fms.hr_crm.platform.service;
 
+import com.fms.hr_crm.common.api.tenant.TenantSetupApi;
 import com.fms.hr_crm.common.event.TenantStatusChangedEvent;
 import com.fms.hr_crm.platform.model.entity.ProvisioningRunStatus;
 import com.fms.hr_crm.platform.model.entity.ProvisioningStep;
@@ -25,6 +26,7 @@ public class TenantProvisioningSteps {
     private final TenantSchemaService tenantSchemaService;
     private final AuthProvisionService authProvisionService;
     private final TenantUserProvisionService tenantUserProvisionService;
+    private final TenantSetupApi tenantSetupApi;
     private final ApplicationEventPublisher publisher;
 
     /** Runs one step. */
@@ -35,6 +37,8 @@ public class TenantProvisioningSteps {
             case CREATE_ADMIN_LOGIN -> inviteAdmin(run, tenant);
             case CREATE_ADMIN_PROFILE -> tenantUserProvisionService.createAdminProfile(tenant.getId(),
                     run.getAdminUserId(), run.getAdminEmail(), run.getAdminFirstName(), run.getAdminLastName());
+            case INITIALIZE_DEFAULTS -> tenantSetupApi.applyDefaults(new TenantSetupApi.TenantDefaults(
+                    tenant.getId(), tenant.getName(), run.getTimezone(), run.getCurrency()));
             case ACTIVATE -> activate(run, tenant);
         }
     }
@@ -45,7 +49,7 @@ public class TenantProvisioningSteps {
             return;
         }
         var userId = authProvisionService.inviteFirstAdmin(tenant.getId(), run.getAdminEmail(),
-                run.getAdminFirstName(), run.getAdminLastName());
+                run.getAdminFirstName(), run.getAdminLastName(), run.getCreatedBy());
         if (userId == null) {
             throw new IllegalStateException("Auth did not return the new admin's user id");
         }

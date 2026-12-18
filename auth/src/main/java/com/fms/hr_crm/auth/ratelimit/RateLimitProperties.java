@@ -3,6 +3,8 @@ package com.fms.hr_crm.auth.ratelimit;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+import com.fms.hr_crm.common.ratelimit.RateLimit;
+
 import java.time.Duration;
 
 /**
@@ -16,18 +18,16 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "app.rate-limit")
 public record RateLimitProperties(
         @DefaultValue("true") boolean enabled,
-        Limit login,
-        Limit refresh,
-        Limit emailLinks,
-        Limit linkTokens) {
+        RateLimit login,
+        RateLimit refresh,
+        RateLimit emailLinks,
+        RateLimit linkTokens) {
 
     public RateLimitProperties {
-        login = login != null ? login : new Limit(10, Duration.ofMinutes(1));
-        refresh = refresh != null ? refresh : new Limit(30, Duration.ofMinutes(1));
-        emailLinks = emailLinks != null ? emailLinks : new Limit(5, Duration.ofMinutes(15));
-        linkTokens = linkTokens != null ? linkTokens : new Limit(20, Duration.ofMinutes(15));
+        login = login != null ? login : new RateLimit(10, Duration.ofMinutes(1));
+        refresh = refresh != null ? refresh : new RateLimit(30, Duration.ofMinutes(1));
+        emailLinks = emailLinks != null ? emailLinks : new RateLimit(5, Duration.ofMinutes(15));
+        linkTokens = linkTokens != null ? linkTokens : new RateLimit(20, Duration.ofMinutes(15));
     }
 
-    /** {@code requests} per {@code period}, refilled gradually. */
-    public record Limit(int requests, Duration period) {}
 }

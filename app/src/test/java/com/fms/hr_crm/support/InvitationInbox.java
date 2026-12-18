@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InvitationInbox {
 
     private final Map<String, String> latestToken = new ConcurrentHashMap<>();
+    private final Map<String, InvitationSentEvent> latestInvitation = new ConcurrentHashMap<>();
     private final Map<String, String> latestAccountToken = new ConcurrentHashMap<>();
     private final InvitationService invitationService;
 
@@ -28,6 +29,13 @@ public class InvitationInbox {
     @EventListener
     void onInvitationSent(InvitationSentEvent event) {
         latestToken.put(event.email().trim().toLowerCase(), event.token());
+        latestInvitation.put(event.email().trim().toLowerCase(), event);
+    }
+
+    /** The latest invitation email sent to this address. */
+    public InvitationSentEvent invitation(String email) {
+        return Optional.ofNullable(latestInvitation.get(email.trim().toLowerCase()))
+                .orElseThrow(() -> new AssertionError("No invitation was sent to " + email));
     }
 
     @EventListener

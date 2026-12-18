@@ -19,6 +19,7 @@ import com.fms.hr_crm.auth.service.MembershipService;
 import com.fms.hr_crm.auth.service.UserAdministrationPolicy;
 import com.fms.hr_crm.common.api.auth.InvitationAcceptedEvent;
 import com.fms.hr_crm.common.api.auth.InviteUserRequest;
+import com.fms.hr_crm.common.api.auth.UserAccountApi;
 import com.fms.hr_crm.common.api.auth.InviteUserResponse;
 import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import com.fms.hr_crm.common.model.UserRole;
@@ -42,6 +43,7 @@ import java.util.UUID;
 @Slf4j
 public class InvitationService {
 
+
     private final UserRepository userRepository;
     private final UserInvitationRepository invitationRepository;
     private final TenantMembershipRepository membershipRepository;
@@ -64,6 +66,45 @@ public class InvitationService {
             throw new IllegalArgumentException("Tenant users need a tenant; platform staff must have none");
         }
         policy.assertMayCreate(callerEmail, userType, role, request.tenantId());
+        return inviteChecked(request, role, userType, callerEmail);
+    }
+
+    /**
+     * Invites the first owner of a new tenant, for provisioning: no signed-in caller is needed (a customer signing up
+     * has none), so it is refused once the tenant has any member.
+     *
+     * @param createdBy a platform admin's email, or {@code self-sign-up}
+     */
+    @Transactional
+    public InviteUserResponse inviteFirstOwner(UUID tenantId, String email, String firstName, String lastName,
+                                               String createdBy) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("A tenant is needed");
+        }
+        var already = userRepository.findByNormalizedEmail(User.normalizeEmail(email))
+                .filter(u -> membershipService.find(u.getId(), tenantId).isPresent());
+        if (already.isPresent()) {
+            // a retried provisioning step: the invitation went out last time
+            log.info("First owner {} of tenant {} was already invited", email, tenantId);
+            return new InviteUserResponse(already.get().getId(), null);
+        }
+        if (membershipRepository.existsByTenantId(tenantId)) {
+            throw new IllegalStateException("This organisation already has members");
+        }
+        log.info("Inviting the first owner of tenant {} ({})", tenantId, createdBy);
+        return inviteChecked(new InviteUserRequest(email, firstName, lastName, UserRole.TENANT_OWNER.name(),
+                UserType.TENANT.name(), tenantId), UserRole.TENANT_OWNER, UserType.TENANT, createdBy);
+    }
+
+    /** Whether this email may own a new organisation: no account, or an accepted account of a tenant user. */
+    public boolean mayOwnNewTenant(String email) {
+        return userRepository.findByNormalizedEmail(User.normalizeEmail(email))
+                .map(u -> u.getUserType() == UserType.TENANT && u.getStatus() != UserStatus.INVITED)
+                .orElse(true);
+    }
+
+    private InviteUserResponse inviteChecked(InviteUserRequest request, UserRole role, UserType userType,
+                                             String callerEmail) {
         var existing = userRepository.findByNormalizedEmail(User.normalizeEmail(request.email()));
         if (existing.isPresent()) {
             var account = existing.get();
@@ -265,8 +306,10 @@ public class InvitationService {
     }
 
     private void publishSent(User user, UserInvitation invitation, String token) {
+        boolean activation = UserAccountApi.SELF_SIGN_UP.equals(invitation.getInvitedBy());
         events.publishEvent(new InvitationSentEvent(user.getEmail(), user.getFirstName(),
-                workspaceName(invitation.getTenantId()), invitation.getRole(), token, invitation.getExpiresAt()));
+                workspaceName(invitation.getTenantId()), invitation.getRole(), token, invitation.getExpiresAt(),
+                activation));
     }
 
     private UserInvitation usableInvitation(String token) {

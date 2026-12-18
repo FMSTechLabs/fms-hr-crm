@@ -75,6 +75,17 @@ public class UserAccountApiAdapter implements UserAccountApi {
     }
 
     @Override
+    public InviteUserResponse inviteFirstOwner(java.util.UUID tenantId, String email, String firstName,
+                                               String lastName, String createdBy) {
+        return invitationService.inviteFirstOwner(tenantId, email, firstName, lastName, createdBy);
+    }
+
+    @Override
+    public boolean mayOwnNewTenant(String email) {
+        return invitationService.mayOwnNewTenant(email);
+    }
+
+    @Override
     public InviteUserResponse resendInvitation(java.util.UUID userId) {
         return invitationService.resend(userId, currentCallerEmail());
     }

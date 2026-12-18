@@ -6,6 +6,9 @@ package com.fms.hr_crm.common.api.auth;
  * (for example only PLATFORM_ADMIN or a TENANT_ADMIN of the same tenant may register users).
  */
 public interface UserAccountApi {
+    /** {@link #inviteFirstOwner}'s createdBy for an organisation its customer registered on the public sign-up page. */
+    String SELF_SIGN_UP = "self-sign-up";
+
 
     /** Creates a login with a known password (seed data only; sends no email); returns the new auth user id. */
     RegisterUserResponse registerUser(RegisterUserRequest request);
@@ -15,6 +18,22 @@ public interface UserAccountApi {
      * Refused if the email already has a login (409 when that login is still invited: resend instead).
      */
     InviteUserResponse inviteUser(InviteUserRequest request);
+
+    /**
+     * Invites the first owner of a new tenant, for tenant provisioning. Unlike {@link #inviteUser} it needs no
+     * signed-in caller (a customer signing up has none), so it is refused once the tenant has any member. Someone who
+     * already has an account joins with it. The email asks them to activate the organisation's account.
+     *
+     * @param createdBy who set the tenant up: a platform admin's email, or {@code self-sign-up}
+     */
+    InviteUserResponse inviteFirstOwner(java.util.UUID tenantId, String email, String firstName, String lastName,
+                                        String createdBy);
+
+    /**
+     * Whether this email can own a newly registered organisation: it has no account yet, or an active account of a
+     * tenant user (who then joins with it). Platform staff and pending invitations cannot.
+     */
+    boolean mayOwnNewTenant(String email);
 
     /** Sends a new invitation link to a login that has not accepted yet; the previous link stops working. */
     InviteUserResponse resendInvitation(java.util.UUID userId);

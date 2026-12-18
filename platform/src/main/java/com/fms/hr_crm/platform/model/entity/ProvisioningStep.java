@@ -11,6 +11,8 @@ public enum ProvisioningStep {
     CREATE_ADMIN_LOGIN,
     /** Creates the first admin's profile in the tenant's schema. */
     CREATE_ADMIN_PROFILE,
+    /** Creates the tenant's starting data, such as company settings from what the customer entered. */
+    INITIALIZE_DEFAULTS,
     /** Gives the tenant its target status, so it can be used. */
     ACTIVATE
 }

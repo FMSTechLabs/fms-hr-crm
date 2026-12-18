@@ -45,6 +45,23 @@ public class CompanySettingsService {
         return CompanySettingsResponse.from(settingsRepository.save(settings));
     }
 
+    /**
+     * Creates the company settings of a new tenant from what its customer entered at registration. Does nothing when
+     * settings exist already, so a retried provisioning step never overwrites the owner's changes.
+     */
+    @Transactional
+    public void applyDefaults(UUID tenantId, String companyName, String timezone, String currency) {
+        if (settingsRepository.findByTenantId(tenantId).isPresent()) {
+            log.debug("Company settings of tenant {} exist already", tenantId);
+            return;
+        }
+        var settings = CompanySettings.builder().tenantId(tenantId).companyName(companyName).build();
+        if (timezone != null && !timezone.isBlank()) settings.setTimezone(timezone);
+        if (currency != null && !currency.isBlank()) settings.setCurrency(currency);
+        settingsRepository.save(settings);
+        log.info("Company settings of tenant {} created ({}, {})", tenantId, settings.getTimezone(), settings.getCurrency());
+    }
+
     public List<OfficeLocationResponse> listOffices(UUID tenantId) {
         return officeLocationRepository.findAllByTenantId(tenantId).stream()
                 .map(OfficeLocationResponse::from)

@@ -93,6 +93,36 @@ app:
     refresh:     { requests: 30, period: 1m }
     email-links: { requests: 5,  period: 15m }   # forgot password, send verification
     link-tokens: { requests: 20, period: 15m }   # reset, verify, invitation preview and accept
+    registration: { requests: 5, period: 1h }    # public sign-up of a new agency
+  # Plans on the public pricing page, applied to agencies that sign up (Phase 3; plans become data in Phase 4).
+  # Prices are placeholders until decided.
+  plans:
+    trial-days: 14
+    catalogue:
+      - code: STARTER
+        name: Starter
+        description: For a small team getting started.
+        monthly-price: 999
+        currency: INR
+        max-recruiters: 3
+        max-viewers: 2
+        storage-limit-mb: 2048
+        features: [Leads, clients and properties, Appointments and deals, Tasks, Email invitations]
+      - code: PROFESSIONAL
+        name: Professional
+        description: For growing agencies with several teams.
+        monthly-price: 2499
+        currency: INR
+        max-recruiters: 15
+        max-viewers: 10
+        storage-limit-mb: 20480
+        highlighted: true
+        features: [Everything in Starter, Teams and custom roles, AI calling centre, Audit history]
+      - code: ENTERPRISE
+        name: Enterprise
+        description: For large agencies that need custom limits.
+        self-service: false
+        features: [Everything in Professional, Custom limits, Priority support]
   seed:
     demo-users: false
   bootstrap:

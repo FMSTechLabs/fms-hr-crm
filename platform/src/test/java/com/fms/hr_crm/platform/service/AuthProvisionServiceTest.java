@@ -22,11 +22,18 @@ class AuthProvisionServiceTest {
     void inviteFirstAdminInvitesTheTenantOwnerAndReturnsTheId() {
         var tenant = UUID.randomUUID();
         var id = UUID.randomUUID();
-        when(client.inviteUser(argThat(r -> r.role().equals("TENANT_OWNER") && r.userType().equals("TENANT")
-                && tenant.equals(r.tenantId()) && r.email().equals("a@acme.local"))))
+        when(client.inviteFirstOwner(tenant, "a@acme.local", "A", "B", "admin@platform.local"))
                 .thenReturn(new InviteUserResponse(id, LocalDateTime.now()));
-        assertThat(service.inviteFirstAdmin(tenant, "a@acme.local", "A", "B")).isEqualTo(id);
+        assertThat(service.inviteFirstAdmin(tenant, "a@acme.local", "A", "B", "admin@platform.local")).isEqualTo(id);
         verify(client, never()).registerUser(any());
+    }
+
+    @Test
+    void aFirstOwnerWithoutKnownCreatorIsRecordedAsPlatform() {
+        var tenant = UUID.randomUUID();
+        when(client.inviteFirstOwner(tenant, "a@acme.local", "A", "B", "platform")).thenReturn(null);
+        assertThat(service.inviteFirstAdmin(tenant, "a@acme.local", "A", "B", null)).isNull();
+        verify(client).inviteFirstOwner(tenant, "a@acme.local", "A", "B", "platform");
     }
 
     @Test

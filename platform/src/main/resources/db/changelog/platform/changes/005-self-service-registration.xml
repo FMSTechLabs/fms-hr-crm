@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS step 3.1: customers register their own agency. -->
+    <changeSet id="005-tenant-registration-details" author="hr-crm">
+        <addColumn tableName="tenants">
+            <!-- PLATFORM (created by platform staff) or SELF_SIGN_UP -->
+            <column name="signup_source" type="VARCHAR(20)" defaultValue="PLATFORM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="country" type="VARCHAR(60)"/>
+            <column name="contact_phone" type="VARCHAR(30)"/>
+            <column name="terms_accepted_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="005-provisioning-run-registration" author="hr-crm">
+        <addColumn tableName="tenant_provisioning_runs">
+            <!-- a platform admin's email, or self-sign-up -->
+            <column name="created_by" type="VARCHAR(255)"/>
+            <!-- random key the sign-up page sends, so a repeated submit returns the same registration -->
+            <column name="registration_key" type="VARCHAR(64)">
+                <constraints unique="true" uniqueConstraintName="uq_provisioning_runs_registration_key"/>
+            </column>
+            <!-- starting company settings, applied in the tenant's own schema -->
+            <column name="timezone" type="VARCHAR(64)"/>
+            <column name="currency" type="VARCHAR(3)"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>
