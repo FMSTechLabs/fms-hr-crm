@@ -23,7 +23,7 @@ class LicenseGuardTest {
     @Test
     void refusesAgentWhenRecruiterLimitReached() {
         when(platform.getTenantLicense(tenant)).thenReturn(new TenantLicenseResponse(tenant, 2, null));
-        when(users.countByTenantIdAndRole(tenant, TenantUserRole.AGENT)).thenReturn(2L);
+        when(users.countByTenantIdAndRoleAndStatusNot(tenant, TenantUserRole.AGENT, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(2L);
         assertThatThrownBy(() -> guard.assertCanAdd(tenant, TenantUserRole.AGENT))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("2 agents");
@@ -32,7 +32,7 @@ class LicenseGuardTest {
     @Test
     void refusesViewerWhenViewerLimitReached() {
         when(platform.getTenantLicense(tenant)).thenReturn(new TenantLicenseResponse(tenant, null, 1));
-        when(users.countByTenantIdAndRole(tenant, TenantUserRole.VIEWER)).thenReturn(1L);
+        when(users.countByTenantIdAndRoleAndStatusNot(tenant, TenantUserRole.VIEWER, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(1L);
         assertThatThrownBy(() -> guard.assertCanAdd(tenant, TenantUserRole.VIEWER))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -40,8 +40,8 @@ class LicenseGuardTest {
     @Test
     void allowsWhenUnderLimitOrUnlimited() {
         when(platform.getTenantLicense(tenant)).thenReturn(new TenantLicenseResponse(tenant, 3, null));
-        when(users.countByTenantIdAndRole(tenant, TenantUserRole.AGENT)).thenReturn(2L);
-        when(users.countByTenantIdAndRole(tenant, TenantUserRole.VIEWER)).thenReturn(50L);
+        when(users.countByTenantIdAndRoleAndStatusNot(tenant, TenantUserRole.AGENT, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(2L);
+        when(users.countByTenantIdAndRoleAndStatusNot(tenant, TenantUserRole.VIEWER, com.fms.hr_crm.tenant.model.enums.UserStatus.DELETED)).thenReturn(50L);
         assertThatCode(() -> guard.assertCanAdd(tenant, TenantUserRole.AGENT)).doesNotThrowAnyException();
         assertThatCode(() -> guard.assertCanAdd(tenant, TenantUserRole.VIEWER)).doesNotThrowAnyException();
     }

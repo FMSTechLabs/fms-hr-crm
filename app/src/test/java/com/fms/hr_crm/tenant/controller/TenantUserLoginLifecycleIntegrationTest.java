@@ -17,8 +17,10 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -42,6 +44,7 @@ class TenantUserLoginLifecycleIntegrationTest {
     @Autowired ObjectMapper objectMapper;
 
     private String adminToken;
+    private String adminId;
     private String agentEmail;
     private String agentId;
 
@@ -58,6 +61,9 @@ class TenantUserLoginLifecycleIntegrationTest {
                 .andExpect(status().isCreated());
         inbox.accept(adminEmail, TEST_PASSWORD);
         adminToken = token(login(adminEmail, TEST_PASSWORD).andExpect(status().isOk()));
+        var users = objectMapper.readTree(mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        adminId = users.get(0).get("id").asText();
         var created = mockMvc.perform(post("/api/tenant/admin/users").header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("firstName", "Ravi", "lastName", "Agent", "email", agentEmail,
@@ -92,6 +98,62 @@ class TenantUserLoginLifecycleIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("status", "ACTIVE"))))
                 .andExpect(status().isOk());
         login(agentEmail, TEST_PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void deletedUserIsHiddenAndTheAddressCanBeInvitedAgain() throws Exception {
+        var agentSession = token(login(agentEmail, TEST_PASSWORD).andExpect(status().isOk()));
+        mockMvc.perform(delete("/api/tenant/admin/users/" + agentId).header("Authorization", adminToken))
+                .andExpect(status().is2xxSuccessful());
+
+        // access is cut on the next request, the profile is gone from lists and lookups
+        mockMvc.perform(get("/api/tenant/agent/leads").header("Authorization", agentSession))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/tenant/admin/users/" + agentId).header("Authorization", adminToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", adminToken))
+                .andExpect(jsonPath("$[?(@.id == '" + agentId + "')]").isEmpty());
+
+        // the same person can be invited again, with a fresh login
+        mockMvc.perform(post("/api/tenant/admin/users").header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("firstName", "Ravi", "lastName", "Again", "email", agentEmail, "role", "AGENT"))))
+                .andExpect(status().isCreated());
+        inbox.accept(agentEmail, "Again1234x");
+        login(agentEmail, "Again1234x").andExpect(status().isOk());
+        login(agentEmail, TEST_PASSWORD).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deactivatedUserIsBlockedUntilReactivated() throws Exception {
+        mockMvc.perform(put("/api/tenant/admin/users/" + agentId).header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("status", "DEACTIVATED"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DEACTIVATED"));
+        login(agentEmail, TEST_PASSWORD).andExpect(status().is4xxClientError());
+        mockMvc.perform(put("/api/tenant/admin/users/" + agentId).header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("status", "DELETED"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theOnlyActiveAdminCannotBeRemoved() throws Exception {
+        mockMvc.perform(delete("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken))
+                .andExpect(status().isConflict());
+        mockMvc.perform(put("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "AGENT"))))
+                .andExpect(status().isConflict());
+        mockMvc.perform(put("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("status", "SUSPENDED"))))
+                .andExpect(status().isConflict());
+
+        // with a second admin, the first one may step down
+        mockMvc.perform(put("/api/tenant/admin/users/" + agentId).header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "ADMIN"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/tenant/admin/users/" + adminId).header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(json(Map.of("role", "AGENT"))))
+                .andExpect(status().isOk());
     }
 
     private ResultActions login(String email, String password) throws Exception {

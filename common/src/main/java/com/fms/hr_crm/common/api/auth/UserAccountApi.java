@@ -31,6 +31,12 @@ public interface UserAccountApi {
     /** The auth user id of the login with this email, if there is one. */
     java.util.Optional<java.util.UUID> findUserIdByEmail(String email);
 
+    /**
+     * Soft-deletes a login: anonymised, can never sign in again, every session ended. Same caller rules as
+     * {@link #setUserStatus}.
+     */
+    void deleteUser(java.util.UUID userId);
+
     /** Sets a new password without the current one and signs the user out everywhere. */
     void adminResetPassword(ResetPasswordRequest request);
 
@@ -38,7 +44,7 @@ public interface UserAccountApi {
     void unlockUser(UnlockUserRequest request);
 
     /**
-     * Sets a login's status. Anything but ACTIVE blocks the next login and refresh and signs the user out
+     * Sets a login's status (ACTIVE, SUSPENDED, DEACTIVATED; INACTIVE is read as DEACTIVATED). Anything but ACTIVE blocks the next login and refresh and signs the user out
      * everywhere. A PLATFORM_ADMIN may change any user; a TENANT_ADMIN only tenant users of their own tenant.
      */
     void setUserStatus(SetUserStatusRequest request);

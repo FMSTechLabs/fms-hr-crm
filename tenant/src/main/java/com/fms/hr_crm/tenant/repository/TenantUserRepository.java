@@ -2,6 +2,7 @@ package com.fms.hr_crm.tenant.repository;
 
 import com.fms.hr_crm.tenant.model.entity.TenantUser;
 import com.fms.hr_crm.tenant.model.enums.TenantUserRole;
+import com.fms.hr_crm.tenant.model.enums.UserStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -10,6 +11,11 @@ import java.util.UUID;
 
 public interface TenantUserRepository extends JpaRepository<TenantUser, UUID> {
     List<TenantUser> findAllByTenantId(UUID tenantId);
+    /** Everyone but deleted users. */
+    List<TenantUser> findAllByTenantIdAndStatusNot(UUID tenantId, UserStatus status);
+    List<TenantUser> findAllByTenantIdAndRoleAndStatusNot(UUID tenantId, TenantUserRole role, UserStatus status);
+    long countByTenantIdAndRoleAndStatusNot(UUID tenantId, TenantUserRole role, UserStatus status);
+    long countByTenantIdAndRoleAndStatus(UUID tenantId, TenantUserRole role, UserStatus status);
     Optional<TenantUser> findByIdAndTenantId(UUID id, UUID tenantId);
     boolean existsByEmailAndTenantId(String email, UUID tenantId);
     List<TenantUser> findAllByTenantIdAndRole(UUID tenantId, TenantUserRole role);

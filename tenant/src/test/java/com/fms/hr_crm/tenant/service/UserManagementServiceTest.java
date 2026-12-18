@@ -87,25 +87,64 @@ class UserManagementServiceTest {
     }
 
     @Test
-    void deleteUserDisablesTheLoginBeforeRemovingTheProfile() {
+    void deleteUserDeletesTheLoginThenAnonymisesTheProfile() {
         var id = UUID.randomUUID();
         var user = existing(id);
 
         service.deleteUser(tenant, id);
 
         InOrder order = inOrder(auth, repo);
-        order.verify(auth).syncLoginStatus(user, UserStatus.INACTIVE);
-        order.verify(repo).delete(user);
+        order.verify(auth).deleteLogin(user);
+        order.verify(repo).save(user);
+        verify(repo, never()).delete(any());
+        assertThat(user.getStatus()).isEqualTo(UserStatus.DELETED);
+        assertThat(user.getEmail()).endsWith("@deleted.invalid");
     }
 
     @Test
-    void deleteUserKeepsTheProfileWhenTheLoginCannotBeDisabled() {
+    void deleteUserKeepsTheProfileWhenTheLoginCannotBeDeleted() {
         var id = UUID.randomUUID();
         var user = existing(id);
-        doThrow(new IllegalStateException("auth down")).when(auth).syncLoginStatus(user, UserStatus.INACTIVE);
+        doThrow(new IllegalStateException("auth down")).when(auth).deleteLogin(user);
 
         assertThatThrownBy(() -> service.deleteUser(tenant, id)).isInstanceOf(IllegalStateException.class);
-        verify(repo, never()).delete(any());
+        verify(repo, never()).save(any());
+        assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
+    void aDeletedUserIsNotFound() {
+        var id = UUID.randomUUID();
+        existing(id, UserStatus.DELETED);
+        assertThatThrownBy(() -> service.getUser(tenant, id))
+                .isInstanceOf(com.fms.hr_crm.tenant.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void theLastActiveAdminCannotBeRemovedDemotedOrBlocked() {
+        var id = UUID.randomUUID();
+        var admin = existing(id);
+        admin.setRole(TenantUserRole.ADMIN);
+        when(repo.countByTenantIdAndRoleAndStatus(tenant, TenantUserRole.ADMIN, UserStatus.ACTIVE)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.deleteUser(tenant, id)).hasMessageContaining("only active admin");
+        assertThatThrownBy(() -> service.updateUser(tenant, id,
+                new UpdateUserRequest(null, null, TenantUserRole.AGENT, null, null))).hasMessageContaining("only active admin");
+        assertThatThrownBy(() -> service.updateUser(tenant, id,
+                new UpdateUserRequest(null, null, null, UserStatus.SUSPENDED, null))).hasMessageContaining("only active admin");
+        verifyNoInteractions(auth);
+
+        when(repo.countByTenantIdAndRoleAndStatus(tenant, TenantUserRole.ADMIN, UserStatus.ACTIVE)).thenReturn(2L);
+        service.updateUser(tenant, id, new UpdateUserRequest(null, null, null, UserStatus.SUSPENDED, null));
+        verify(auth).syncLoginStatus(admin, UserStatus.SUSPENDED);
+    }
+
+    @Test
+    void statusCannotBeSetToDeletedByUpdate() {
+        var id = UUID.randomUUID();
+        existing(id);
+        assertThatThrownBy(() -> service.updateUser(tenant, id,
+                new UpdateUserRequest(null, null, null, UserStatus.DELETED, null))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

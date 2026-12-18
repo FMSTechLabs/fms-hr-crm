@@ -2,6 +2,7 @@ package com.fms.hr_crm.tenant.service;
 
 import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import com.fms.hr_crm.tenant.model.enums.TenantUserRole;
+import com.fms.hr_crm.tenant.model.enums.UserStatus;
 import com.fms.hr_crm.tenant.repository.TenantUserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +31,7 @@ public class LicenseGuard {
             return;
         }
         var license = tenantDirectoryApi.getTenantLicense(tenantId);
-        long current = userRepository.countByTenantIdAndRole(tenantId, role);
+        long current = userRepository.countByTenantIdAndRoleAndStatusNot(tenantId, role, UserStatus.DELETED);
         boolean reached = role == TenantUserRole.AGENT
                 ? license.recruiterLimitReached(current)
                 : license.viewerLimitReached(current);

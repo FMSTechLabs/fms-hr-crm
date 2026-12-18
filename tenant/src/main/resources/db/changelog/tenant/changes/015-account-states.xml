@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 2.3: profile statuses INVITED | ACTIVE | SUSPENDED | DEACTIVATED | DELETED (INACTIVE renamed) -->
+    <changeSet id="015-account-states" author="system">
+        <update tableName="tenant_users">
+            <column name="status" value="DEACTIVATED"/>
+            <where>status = 'INACTIVE'</where>
+        </update>
+    </changeSet>
+
+</databaseChangeLog>

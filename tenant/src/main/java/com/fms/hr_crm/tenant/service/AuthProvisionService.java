@@ -65,6 +65,16 @@ public class AuthProvisionService {
         return tenantUser.getAuthUserId();
     }
 
+    /** Soft-deletes the login: anonymised, can never sign in again. */
+    public void deleteLogin(TenantUser tenantUser) {
+        if (tenantUser.getAuthUserId() == null) {
+            log.warn("Tenant user {} has no login to delete", tenantUser.getId());
+            return;
+        }
+        log.info("Deleting login of {}", tenantUser.getEmail());
+        userAccountApi.deleteUser(tenantUser.getAuthUserId());
+    }
+
     /**
      * Makes the user's login follow their tenant status: anything but ACTIVE blocks login and signs them out.
      * Does nothing for a profile without a login.

@@ -74,7 +74,7 @@ class MembershipServiceTest {
 
     @Test
     void inactiveUserGetsADeactivatedMembership() {
-        assertThat(service.ensureForUser(tenantUser(UserStatus.INACTIVE)).orElseThrow().getStatus())
+        assertThat(service.ensureForUser(tenantUser(UserStatus.DEACTIVATED)).orElseThrow().getStatus())
                 .isEqualTo(MembershipStatus.DEACTIVATED);
     }
 

@@ -64,9 +64,9 @@ class AuthServiceUserStatusTest {
         user("admin@a.local", UserRole.TENANT_ADMIN, UserType.TENANT, tenantA);
         var agent = user("agent@a.local", UserRole.TENANT_AGENT, UserType.TENANT, tenantA);
 
-        authService.setUserStatus(agent.getId(), UserStatus.INACTIVE, "admin@a.local");
+        authService.setUserStatus(agent.getId(), UserStatus.DEACTIVATED, "admin@a.local");
 
-        assertThat(agent.getStatus()).isEqualTo(UserStatus.INACTIVE);
+        assertThat(agent.getStatus()).isEqualTo(UserStatus.DEACTIVATED);
         verify(userRepository).save(agent);
         verify(sessionService).revokeAll(agent.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
         verify(membershipService).setStatus(agent, MembershipStatus.DEACTIVATED);
@@ -91,7 +91,7 @@ class AuthServiceUserStatusTest {
         user("admin@a.local", UserRole.TENANT_ADMIN, UserType.TENANT, tenantA);
         var other = user("agent@b.local", UserRole.TENANT_AGENT, UserType.TENANT, tenantB);
 
-        assertThatThrownBy(() -> authService.setUserStatus(other.getId(), UserStatus.INACTIVE, "admin@a.local"))
+        assertThatThrownBy(() -> authService.setUserStatus(other.getId(), UserStatus.DEACTIVATED, "admin@a.local"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(other.getStatus()).isEqualTo(UserStatus.ACTIVE);
         verify(sessionService, never()).revokeAll(any(), any());
@@ -111,7 +111,7 @@ class AuthServiceUserStatusTest {
         user("agent@a.local", UserRole.TENANT_AGENT, UserType.TENANT, tenantA);
         var viewer = user("viewer@a.local", UserRole.TENANT_VIEWER, UserType.TENANT, tenantA);
 
-        assertThatThrownBy(() -> authService.setUserStatus(viewer.getId(), UserStatus.INACTIVE, "agent@a.local"))
+        assertThatThrownBy(() -> authService.setUserStatus(viewer.getId(), UserStatus.DEACTIVATED, "agent@a.local"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
@@ -119,14 +119,14 @@ class AuthServiceUserStatusTest {
     void nobodyMayDeactivateThemselves() {
         var admin = user("admin@a.local", UserRole.TENANT_ADMIN, UserType.TENANT, tenantA);
 
-        assertThatThrownBy(() -> authService.setUserStatus(admin.getId(), UserStatus.INACTIVE, "admin@a.local"))
+        assertThatThrownBy(() -> authService.setUserStatus(admin.getId(), UserStatus.DEACTIVATED, "admin@a.local"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void refreshIsRefusedForAnInactiveUserAndTheTokenStaysRevoked() {
         var agent = user("agent@a.local", UserRole.TENANT_AGENT, UserType.TENANT, tenantA);
-        agent.setStatus(UserStatus.INACTIVE);
+        agent.setStatus(UserStatus.DEACTIVATED);
         var token = new RefreshToken();
         token.setToken("rt");
         token.setUserId(agent.getId());
@@ -135,5 +135,46 @@ class AuthServiceUserStatusTest {
 
         assertThatThrownBy(() -> authService.refresh("rt")).isInstanceOf(DisabledException.class);
         assertThat(token.isRevoked()).isTrue();
+    }
+
+    @Test
+    void deleteAnonymisesTheLoginAndEndsEverySession() {
+        user("admin@a.local", UserRole.TENANT_ADMIN, UserType.TENANT, tenantA);
+        var agent = user("agent@a.local", UserRole.TENANT_AGENT, UserType.TENANT, tenantA);
+
+        authService.deleteUser(agent.getId(), "admin@a.local");
+
+        assertThat(agent.getStatus()).isEqualTo(UserStatus.DELETED);
+        assertThat(agent.getEmail()).isEqualTo("deleted-" + agent.getId() + "@deleted.invalid");
+        assertThat(agent.getDeletedAt()).isNotNull();
+        verify(membershipService).setStatus(agent, MembershipStatus.DEACTIVATED);
+        verify(sessionService).revokeAll(agent.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
+
+        when(userRepository.findByNormalizedEmail(agent.getEmail())).thenReturn(Optional.of(agent));
+        authService.deleteUser(agent.getId(), "admin@a.local");     // already deleted: nothing more happens
+        verify(sessionService, times(1)).revokeAll(any(), any());
+        assertThatThrownBy(() -> authService.setUserStatus(agent.getId(), UserStatus.ACTIVE, "admin@a.local"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> authService.unlockUser(agent.getEmail()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void deleteIsRefusedOutsideTheCallersTenantAndForPendingInvitations() {
+        user("admin@a.local", UserRole.TENANT_ADMIN, UserType.TENANT, tenantA);
+        var other = user("agent@b.local", UserRole.TENANT_AGENT, UserType.TENANT, tenantB);
+        assertThatThrownBy(() -> authService.deleteUser(other.getId(), "admin@a.local"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        var invited = user("new@a.local", UserRole.TENANT_AGENT, UserType.TENANT, tenantA);
+        invited.setStatus(UserStatus.INVITED);
+        assertThatThrownBy(() -> authService.deleteUser(invited.getId(), "admin@a.local"))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void oldStatusNameIsReadAsDeactivated() {
+        assertThat(UserStatus.parse("INACTIVE")).isEqualTo(UserStatus.DEACTIVATED);
+        assertThat(UserStatus.parse("SUSPENDED")).isEqualTo(UserStatus.SUSPENDED);
     }
 }

@@ -12,5 +12,6 @@
     <include file="db/changelog/auth/changes/005-create-user-sessions-table.xml"/>
     <include file="db/changelog/auth/changes/006-create-user-invitations-table.xml"/>
     <include file="db/changelog/auth/changes/007-create-account-tokens-and-password-history.xml"/>
+    <include file="db/changelog/auth/changes/008-account-states.xml"/>
 
 </databaseChangeLog>

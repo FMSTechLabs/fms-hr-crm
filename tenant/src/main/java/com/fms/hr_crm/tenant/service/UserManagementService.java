@@ -28,7 +28,7 @@ public class UserManagementService {
 
     public List<UserResponse> listUsers(UUID tenantId) {
         log.info("Listing users for tenant {}", tenantId);
-        return userRepository.findAllByTenantId(tenantId).stream()
+        return userRepository.findAllByTenantIdAndStatusNot(tenantId, UserStatus.DELETED).stream()
                 .map(UserResponse::from)
                 .toList();
     }
@@ -91,6 +91,11 @@ public class UserManagementService {
     public UserResponse updateUser(UUID tenantId, UUID userId, UpdateUserRequest request) {
         log.info("Updating user {} for tenant {}", userId, tenantId);
         var user = findOrThrow(tenantId, userId);
+        boolean losesAdmin = (request.role() != null && request.role() != TenantUserRole.ADMIN)
+                || (request.status() != null && request.status() != UserStatus.ACTIVE);
+        if (losesAdmin) {
+            assertNotLastAdmin(user);
+        }
         if (request.firstName() != null) user.setFirstName(request.firstName());
         if (request.lastName() != null) user.setLastName(request.lastName());
         if (request.role() != null) user.setRole(request.role());
@@ -98,6 +103,9 @@ public class UserManagementService {
             if (user.getStatus() == UserStatus.INVITED || request.status() == UserStatus.INVITED) {
                 throw new IllegalStateException(
                         "This user has not accepted their invitation yet: resend or revoke the invitation instead");
+            }
+            if (request.status() == UserStatus.DELETED) {
+                throw new IllegalArgumentException("Use delete to remove a user");
             }
             authProvisionService.syncLoginStatus(user, request.status());
             user.setStatus(request.status());
@@ -114,13 +122,31 @@ public class UserManagementService {
             revokeInvitation(tenantId, userId);
             return;
         }
-        // Disable the login first: if that fails, the profile stays and nothing is half done.
-        authProvisionService.syncLoginStatus(user, UserStatus.INACTIVE);
-        userRepository.delete(user);
+        assertNotLastAdmin(user);
+        // Delete the login first: if that fails, the profile stays and nothing is half done.
+        authProvisionService.deleteLogin(user);
+        // Soft delete: records that point to this profile (leads, calls, notes) keep their link
+        user.setStatus(UserStatus.DELETED);
+        user.setEmail("deleted-" + user.getId() + "@deleted.invalid");
+        user.setFirstName("Deleted");
+        user.setLastName("user");
+        user.setTeamId(null);
+        userRepository.save(user);
+        log.info("User {} deleted from tenant {}", userId, tenantId);
+    }
+
+    /** A tenant always keeps at least one active admin who can manage it. */
+    private void assertNotLastAdmin(TenantUser user) {
+        if (user.getRole() == TenantUserRole.ADMIN && user.getStatus() == UserStatus.ACTIVE
+                && userRepository.countByTenantIdAndRoleAndStatus(user.getTenantId(), TenantUserRole.ADMIN,
+                        UserStatus.ACTIVE) <= 1) {
+            throw new IllegalStateException("This is the only active admin of the organisation. "
+                    + "Make someone else an admin first.");
+        }
     }
 
     public List<UserResponse> listAgents(UUID tenantId) {
-        return userRepository.findAllByTenantIdAndRole(tenantId, TenantUserRole.AGENT).stream()
+        return userRepository.findAllByTenantIdAndRoleAndStatusNot(tenantId, TenantUserRole.AGENT, UserStatus.DELETED).stream()
                 .map(UserResponse::from)
                 .toList();
     }
@@ -164,6 +190,7 @@ public class UserManagementService {
 
     private TenantUser findOrThrow(UUID tenantId, UUID userId) {
         return userRepository.findByIdAndTenantId(userId, tenantId)
+                .filter(found -> found.getStatus() != UserStatus.DELETED)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
     }
 }

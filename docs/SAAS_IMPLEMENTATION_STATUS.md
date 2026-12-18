@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-18 (Phase 2, step 2.2). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-18 (Phase 2, step 2.3). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -63,6 +63,10 @@ Last updated: 2026-12-18 (Phase 2, step 2.2). Full run: see the step 2.1 commit 
 | 2.2 | Change password: checks current password, applies rules, ends every session (the web app signs in again), notifies by email | TESTED | `PasswordRecoveryIntegrationTest.changingThePasswordChecksTheRulesAndEndsSessions`, `PasswordChangeServiceTest` |
 | 2.2 | Email verification: signed-in user asks for a link (24 h, 3 per hour), link confirms the address; invitation acceptance and password reset also confirm it; `emailVerified` in the login response and a banner in the web app | TESTED | `PasswordRecoveryIntegrationTest.anEmailAddressIsVerifiedFromTheLink` |
 | 2.2 | Web app: forgot-password, reset-password and confirm-email pages | IMPLEMENTED | build passes; not clicked through in a browser |
+| 2.3 | Login states INVITED, PENDING_VERIFICATION, ACTIVE, LOCKED, SUSPENDED, DEACTIVATED, DELETED with defined meanings (Javadoc of auth `UserStatus`); only ACTIVE signs in, each other state gets its own message; INACTIVE renamed DEACTIVATED (data migrated in auth 008 and tenant 015) | TESTED | `AuthServiceUserStatusTest`, `TenantUserLoginLifecycleIntegrationTest.deactivatedUserIsBlockedUntilReactivated` |
+| 2.3 | Soft delete: login anonymised (`deleted-<id>@deleted.invalid`, unusable password, `deleted_at`), membership ended, every session ended; tenant profile kept as DELETED and anonymised so records keep their link; hidden from lists, lookups, licence counts and the dashboard; the address can be invited again | TESTED | `TenantUserLoginLifecycleIntegrationTest.deletedUserIsHiddenAndTheAddressCanBeInvitedAgain`, `UserManagementServiceTest` |
+| 2.3 | Last-admin protection: the only active admin of a tenant cannot be deleted, demoted, suspended or deactivated (409) | TESTED | `TenantUserLoginLifecycleIntegrationTest.theOnlyActiveAdminCannotBeRemoved`; becomes "last owner" with the TENANT_OWNER role in 2.5 |
+| 2.3 | PENDING_VERIFICATION and LOCKED are defined and refused at sign-in but nothing sets them yet | PARTIAL | public sign-up is not in scope; LOCKED will be set by platform support (2.4 adds timed lockout after failed sign-ins) |
 
 ## Later phases
 

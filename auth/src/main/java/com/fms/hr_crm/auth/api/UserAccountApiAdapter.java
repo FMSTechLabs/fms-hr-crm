@@ -90,6 +90,11 @@ public class UserAccountApiAdapter implements UserAccountApi {
     }
 
     @Override
+    public void deleteUser(java.util.UUID userId) {
+        authService.deleteUser(userId, currentCallerEmail());
+    }
+
+    @Override
     public void adminResetPassword(ResetPasswordRequest request) {
         validate(request);
         passwordChangeService.adminReset(request.email(), request.newPassword());
@@ -104,7 +109,7 @@ public class UserAccountApiAdapter implements UserAccountApi {
     @Override
     public void setUserStatus(SetUserStatusRequest request) {
         validate(request);
-        authService.setUserStatus(request.userId(), UserStatus.valueOf(request.status()), currentCallerEmail());
+        authService.setUserStatus(request.userId(), UserStatus.parse(request.status()), currentCallerEmail());
     }
 
     private String currentCallerEmail() {

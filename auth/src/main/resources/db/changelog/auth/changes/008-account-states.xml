@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 2.3: account states INVITED | PENDING_VERIFICATION | ACTIVE | LOCKED | SUSPENDED | DEACTIVATED |
+         DELETED. INACTIVE becomes DEACTIVATED; deleted logins are kept (anonymised) with the time of deletion. -->
+    <changeSet id="8" author="hr-crm">
+        <modifyDataType tableName="users" columnName="status" newDataType="VARCHAR(25)"/>
+        <update tableName="users">
+            <column name="status" value="DEACTIVATED"/>
+            <where>status = 'INACTIVE'</where>
+        </update>
+        <addColumn tableName="users">
+            <column name="deleted_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

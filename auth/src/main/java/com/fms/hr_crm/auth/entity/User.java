@@ -62,8 +62,11 @@ public class User {
     private UserType userType;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 15)
+    @Column(nullable = false, length = 25)
     private UserStatus status = UserStatus.ACTIVE;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 
     @Column(name = "terms_accepted_at")
     private LocalDateTime termsAcceptedAt;

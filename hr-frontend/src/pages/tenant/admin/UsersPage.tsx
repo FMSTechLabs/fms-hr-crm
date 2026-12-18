@@ -10,7 +10,7 @@ const ROLE_COLOR: Record<TenantUserRole, string> = {
 const STATUS_COLOR: Record<UserStatus, string> = {
   INVITED:   '#f59e0b',
   ACTIVE:    '#22c55e',
-  INACTIVE:  '#94a3b8',
+  DEACTIVATED: '#94a3b8',
   SUSPENDED: '#ef4444',
 }
 
@@ -54,18 +54,20 @@ export default function UsersPage() {
     }
   }
 
-  const handleStatusToggle = async (u: UserResponse) => {
-    const newStatus: UserStatus = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+  const serverMessage = (err: unknown) =>
+    (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+
+  const setStatus = async (u: UserResponse, newStatus: UserStatus) => {
+    if (newStatus === 'DEACTIVATED'
+        && !confirm(`Deactivate ${u.email}? They can no longer sign in; their records stay and you can reactivate them later.`)) return
     try {
       await updateUser(u.id, { status: newStatus })
       load()
-    } catch {
-      setError('Failed to update user.')
+    } catch (err: unknown) {
+      // e.g. the organisation's only active admin
+      setError(serverMessage(err) ?? 'Failed to update user.')
     }
   }
-
-  const serverMessage = (err: unknown) =>
-    (err as { response?: { data?: { message?: string } } })?.response?.data?.message
 
   const handleResend = async (u: UserResponse) => {
     try {
@@ -90,14 +92,15 @@ export default function UsersPage() {
   }
 
   const handleDelete = async (u: UserResponse) => {
-    if (!confirm(`Remove user ${u.email}?`)) return
+    if (!confirm(`Delete ${u.email} for good? They can never sign in with this account again. `
+        + 'Their records stay. To keep the option of bringing them back, deactivate them instead.')) return
     try {
       await deleteUser(u.id)
-      setSuccess('User removed.')
+      setSuccess('User deleted.')
       setTimeout(() => setSuccess(''), 3000)
       load()
-    } catch {
-      setError('Failed to remove user.')
+    } catch (err: unknown) {
+      setError(serverMessage(err) ?? 'Failed to delete user.')
     }
   }
 
@@ -176,13 +179,15 @@ export default function UsersPage() {
                     </div>
                   ) : (
                     <div style={{ display: 'flex', gap: 6 }}>
-                      <button
-                        style={u.status === 'ACTIVE' ? s.suspendBtn : s.activateBtn}
-                        onClick={() => handleStatusToggle(u)}
-                      >
-                        {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                      </button>
-                      <button style={s.deleteBtn} onClick={() => handleDelete(u)}>Remove</button>
+                      {u.status === 'ACTIVE' ? (
+                        <>
+                          <button style={s.suspendBtn} onClick={() => setStatus(u, 'SUSPENDED')}>Suspend</button>
+                          <button style={s.suspendBtn} onClick={() => setStatus(u, 'DEACTIVATED')}>Deactivate</button>
+                        </>
+                      ) : (
+                        <button style={s.activateBtn} onClick={() => setStatus(u, 'ACTIVE')}>Reactivate</button>
+                      )}
+                      <button style={s.deleteBtn} onClick={() => handleDelete(u)}>Delete</button>
                     </div>
                   )}
                 </td>

@@ -80,16 +80,7 @@ public class AuthService {
         var user = findUserByEmail(request.username())
                 .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
-        if (user.getStatus() == UserStatus.INVITED) {
-            throw new DisabledException("Accept your invitation from the email to activate your account first");
-        }
-        if (user.getStatus() == UserStatus.SUSPENDED) {
-            log.warn("Login attempt for suspended account: {}", request.username());
-            throw new DisabledException("Account is suspended");
-        }
-        if (user.getStatus() == UserStatus.INACTIVE) {
-            throw new DisabledException("Account is inactive");
-        }
+        refuseUnlessActive(user);
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             log.warn("Failed login attempt for: {}", request.username());
             throw new BadCredentialsException("Invalid email or password");
@@ -224,6 +215,9 @@ public class AuthService {
         if (user.getStatus() == UserStatus.INVITED) {
             throw new IllegalStateException(NOT_ACCEPTED_YET);
         }
+        if (user.getStatus() == UserStatus.DELETED) {
+            throw new IllegalStateException("A deleted user cannot be unlocked");
+        }
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
         membershipService.setStatus(user, MembershipStatus.ACTIVE);
@@ -244,6 +238,9 @@ public class AuthService {
         if (status == UserStatus.INVITED || user.getStatus() == UserStatus.INVITED) {
             throw new IllegalStateException(NOT_ACCEPTED_YET);
         }
+        if (status == UserStatus.DELETED || user.getStatus() == UserStatus.DELETED) {
+            throw new IllegalStateException("Deleted users cannot change status; use delete for removal");
+        }
         if (user.getStatus() == status) {
             log.debug("User {} already {}", user.getEmail(), status);
             return;
@@ -258,7 +255,55 @@ public class AuthService {
         log.info("User {} set to {} (by {})", user.getEmail(), status, callerEmail);
     }
 
+    /**
+     * Soft-deletes a login: status DELETED, email and name anonymised (so the address can be invited again),
+     * password made unusable, every session ended. Records that point to the user stay for audit.
+     */
+    @Transactional
+    public void deleteUser(UUID userId, String callerEmail) {
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        policy.assertMayManage(callerEmail, user);
+        if (user.getStatus() == UserStatus.DELETED) {
+            return;
+        }
+        if (user.getStatus() == UserStatus.INVITED) {
+            throw new IllegalStateException(NOT_ACCEPTED_YET);
+        }
+        membershipService.setStatus(user, MembershipStatus.DEACTIVATED);
+        var anonymous = "deleted-" + user.getId() + "@deleted.invalid";
+        user.setEmail(anonymous);
+        user.setFirstName("Deleted");
+        user.setLastName("user");
+        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setStatus(UserStatus.DELETED);
+        user.setDeletedAt(LocalDateTime.now());
+        userRepository.save(user);
+        sessionService.revokeAll(user.getId(), SessionRevokeReason.ACCOUNT_DISABLED);
+        accessCache.evictUser(user.getId());
+        log.info("User {} deleted and anonymised (by {})", user.getId(), callerEmail);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /** Refuses sign-in for every status but ACTIVE, with a message that says what to do. */
+    private void refuseUnlessActive(User user) {
+        switch (user.getStatus()) {
+            case ACTIVE -> { }
+            case INVITED -> throw new DisabledException(
+                    "Accept your invitation from the email to activate your account first");
+            case PENDING_VERIFICATION -> throw new DisabledException(
+                    "Confirm your email address from the email we sent you first");
+            case LOCKED -> throw new DisabledException(
+                    "Your account is locked for security reasons. Contact support.");
+            case SUSPENDED -> {
+                log.warn("Login attempt for suspended account: {}", user.getEmail());
+                throw new DisabledException("Account is suspended");
+            }
+            case DEACTIVATED -> throw new DisabledException("Account is deactivated");
+            case DELETED -> throw new BadCredentialsException("Invalid email or password");
+        }
+    }
 
     /**
      * Asks the platform module whether the tenant is still active.

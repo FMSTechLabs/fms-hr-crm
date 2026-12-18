@@ -19,10 +19,10 @@ public enum MembershipStatus {
     /** The membership status that matches a login status set by a tenant admin. */
     public static MembershipStatus fromUserStatus(UserStatus status) {
         return switch (status) {
-            case INVITED -> INVITED;
-            case ACTIVE -> ACTIVE;
+            case INVITED, PENDING_VERIFICATION -> INVITED;
+            case ACTIVE, LOCKED -> ACTIVE;      // a lock is on the login, not on the membership
             case SUSPENDED -> SUSPENDED;
-            case INACTIVE -> DEACTIVATED;
+            case DEACTIVATED, DELETED -> DEACTIVATED;
         };
     }
 }

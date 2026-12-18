@@ -2,6 +2,7 @@ package com.fms.hr_crm.tenant.service;
 
 import com.fms.hr_crm.tenant.model.dto.response.DashboardResponse;
 import com.fms.hr_crm.tenant.model.enums.DealStatus;
+import com.fms.hr_crm.tenant.model.enums.UserStatus;
 import com.fms.hr_crm.tenant.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +34,7 @@ public class DashboardService {
                 dealRepository.countByTenantIdAndStatus(tenantId, DealStatus.OPEN)
                         + dealRepository.countByTenantIdAndStatus(tenantId, DealStatus.UNDER_CONTRACT),
                 dealRepository.countByTenantIdAndStatus(tenantId, DealStatus.CLOSED_WON),
-                userRepository.findAllByTenantId(tenantId).size()
+                userRepository.findAllByTenantIdAndStatusNot(tenantId, UserStatus.DELETED).size()
         );
     }
 }

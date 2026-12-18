@@ -9,7 +9,7 @@ export type AppointmentStatus  = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_S
 export type DealStatus         = 'OPEN' | 'UNDER_CONTRACT' | 'CLOSED_WON' | 'CLOSED_LOST'
 export type TaskStatus         = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'
 export type TenantUserRole     = 'ADMIN' | 'AGENT' | 'VIEWER'
-export type UserStatus         = 'INVITED' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+export type UserStatus         = 'INVITED' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
 
 // ── Response Types ─────────────────────────────────────────────────────────────
 

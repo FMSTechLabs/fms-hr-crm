@@ -279,7 +279,7 @@ class InvitationServiceTest {
     void acceptIsRefusedWhenTheLoginIsNoLongerInvited() {
         var user = invitedUser();
         pending(user, "tok", LocalDateTime.now(), LocalDateTime.now().plusHours(40));
-        user.setStatus(UserStatus.INACTIVE);
+        user.setStatus(UserStatus.DEACTIVATED);
         assertThatThrownBy(() -> service.accept("tok", "Password1!", true))
                 .isInstanceOf(LinkUnavailableException.class);
     }
