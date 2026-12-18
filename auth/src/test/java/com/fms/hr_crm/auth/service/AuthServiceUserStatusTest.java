@@ -42,7 +42,7 @@ class AuthServiceUserStatusTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, refreshTokens, mock(com.fms.hr_crm.auth.login.LoginAttemptService.class), mock(JwtService.class),
-                mock(PasswordEncoder.class), mock(TenantDirectoryApi.class), new UserAdministrationPolicy(userRepository), membershipService, sessionService, accessCache, true);
+                mock(PasswordEncoder.class), new UserAdministrationPolicy(userRepository, mock(com.fms.hr_crm.auth.repository.TenantMembershipRepository.class)), membershipService, sessionService, accessCache, mock(com.fms.hr_crm.auth.login.TenantSelectionService.class), true);
     }
 
     private User user(String email, UserRole role, UserType type, UUID tenantId) {

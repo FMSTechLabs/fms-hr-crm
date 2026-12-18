@@ -35,7 +35,7 @@ class AuthServiceRegisterTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, mock(com.fms.hr_crm.auth.login.RefreshTokenService.class), mock(com.fms.hr_crm.auth.login.LoginAttemptService.class), mock(JwtService.class),
-                passwordEncoder, mock(TenantDirectoryApi.class), new UserAdministrationPolicy(userRepository), membershipService, sessionService, mock(SessionAccessCache.class), true);
+                passwordEncoder, new UserAdministrationPolicy(userRepository, mock(com.fms.hr_crm.auth.repository.TenantMembershipRepository.class)), membershipService, sessionService, mock(SessionAccessCache.class), mock(com.fms.hr_crm.auth.login.TenantSelectionService.class), true);
         when(passwordEncoder.encode(any())).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
@@ -113,7 +113,7 @@ class AuthServiceRegisterTest {
     @Test
     void newUserKeepsPasswordWhenNotForced() {
         authService = new AuthService(userRepository, mock(com.fms.hr_crm.auth.login.RefreshTokenService.class), mock(com.fms.hr_crm.auth.login.LoginAttemptService.class), mock(JwtService.class),
-                passwordEncoder, mock(TenantDirectoryApi.class), new UserAdministrationPolicy(userRepository), membershipService, sessionService, mock(SessionAccessCache.class), false);
+                passwordEncoder, new UserAdministrationPolicy(userRepository, mock(com.fms.hr_crm.auth.repository.TenantMembershipRepository.class)), membershipService, sessionService, mock(SessionAccessCache.class), mock(com.fms.hr_crm.auth.login.TenantSelectionService.class), false);
         caller("owner@x.local", UserRole.PLATFORM_ADMIN, null);
         authService.register(request(UserRole.TENANT_ADMIN, UserType.TENANT, tenantA), "owner@x.local");
 

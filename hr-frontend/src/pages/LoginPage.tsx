@@ -16,10 +16,11 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
     try {
-      const { mustChangePassword, userType } = await login(username, password)
-      console.log("userType : "+ userType);
+      const { mustChangePassword, userType, choosesOrganisation } = await login(username, password)
       if (mustChangePassword) {
         navigate('/change-password')
+      } else if (choosesOrganisation) {
+        navigate('/choose-organisation')
       } else if (userType === 'PLATFORM') {
         navigate('/platform/dashboard')
       } else {

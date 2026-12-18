@@ -44,12 +44,17 @@ public class JwtService {
     }
 
     public String generateToken(User user, UserSession session) {
+        return generateToken(user, session, null);
+    }
+
+    /** The role and tenant come from the session's membership when there is one: the organisation it works in. */
+    public String generateToken(User user, UserSession session, com.fms.hr_crm.auth.entity.TenantMembership membership) {
         log.debug("Generating JWT for {} (session {})", user.getEmail(), session.getId());
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("userId", user.getId())
-                .claim("role", user.getRole().name())
-                .claim("tenantId", user.getTenantId())
+                .claim("role", (membership != null ? membership.getRole() : user.getRole()).name())
+                .claim("tenantId", membership != null ? membership.getTenantId() : user.getTenantId())
                 .claim("userType", user.getUserType().name())
                 .claim("sid", session.getId())
                 .claim("mid", session.getMembershipId())

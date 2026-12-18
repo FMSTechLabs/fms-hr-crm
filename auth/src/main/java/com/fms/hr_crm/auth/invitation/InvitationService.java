@@ -64,11 +64,17 @@ public class InvitationService {
             throw new IllegalArgumentException("Tenant users need a tenant; platform staff must have none");
         }
         policy.assertMayCreate(callerEmail, userType, role, request.tenantId());
-        userRepository.findByNormalizedEmail(User.normalizeEmail(request.email())).ifPresent(existing -> {
-            throw new IllegalStateException(existing.getStatus() == UserStatus.INVITED
+        var existing = userRepository.findByNormalizedEmail(User.normalizeEmail(request.email()));
+        if (existing.isPresent()) {
+            var account = existing.get();
+            if (account.getStatus() != UserStatus.INVITED && account.getUserType() == UserType.TENANT
+                    && userType == UserType.TENANT) {
+                return inviteExistingAccount(account, request.tenantId(), role, callerEmail);
+            }
+            throw new IllegalStateException(account.getStatus() == UserStatus.INVITED
                     ? request.email() + " has already been invited: resend the invitation instead"
                     : "Email already registered");
-        });
+        }
 
         var user = new User();
         user.setEmail(request.email());
@@ -99,11 +105,31 @@ public class InvitationService {
         return new InviteUserResponse(saved.getId(), invitation.getExpiresAt());
     }
 
+    /**
+     * Someone who already has an account (in another organisation) is invited to this one: a membership waiting
+     * for them, and an emailed link. Their password and other organisations stay as they are.
+     */
+    private InviteUserResponse inviteExistingAccount(User account, UUID tenantId, UserRole role, String callerEmail) {
+        membershipService.invite(account, tenantId, role);
+        var invitation = new UserInvitation();
+        invitation.setUserId(account.getId());
+        invitation.setTenantId(tenantId);
+        invitation.setEmail(account.getEmail());
+        invitation.setRole(role);
+        invitation.setInvitedBy(callerEmail);
+        var token = issueToken(invitation, LocalDateTime.now());
+        invitationRepository.save(invitation);
+        log.info("Invited existing account {} as {} to tenant {} (by {})", account.getEmail(), role, tenantId, callerEmail);
+        publishSent(account, invitation, token);
+        return new InviteUserResponse(account.getId(), invitation.getExpiresAt());
+    }
+
     /** Sends a new link to an invited user; the previous link stops working. Limited by cooldown and send count. */
     @Transactional
     public InviteUserResponse resend(UUID userId, String callerEmail) {
-        var user = invitedUser(userId, callerEmail);
-        var invitation = pendingInvitationOf(user);
+        var pending = pending(userId, callerEmail);
+        var user = pending.user();
+        var invitation = pending.invitation();
         var now = LocalDateTime.now();
         if (invitation.getLastSentAt().plus(properties.resendCooldown()).isAfter(now)) {
             throw new IllegalStateException("The invitation was sent moments ago. Please wait a minute before resending.");
@@ -124,12 +150,20 @@ public class InvitationService {
     /** Withdraws an invitation that was not accepted and removes the login it created; the row stays for audit. */
     @Transactional
     public void revoke(UUID userId, String callerEmail) {
-        var user = invitedUser(userId, callerEmail);
-        invitationRepository.findFirstByUserIdAndStatus(userId, InvitationStatus.PENDING).ifPresent(invitation -> {
-            invitation.setStatus(InvitationStatus.REVOKED);
-            invitation.setRevokedAt(LocalDateTime.now());
-            invitationRepository.save(invitation);
-        });
+        var pending = pending(userId, callerEmail);
+        var user = pending.user();
+        var invitation = pending.invitation();
+        invitation.setStatus(InvitationStatus.REVOKED);
+        invitation.setRevokedAt(LocalDateTime.now());
+        invitationRepository.save(invitation);
+        if (user.getStatus() != UserStatus.INVITED) {
+            // an existing account: only the membership waiting for them goes
+            membershipService.find(userId, invitation.getTenantId())
+                    .filter(m -> m.getStatus() == MembershipStatus.INVITED)
+                    .ifPresent(membershipService::delete);
+            log.info("Invitation of {} to tenant {} revoked (by {})", user.getEmail(), invitation.getTenantId(), callerEmail);
+            return;
+        }
         membershipRepository.deleteAllByUserId(userId);
         userRepository.delete(user);
         accessCache.evictUser(userId);
@@ -142,7 +176,8 @@ public class InvitationService {
         var invitation = usableInvitation(token);
         var user = invitedUserOf(invitation);
         return new InvitationPreviewResponse(user.getEmail(), user.getFirstName(), user.getLastName(),
-                workspaceName(user.getTenantId()), user.getRole().name(), invitation.getExpiresAt());
+                workspaceName(invitation.getTenantId()), invitation.getRole().name(), invitation.getExpiresAt(),
+                user.getStatus() != UserStatus.INVITED);
     }
 
     /** Sets the password, records consent, activates login and membership, and uses up the invitation. */
@@ -165,6 +200,13 @@ public class InvitationService {
 
     private void activate(UserInvitation invitation, User user, String password) {
         var now = LocalDateTime.now();
+        if (user.getStatus() != UserStatus.INVITED) {
+            joinWithExistingAccount(invitation, user, now);
+            return;
+        }
+        if (!StringUtils.hasText(password)) {
+            throw new IllegalArgumentException("Choose a password for your account");
+        }
         passwordService.change(user, password, false);   // the old hash was random, not a password they knew
         user.setMustChangePassword(false);
         user.setEmailVerified(true);           // they opened the link sent to this address
@@ -184,7 +226,35 @@ public class InvitationService {
                 workspaceName(user.getTenantId())));
     }
 
+    /** An existing account accepts: the waiting membership becomes active; the password is not touched. */
+    private void joinWithExistingAccount(UserInvitation invitation, User user, LocalDateTime now) {
+        var membership = membershipService.find(user.getId(), invitation.getTenantId())
+                .filter(m -> m.getStatus() == MembershipStatus.INVITED)
+                .orElseThrow(() -> new LinkUnavailableException("This invitation can no longer be used"));
+        membershipService.setStatus(membership, MembershipStatus.ACTIVE);
+        invitation.setStatus(InvitationStatus.ACCEPTED);
+        invitation.setAcceptedAt(now);
+        invitationRepository.save(invitation);
+        log.info("Invitation accepted: {} joined tenant {} with their existing account", user.getEmail(),
+                invitation.getTenantId());
+        events.publishEvent(new InvitationAcceptedEvent(user.getId(), invitation.getTenantId(), user.getEmail()));
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    private record Pending(User user, UserInvitation invitation) {}
+
+    /** The pending invitation of this user in the caller's organisation (any, for platform staff). */
+    private Pending pending(UUID userId, String callerEmail) {
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        var scope = policy.assertMayManage(callerEmail, user);
+        var invitation = (scope == null
+                ? invitationRepository.findFirstByUserIdAndStatus(userId, InvitationStatus.PENDING)
+                : invitationRepository.findFirstByUserIdAndTenantIdAndStatus(userId, scope, InvitationStatus.PENDING))
+                .orElseThrow(() -> new IllegalStateException(user.getEmail() + " has already accepted their invitation"));
+        return new Pending(user, invitation);
+    }
 
     private String issueToken(UserInvitation invitation, LocalDateTime now) {
         var token = tokens.newToken();
@@ -196,22 +266,7 @@ public class InvitationService {
 
     private void publishSent(User user, UserInvitation invitation, String token) {
         events.publishEvent(new InvitationSentEvent(user.getEmail(), user.getFirstName(),
-                workspaceName(user.getTenantId()), user.getRole(), token, invitation.getExpiresAt()));
-    }
-
-    private User invitedUser(UUID userId, String callerEmail) {
-        var user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
-        policy.assertMayManage(callerEmail, user);
-        if (user.getStatus() != UserStatus.INVITED) {
-            throw new IllegalStateException(user.getEmail() + " has already accepted their invitation");
-        }
-        return user;
-    }
-
-    private UserInvitation pendingInvitationOf(User user) {
-        return invitationRepository.findFirstByUserIdAndStatus(user.getId(), InvitationStatus.PENDING)
-                .orElseThrow(() -> new IllegalStateException(user.getEmail() + " has no pending invitation"));
+                workspaceName(invitation.getTenantId()), invitation.getRole(), token, invitation.getExpiresAt()));
     }
 
     private UserInvitation usableInvitation(String token) {
@@ -233,9 +288,12 @@ public class InvitationService {
         return invitation;
     }
 
+    /** The person an invitation is for: a new account, or an existing one with a membership waiting. */
     private User invitedUserOf(UserInvitation invitation) {
         return userRepository.findById(invitation.getUserId())
-                .filter(user -> user.getStatus() == UserStatus.INVITED)
+                .filter(user -> user.getStatus() == UserStatus.INVITED || (user.getStatus() == UserStatus.ACTIVE
+                        && membershipService.find(user.getId(), invitation.getTenantId())
+                                .filter(m -> m.getStatus() == MembershipStatus.INVITED).isPresent()))
                 .orElseThrow(() -> new LinkUnavailableException("This invitation can no longer be used"));
     }
 

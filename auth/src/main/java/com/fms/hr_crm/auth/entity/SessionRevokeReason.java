@@ -10,5 +10,7 @@ public enum SessionRevokeReason {
     REVOKED_BY_USER,
     REFRESH_TOKEN_REUSED,
     /** The user's role changed; they sign in again to get it in their token. */
-    ROLE_CHANGED
+    ROLE_CHANGED,
+    /** The user moved to another of their organisations, which opened a new session. */
+    TENANT_SWITCHED
 }

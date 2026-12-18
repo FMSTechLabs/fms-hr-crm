@@ -99,6 +99,14 @@ public class SessionService {
     }
 
     /** The user's signed-in devices, most recently used first. */
+    /** Ends every session opened in one membership: the user keeps their sessions in other organisations. */
+    @Transactional
+    public void revokeMembership(UUID membershipId, SessionRevokeReason reason) {
+        var open = sessionRepository.findAllByMembershipIdAndRevokedAtIsNull(membershipId);
+        open.forEach(session -> revoke(session.getId(), reason));
+        log.info("Ended {} session(s) in membership {} ({})", open.size(), membershipId, reason);
+    }
+
     public List<UserSession> listActive(UUID userId) {
         var now = LocalDateTime.now(clock);
         return sessionRepository.findAllByUserIdAndRevokedAtIsNull(userId).stream()

@@ -13,8 +13,8 @@ import com.fms.hr_crm.auth.entity.LoginOutcome;
 import com.fms.hr_crm.auth.entity.TenantMembership;
 import com.fms.hr_crm.auth.login.LoginAttemptService;
 import com.fms.hr_crm.auth.login.RefreshTokenService;
+import com.fms.hr_crm.auth.login.TenantSelectionService;
 import com.fms.hr_crm.auth.repository.UserRepository;
-import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
 import com.fms.hr_crm.common.model.UserRole;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -41,11 +42,11 @@ public class AuthService {
     private final LoginAttemptService loginAttempts;
     private final JwtService jwtService;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
-    private final TenantDirectoryApi tenantDirectoryApi;
     private final UserAdministrationPolicy policy;
     private final MembershipService membershipService;
     private final SessionService sessionService;
     private final SessionAccessCache accessCache;
+    private final TenantSelectionService tenantSelection;
     private final boolean forcePasswordChange;
 
     public AuthService(
@@ -54,22 +55,22 @@ public class AuthService {
             LoginAttemptService loginAttempts,
             JwtService jwtService,
             org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
-            TenantDirectoryApi tenantDirectoryApi,
             UserAdministrationPolicy policy,
             MembershipService membershipService,
             SessionService sessionService,
             SessionAccessCache accessCache,
+            TenantSelectionService tenantSelection,
             @Value("${auth.users.force-password-change:true}") boolean forcePasswordChange) {
         this.userRepository = userRepository;
         this.refreshTokens = refreshTokens;
         this.loginAttempts = loginAttempts;
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
-        this.tenantDirectoryApi = tenantDirectoryApi;
         this.policy = policy;
         this.membershipService = membershipService;
         this.sessionService = sessionService;
         this.accessCache = accessCache;
+        this.tenantSelection = tenantSelection;
         this.forcePasswordChange = forcePasswordChange;
     }
 
@@ -106,24 +107,21 @@ public class AuthService {
 
         Optional<TenantMembership> membership;
         try {
-            // For TENANT users, verify their tenant is not suspended or inactive
-            if (user.getUserType() == UserType.TENANT && user.getTenantId() != null) {
-                checkTenantStatus(user.getTenantId(), request.username());
-            }
-            membership = membershipService.requireActive(user);
+            // the organisation they used last, or another of theirs when that one is blocked
+            membership = tenantSelection.chooseForSignIn(user);
         } catch (AuthenticationException e) {
             loginAttempts.record(user.getId(), user.getEmail(), LoginOutcome.ORGANISATION_BLOCKED, client);
             throw e;
         }
         var session = sessionService.open(user, membership, client);
-        var accessToken = jwtService.generateToken(user, session);
+        var accessToken = jwtService.generateToken(user, session, membership.orElse(null));
         var refreshToken = refreshTokens.issue(user.getId(), session.getId());
         loginAttempts.succeeded(user, client);
         user.setLastLoginAt(LocalDateTime.now());
         userRepository.save(user);
 
         log.info("User {} ({}) logged in", user.getEmail(), user.getUserType());
-        return buildLoginResponse(user, accessToken, refreshToken);
+        return buildLoginResponse(user, membership.orElse(null), accessToken, refreshToken);
     }
 
     // keep the used token used, and a session ended for a stolen token ended
@@ -139,18 +137,52 @@ public class AuthService {
             log.warn("Refresh refused for {} account: {}", user.getStatus(), user.getEmail());
             throw new DisabledException("Account is " + user.getStatus().name().toLowerCase());
         }
-        if (user.getUserType() == UserType.TENANT && user.getTenantId() != null) {
-            checkTenantStatus(user.getTenantId(), user.getEmail());
-        }
-        membershipService.requireActive(user);
         var session = sessionFor(stored, user);
+        // the session stays in the organisation it was opened in, whatever the account points to now
+        TenantMembership membership = null;
+        if (session.getMembershipId() != null) {
+            membership = membershipService.requireActive(session.getMembershipId());
+            tenantSelection.assertTenantUsable(membership.getTenantId(), user.getEmail());
+        }
         sessionService.touch(session);
 
-        var newAccessToken = jwtService.generateToken(user, session);
+        var newAccessToken = jwtService.generateToken(user, session, membership);
         var newRefreshToken = refreshTokens.issue(user.getId(), session.getId());
 
         log.info("Tokens rotated for {}", user.getEmail());
-        return buildLoginResponse(user, newAccessToken, newRefreshToken);
+        return buildLoginResponse(user, membership, newAccessToken, newRefreshToken);
+    }
+
+    /**
+     * Moves a signed-in user to another of their organisations: a new session there, and the current one ends.
+     * The account then points to that organisation for the next sign-in.
+     */
+    @Transactional
+    public LoginResponse switchTenant(UUID userId, UUID currentSessionId, UUID tenantId, ClientInfo client) {
+        var user = userRepository.findById(userId).orElseThrow(() -> new DisabledException("Account not found"));
+        refuseUnlessActive(user);
+        var membership = membershipService.find(userId, tenantId)
+                .filter(TenantMembership::isActive)
+                .orElseThrow(() -> new java.util.NoSuchElementException("You are not a member of that organisation"));
+        tenantSelection.assertTenantUsable(tenantId, user.getEmail());
+        membershipService.makeCurrent(user, membership);
+
+        var session = sessionService.open(user, Optional.of(membership), client);
+        if (currentSessionId != null) {
+            sessionService.revoke(currentSessionId, SessionRevokeReason.TENANT_SWITCHED);
+        }
+        var accessToken = jwtService.generateToken(user, session, membership);
+        var refreshToken = refreshTokens.issue(user.getId(), session.getId());
+        log.info("{} switched to tenant {} as {}", user.getEmail(), tenantId, membership.getRole());
+        return buildLoginResponse(user, membership, accessToken, refreshToken);
+    }
+
+    /** The organisations the user may work in. */
+    @Transactional(readOnly = true)
+    public List<MembershipInfo> memberships(UUID userId, UUID currentTenantId) {
+        return userRepository.findById(userId)
+                .map(user -> tenantSelection.list(user, currentTenantId))
+                .orElse(List.of());
     }
 
     @Transactional
@@ -253,12 +285,26 @@ public class AuthService {
     public void setUserStatus(UUID userId, UserStatus status, String callerEmail) {
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
-        policy.assertMayManage(callerEmail, user);
+        var scope = policy.assertMayManage(callerEmail, user);
         if (status == UserStatus.INVITED || user.getStatus() == UserStatus.INVITED) {
             throw new IllegalStateException(NOT_ACCEPTED_YET);
         }
         if (status == UserStatus.DELETED || user.getStatus() == UserStatus.DELETED) {
             throw new IllegalStateException("Deleted users cannot change status; use delete for removal");
+        }
+        var membershipOnly = membershipOnly(user, scope);
+        if (membershipOnly.isPresent()) {
+            // they also work elsewhere: this organisation only blocks its own membership
+            var membership = membershipOnly.get();
+            if (membership.getStatus() == MembershipStatus.INVITED) {
+                throw new IllegalStateException(NOT_ACCEPTED_YET);
+            }
+            membershipService.setStatus(membership, MembershipStatus.fromUserStatus(status));
+            if (status != UserStatus.ACTIVE) {
+                sessionService.revokeMembership(membership.getId(), SessionRevokeReason.MEMBERSHIP_ENDED);
+            }
+            log.info("Membership of {} in tenant {} set to {} (by {})", user.getEmail(), scope, status, callerEmail);
+            return;
         }
         if (user.getStatus() == status) {
             log.debug("User {} already {}", user.getEmail(), status);
@@ -282,20 +328,26 @@ public class AuthService {
     public void setUserRole(UUID userId, UserRole role, String callerEmail) {
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
-        policy.assertMayManage(callerEmail, user);
+        var scope = policy.assertMayManage(callerEmail, user);
         policy.assertMayAssign(callerEmail, role);
         if (user.getUserType() != UserType.TENANT || !UserRole.TENANT_ROLES.contains(role)) {
             throw new IllegalArgumentException("Only tenant roles can be given to tenant users");
         }
-        if (user.getRole() == role) {
+        var tenantId = scope != null ? scope : user.getTenantId();
+        var membership = membershipService.find(user.getId(), tenantId).or(() -> membershipService.ensureForUser(user));
+        if (membership.map(TenantMembership::getRole).orElse(user.getRole()) == role) {
             return;
         }
-        user.setRole(role);
-        userRepository.save(user);
-        membershipService.setRole(user, role);
-        sessionService.revokeAll(user.getId(), SessionRevokeReason.ROLE_CHANGED);
+        membership.ifPresent(m -> membershipService.setRole(m, role));
+        if (tenantId != null && tenantId.equals(user.getTenantId())) {
+            user.setRole(role);
+            userRepository.save(user);
+        }
+        membership.ifPresentOrElse(
+                m -> sessionService.revokeMembership(m.getId(), SessionRevokeReason.ROLE_CHANGED),
+                () -> sessionService.revokeAll(user.getId(), SessionRevokeReason.ROLE_CHANGED));
         accessCache.evictUser(user.getId());
-        log.info("User {} is now {} (by {})", user.getEmail(), role, callerEmail);
+        log.info("User {} is now {} in tenant {} (by {})", user.getEmail(), role, tenantId, callerEmail);
     }
 
     /**
@@ -306,12 +358,20 @@ public class AuthService {
     public void deleteUser(UUID userId, String callerEmail) {
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
-        policy.assertMayManage(callerEmail, user);
+        var scope = policy.assertMayManage(callerEmail, user);
         if (user.getStatus() == UserStatus.DELETED) {
             return;
         }
         if (user.getStatus() == UserStatus.INVITED) {
             throw new IllegalStateException(NOT_ACCEPTED_YET);
+        }
+        var membershipOnly = membershipOnly(user, scope);
+        if (membershipOnly.isPresent()) {
+            // the account stays for their other organisations; only this membership ends
+            membershipService.setStatus(membershipOnly.get(), MembershipStatus.DEACTIVATED);
+            sessionService.revokeMembership(membershipOnly.get().getId(), SessionRevokeReason.MEMBERSHIP_ENDED);
+            log.info("User {} removed from tenant {}, account kept (by {})", user.getId(), scope, callerEmail);
+            return;
         }
         membershipService.setStatus(user, MembershipStatus.DEACTIVATED);
         var anonymous = "deleted-" + user.getId() + "@deleted.invalid";
@@ -328,6 +388,17 @@ public class AuthService {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /**
+     * The membership a tenant admin's change is limited to, when the user also belongs to another organisation.
+     * Empty when the change applies to the whole account: platform staff, or someone with only this membership.
+     */
+    private Optional<TenantMembership> membershipOnly(User user, UUID scope) {
+        if (scope == null || !membershipService.hasOtherMemberships(user.getId(), scope)) {
+            return Optional.empty();
+        }
+        return membershipService.find(user.getId(), scope);
+    }
 
     /** Refuses sign-in for every status but ACTIVE, with a message that says what to do. */
     private void refuseUnlessActive(User user) {
@@ -348,36 +419,16 @@ public class AuthService {
         }
     }
 
-    /**
-     * Asks the platform module whether the tenant is still active.
-     * Throws {@link DisabledException} if the tenant is SUSPENDED or INACTIVE.
-     */
-    private void checkTenantStatus(UUID tenantId, String email) {
-        try {
-            var status = tenantDirectoryApi.getTenantStatus(tenantId);
-            if (status.isSuspended()) {
-                log.warn("Login blocked — tenant {} is SUSPENDED (user={})", tenantId, email);
-                throw new DisabledException("Your organisation's account has been suspended. Please contact support.");
-            }
-            if (status.isInactive()) {
-                log.warn("Login blocked — tenant {} is INACTIVE (user={})", tenantId, email);
-                throw new DisabledException("Your organisation's account is inactive. Please contact support.");
-            }
-        } catch (DisabledException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            // Unknown tenant or lookup failure: fail open so users are not locked out by a platform-side problem
-            log.error("Could not verify the status of tenant {}: {}", tenantId, ex.getMessage());
-        }
-    }
-
-    private LoginResponse buildLoginResponse(User user, String accessToken, String refreshToken) {
+    private LoginResponse buildLoginResponse(User user, TenantMembership membership, String accessToken,
+                                             String refreshToken) {
+        var role = membership != null ? membership.getRole() : user.getRole();
+        var tenantId = membership != null ? membership.getTenantId() : user.getTenantId();
         var userInfo = new UserInfo(
                 user.getId(),
                 user.getFullName(),
                 user.getEmail(),
-                user.getRole().name(),
-                user.getTenantId(),
+                role.name(),
+                tenantId,
                 user.getUserType().name(),
                 user.isEmailVerified()
         );
@@ -386,7 +437,8 @@ public class AuthService {
                 refreshToken,
                 jwtService.getExpirationMs() / 1000,
                 user.isMustChangePassword(),
-                userInfo
+                userInfo,
+                tenantSelection.list(user, tenantId)
         );
     }
 

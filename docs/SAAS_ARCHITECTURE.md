@@ -165,3 +165,11 @@ incident and rollback steps.
 - The tenant module also resolves a user's custom role and data scope (`TenantAccessResolver`, cached 60 s, evicted on change).
   A custom role is stored in the tenant schema and only narrows its base role, so auth's coarser checks stay safe.
 - Record scope (`DataScope` ALL / TEAM / OWN) is applied in services through `RecordAccess`; out-of-scope records are 404.
+
+## Several organisations per account (Phase 2.6)
+
+- `auth.users` is the person (one email, one password); `auth.tenant_memberships` holds a role and status per tenant.
+  `users.tenant_id` / `users.role` point to the membership used last, which the next sign-in opens.
+- A session belongs to one membership; tokens, refreshes and the per-request check use that membership's tenant and role.
+- `POST /auth/switch-tenant` opens a session in another active membership and ends the current one.
+- Tenant admins act on their own membership of a person only; platform staff act on the whole account.

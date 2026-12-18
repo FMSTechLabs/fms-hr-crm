@@ -35,17 +35,20 @@ export default function AcceptInvitationPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (password !== confirm) {
+    const existing = preview?.existingAccount ?? false
+    if (!existing && password !== confirm) {
       setError('The two passwords do not match.')
       return
     }
     setError('')
     setBusy(true)
     try {
-      await acceptInvitation(token, password, terms)
+      await acceptInvitation(token, existing ? null : password, terms)
       // drop the token from the address bar and history
       window.history.replaceState(null, '', '/accept-invitation')
-      navigate('/login', { replace: true, state: { message: 'Your account is active. Sign in with your new password.' } })
+      navigate('/login', { replace: true, state: { message: existing
+        ? `You have joined ${preview?.workspaceName ?? 'the organisation'}. Sign in with your usual password.`
+        : 'Your account is active. Sign in with your new password.' } })
     } catch (err: unknown) {
       setError(errorOf(err, 'Could not accept the invitation.'))
     } finally {
@@ -60,19 +63,23 @@ export default function AcceptInvitationPage() {
         {preview && (
           <p style={styles.subtitle}>
             You are invited as <strong>{readableRole(preview.role)}</strong>.<br />
-            Choose a password for <strong>{preview.email}</strong>.
+            {preview.existingAccount
+              ? <>Sign in as <strong>{preview.email}</strong> with your usual password after joining.</>
+              : <>Choose a password for <strong>{preview.email}</strong>.</>}
           </p>
         )}
         {error && <div style={styles.alert}>{error}</div>}
 
         {preview && (
           <form onSubmit={handleSubmit} style={styles.form}>
+            {!preview.existingAccount && (<>
             <label style={styles.label} htmlFor="password">New password</label>
             <input id="password" style={styles.input} type="password" autoComplete="new-password" minLength={8}
                    maxLength={128} required value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
             <label style={styles.label} htmlFor="confirm">Repeat password</label>
             <input id="confirm" style={styles.input} type="password" autoComplete="new-password" required
                    value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            </>)}
             <label style={styles.check}>
               <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} required />
               <span>I accept the terms of service and the privacy policy.</span>

@@ -45,6 +45,7 @@ class SessionAccessServiceTest {
         membership = new TenantMembership();
         membership.setId(UUID.randomUUID());
         membership.setStatus(MembershipStatus.ACTIVE);
+        membership.setTenantId(tenantId);
         session = new UserSession();
         session.setId(UUID.randomUUID());
         session.setUserId(user.getId());
@@ -117,6 +118,13 @@ class SessionAccessServiceTest {
 
         service.onTenantStatusChanged(new TenantStatusChangedEvent(tenantId, "SUSPENDED"));
 
+        assertThat(service.isAccessAllowed(session.getId())).isFalse();
+    }
+
+    @Test
+    void theSessionsOwnOrganisationCountsNotTheOneTheAccountPointsTo() {
+        user.setTenantId(UUID.randomUUID());     // switched elsewhere in another tab
+        tenantIs("SUSPENDED");
         assertThat(service.isAccessAllowed(session.getId())).isFalse();
     }
 }

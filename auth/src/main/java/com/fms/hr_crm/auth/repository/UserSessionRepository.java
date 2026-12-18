@@ -14,6 +14,8 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
 
     List<UserSession> findAllByUserIdAndRevokedAtIsNull(UUID userId);
 
+    List<UserSession> findAllByMembershipIdAndRevokedAtIsNull(UUID membershipId);
+
     /** Ends every open session of a user; returns how many were ended. */
     @Modifying
     @Query("UPDATE UserSession s SET s.revokedAt = :now, s.revokeReason = :reason "

@@ -11,12 +11,36 @@ export interface UserInfo {
   emailVerified: boolean
 }
 
+/** One organisation the signed-in person belongs to. */
+export interface MembershipInfo {
+  tenantId: string
+  tenantName: string | null
+  role: string
+  current: boolean
+}
+
 export interface LoginResponse {
   accessToken: string
   refreshToken: string
   expiresIn: number
   mustChangePassword: boolean
   user: UserInfo
+  /** Every organisation the user can work in; more than one means they pick one. */
+  memberships: MembershipInfo[]
+}
+
+/** The user's name for the organisation the session works in. */
+export const withTenantName = (user: UserInfo, memberships: MembershipInfo[]): UserInfo => ({
+  ...user,
+  tenantName: memberships.find((m) => m.current)?.tenantName ?? user.tenantName ?? null,
+})
+
+/** Moves to another of the user's organisations: a new session there; the current one ends. */
+export const switchTenant = async (tenantId: string): Promise<LoginResponse> => {
+  const { data } = await api.post<LoginResponse>('/auth/switch-tenant', { tenantId })
+  setAccessToken(data.accessToken)
+  localStorage.setItem('refreshToken', data.refreshToken)
+  return data
 }
 
 /** Login — calls auth service, stores tokens, returns full response. */
@@ -39,6 +63,8 @@ export interface InvitationPreview {
   workspaceName: string | null
   role: string
   expiresAt: string
+  /** They already have an account (in another organisation): no password to choose. */
+  existingAccount: boolean
 }
 
 /** What an invitation link is for. The token is sent in the body, never in a URL. */
@@ -48,7 +74,7 @@ export const previewInvitation = async (token: string): Promise<InvitationPrevie
 }
 
 /** Accepts an invitation: sets the password and records consent to the terms. Sign in afterwards. */
-export const acceptInvitation = async (token: string, password: string, acceptTerms: boolean): Promise<void> => {
+export const acceptInvitation = async (token: string, password: string | null, acceptTerms: boolean): Promise<void> => {
   await api.post('/auth/invitations/accept', { token, password, acceptTerms })
 }
 
@@ -67,7 +93,7 @@ export const logout = async (): Promise<void> => {
  * Uses the persisted refresh token to obtain a fresh access token.
  * Returns the UserInfo, or null if no valid session exists.
  */
-export const restoreSession = async (): Promise<UserInfo | null> => {
+export const restoreSession = async (): Promise<LoginResponse | null> => {
   const refreshToken = localStorage.getItem('refreshToken')
   // Guard against literal "null"/"undefined" strings left by broken code paths
   if (!refreshToken || refreshToken === 'null' || refreshToken === 'undefined') {
@@ -75,8 +101,7 @@ export const restoreSession = async (): Promise<UserInfo | null> => {
     return null
   }
   try {
-    const data = await refreshSession()
-    return data.user as UserInfo
+    return (await refreshSession()) as LoginResponse
   } catch {
     setAccessToken(null)
     localStorage.removeItem('refreshToken')

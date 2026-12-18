@@ -6,7 +6,8 @@ import jakarta.validation.constraints.Size;
 /** Accepts an invitation: the new password and consent to the terms of service and privacy policy. */
 public record AcceptInvitationRequest(
         @NotBlank String token,
-        @NotBlank @Size(min = 8, max = 128, message = "Password must be 8 to 128 characters") String password,
+        /* not needed when the person already has an account */
+        @Size(min = 8, max = 128, message = "Password must be 8 to 128 characters") String password,
         boolean acceptTerms) {
 
     @Override

@@ -51,28 +51,28 @@ public class SessionAccessService {
             return false;
         }
         var user = userRepository.findById(session.getUserId()).orElse(null);
+        var membership = session.getMembershipId() == null ? null
+                : membershipRepository.findById(session.getMembershipId()).orElse(null);
+        // a session works in the tenant of its membership, which may not be the one the account points to now
+        var tenantId = membership != null ? membership.getTenantId() : null;
         boolean allowed = user != null && user.getStatus() == UserStatus.ACTIVE
-                && membershipAllows(session.getMembershipId())
-                && tenantAllows(user);
-        cache.put(sessionId, allowed, session.getUserId(), user == null ? null : user.getTenantId());
+                && (session.getMembershipId() == null || (membership != null && membership.isActive()))
+                && tenantAllows(tenantId, session.getUserId());
+        cache.put(sessionId, allowed, session.getUserId(), tenantId);
         if (!allowed) {
             log.info("Session {} of user {} no longer grants access", sessionId, session.getUserId());
         }
         return allowed;
     }
 
-    private boolean membershipAllows(UUID membershipId) {
-        return membershipId == null || membershipRepository.findById(membershipId).map(TenantMembership::isActive).orElse(false);
-    }
-
-    private boolean tenantAllows(User user) {
-        if (user.getTenantId() == null) {
+    private boolean tenantAllows(UUID tenantId, UUID userId) {
+        if (tenantId == null) {
             return true;
         }
         try {
-            return USABLE_TENANT_STATUSES.contains(tenantDirectoryApi.getTenantStatus(user.getTenantId()).status());
+            return USABLE_TENANT_STATUSES.contains(tenantDirectoryApi.getTenantStatus(tenantId).status());
         } catch (RuntimeException e) {
-            log.warn("Tenant {} of user {} could not be checked: {}", user.getTenantId(), user.getEmail(), e.getMessage());
+            log.warn("Tenant {} of user {} could not be checked: {}", tenantId, userId, e.getMessage());
             return false;
         }
     }

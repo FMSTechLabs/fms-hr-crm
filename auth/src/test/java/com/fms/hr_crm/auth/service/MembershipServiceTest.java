@@ -18,13 +18,15 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class MembershipServiceTest {
 
     private final SessionAccessCache accessCache = mock(SessionAccessCache.class);
     private final TenantMembershipRepository repository = mock(TenantMembershipRepository.class);
-    private final MembershipService service = new MembershipService(repository, accessCache);
+    private final com.fms.hr_crm.auth.repository.UserRepository users = mock(com.fms.hr_crm.auth.repository.UserRepository.class);
+    private final MembershipService service = new MembershipService(repository, accessCache, users);
     private final UUID tenant = UUID.randomUUID();
 
     @BeforeEach
@@ -101,5 +103,73 @@ class MembershipServiceTest {
         assertThat(invited.getActivatedAt()).isNotNull();
         verify(repository).save(invited);
         verify(accessCache).evictUser(user.getId());
+    }
+
+    private com.fms.hr_crm.auth.entity.TenantMembership membership(UUID tenantId, com.fms.hr_crm.auth.entity.MembershipStatus status) {
+        var m = new com.fms.hr_crm.auth.entity.TenantMembership();
+        m.setId(UUID.randomUUID());
+        m.setUserId(USER_ID);
+        m.setTenantId(tenantId);
+        m.setRole(com.fms.hr_crm.common.model.UserRole.SALES_AGENT);
+        m.setStatus(status);
+        return m;
+    }
+
+    private static final UUID USER_ID = UUID.randomUUID();
+
+    @Test
+    void listsActiveMembershipsAndSeesOtherOrganisations() {
+        var here = membership(tenant, com.fms.hr_crm.auth.entity.MembershipStatus.ACTIVE);
+        var elsewhere = membership(UUID.randomUUID(), com.fms.hr_crm.auth.entity.MembershipStatus.INVITED);
+        var gone = membership(UUID.randomUUID(), com.fms.hr_crm.auth.entity.MembershipStatus.DEACTIVATED);
+        when(repository.findAllByUserId(USER_ID)).thenReturn(java.util.List.of(here, elsewhere, gone));
+
+        org.assertj.core.api.Assertions.assertThat(service.active(USER_ID)).containsExactly(here);
+        org.assertj.core.api.Assertions.assertThat(service.hasOtherMemberships(USER_ID, tenant)).isTrue();
+        when(repository.findAllByUserId(USER_ID)).thenReturn(java.util.List.of(here, gone));
+        org.assertj.core.api.Assertions.assertThat(service.hasOtherMemberships(USER_ID, tenant)).isFalse();
+    }
+
+    @Test
+    void requireActiveByIdRefusesAnEndedMembership() {
+        var ended = membership(tenant, com.fms.hr_crm.auth.entity.MembershipStatus.SUSPENDED);
+        when(repository.findById(ended.getId())).thenReturn(java.util.Optional.of(ended));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.requireActive(ended.getId()))
+                .isInstanceOf(org.springframework.security.authentication.DisabledException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.requireActive(UUID.randomUUID()))
+                .isInstanceOf(org.springframework.security.authentication.DisabledException.class);
+    }
+
+    @Test
+    void makeCurrentPointsTheAccountAtTheMembership() {
+        var user = new User();
+        user.setEmail("a@x.local");
+        user.setTenantId(UUID.randomUUID());
+        user.setRole(com.fms.hr_crm.common.model.UserRole.TENANT_ADMIN);
+        var other = membership(tenant, com.fms.hr_crm.auth.entity.MembershipStatus.ACTIVE);
+
+        service.makeCurrent(user, other);
+
+        org.assertj.core.api.Assertions.assertThat(user.getTenantId()).isEqualTo(tenant);
+        org.assertj.core.api.Assertions.assertThat(user.getRole()).isEqualTo(com.fms.hr_crm.common.model.UserRole.SALES_AGENT);
+        verify(users).save(user);
+    }
+
+    @Test
+    void inviteCreatesAWaitingMembershipUnlessTheyAreAlreadyAMember() {
+        var user = new User();
+        user.setEmail("a@x.local");
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        var invited = service.invite(user, tenant, com.fms.hr_crm.common.model.UserRole.TENANT_VIEWER);
+        org.assertj.core.api.Assertions.assertThat(invited.getStatus()).isEqualTo(com.fms.hr_crm.auth.entity.MembershipStatus.INVITED);
+
+        var member = membership(tenant, com.fms.hr_crm.auth.entity.MembershipStatus.ACTIVE);
+        when(repository.findByUserIdAndTenantId(any(), eq(tenant))).thenReturn(java.util.Optional.of(member));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.invite(user, tenant,
+                com.fms.hr_crm.common.model.UserRole.TENANT_VIEWER)).isInstanceOf(IllegalStateException.class);
+
+        member.setStatus(com.fms.hr_crm.auth.entity.MembershipStatus.DEACTIVATED);
+        org.assertj.core.api.Assertions.assertThat(service.invite(user, tenant,
+                com.fms.hr_crm.common.model.UserRole.SALES_MANAGER).getRole()).isEqualTo(com.fms.hr_crm.common.model.UserRole.SALES_MANAGER);
     }
 }

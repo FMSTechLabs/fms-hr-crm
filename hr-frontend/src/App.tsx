@@ -34,6 +34,7 @@ import SettingsPage from './pages/tenant/admin/SettingsPage'
 import VoiceProvidersPage from './pages/tenant/voice/ProvidersPage'
 import CallHistoryPage    from './pages/tenant/voice/CallHistoryPage'
 import CallDetailsPage    from './pages/tenant/voice/CallDetailsPage'
+import ChooseOrganisationPage from './pages/ChooseOrganisationPage'
 
 function AppRoutes() {
   const { user, loading } = useAuth()
@@ -77,6 +78,7 @@ function AppRoutes() {
         <Routes>
           <Route path="/" element={<Navigate to={defaultPath} replace />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />
+          <Route path="/choose-organisation" element={<ChooseOrganisationPage />} />
 
           {/* ── Platform ──────────────────────────────────────────── */}
           <Route path="/platform/dashboard"     element={<PlatformDashboardPage />} />

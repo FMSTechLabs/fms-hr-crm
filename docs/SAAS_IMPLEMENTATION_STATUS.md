@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 2, step 2.5). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 2, step 2.6). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -79,6 +79,11 @@ Last updated: 2026-12-19 (Phase 2, step 2.5). Full run: see the step 2.1 commit 
 | 2.5 | Custom tenant roles (`/api/tenant/admin/roles`, catalogue at `/permissions`, assign with `PUT /admin/users/{id}/custom-role`): each narrows one built-in role, can't add permissions or widen the scope, can't be deleted while in use. `GET /api/tenant/me/access` gives the signed-in user's permissions and scope | TESTED | `RolesAndPermissionsIntegrationTest.aCustomRoleNarrowsWhatItsUsersMayDo`, `CustomRoleServiceTest`, `TenantAccessResolverTest` |
 | 2.5 | Last owner: the only active owner can't be deleted, demoted, suspended or deactivated (409); only an owner can make someone an owner; nobody changes their own role. A role change updates the login role, checks seats and signs the user out | TESTED | `TenantUserLoginLifecycleIntegrationTest.aRoleChangeReachesTheLoginAndSignsTheUserOut`, `UserManagementServiceTest` |
 | 2.5 | Custom roles narrow only the tenant module's checks; auth checks the built-in login role. Screens still pick menus by role; permission-aware menus come in 2.7 | PARTIAL | by design: a custom role can never give more than its base role |
+| 2.6 | One account, several organisations: inviting an address that already has an account adds a waiting membership (no new account, no new password; the accept page asks for none). Accepting activates only that membership | TESTED | `MultiTenantMembershipIntegrationTest` (setup) |
+| 2.6 | Sign-in lists every active membership (`memberships` in the login response, `GET /auth/memberships`); the web app shows a picker when there is more than one and a "Switch organisation" link. Sign-in opens the organisation used last, or another one when that is blocked | TESTED | `MultiTenantMembershipIntegrationTest.blockedInOneOrganisationSignsInToTheOther`, `TenantSelectionServiceTest` |
+| 2.6 | `POST /auth/switch-tenant` opens a new session in the chosen membership (its role and tenant in the token) and ends the current one; refresh keeps a session in its own organisation; the per-request check uses the session's tenant | TESTED | `MultiTenantMembershipIntegrationTest.signInListsBothOrganisationsAndSwitchingOpensANewSession`, `SessionAccessServiceTest` |
+| 2.6 | A tenant admin's suspend, role change or delete of someone who also works elsewhere changes only that membership and ends only its sessions; the account is untouched | TESTED | `MultiTenantMembershipIntegrationTest.anOrganisationCanOnlyRemoveItsOwnMembership` |
+| 2.6 | Tenant admin checks in auth use the caller's current organisation (the one the account points to). Two tabs in different organisations: the older tab's admin actions are refused, never widened | PARTIAL | fails closed; reading the caller's tenant from the token is a later clean-up |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases

@@ -50,7 +50,7 @@ const TENANT_VIEWER_LINKS = [
 ]
 
 export default function Sidebar() {
-  const { user, logout } = useAuth()
+  const { user, memberships, logout } = useAuth()
 
   const links = (() => {
     if (user?.userType === 'PLATFORM') return PLATFORM_LINKS.map((l) => ({ ...l, section: null }))
@@ -74,6 +74,9 @@ export default function Sidebar() {
 
       {user?.userType === 'TENANT' && user.tenantName && (
         <div style={styles.tenantName}>{user.tenantName}</div>
+      )}
+      {memberships.length > 1 && (
+        <Link to="/choose-organisation" style={styles.changePwd}>Switch organisation</Link>
       )}
 
       <nav style={styles.nav}>
