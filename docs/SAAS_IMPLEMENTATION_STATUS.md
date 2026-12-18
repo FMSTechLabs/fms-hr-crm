@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 2 complete, step 2.7). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 3, step 3.2). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -88,6 +88,11 @@ Last updated: 2026-12-19 (Phase 2 complete, step 2.7). Full run: see the step 2.
 | 2.7 | Web app: Roles page (built-in roles, custom roles: create, edit, delete), Users page (role picker with owner rules, custom role per user, actions by permission), Account security page (devices, sign out one or all others, recent sign-ins, organisations), organisation picker | MANUAL | same; `npm run build:prod` and lint pass |
 | 2.7 | Phase 2 done-when: scenario B (owner invites a sales agent into a team, link, password, sign-in, only own records) and deactivation cutting access on the next request | TESTED | `InviteEmployeeScenarioIntegrationTest` |
 | 2.7 | Session times now use the server's zone like the rest of auth (they used the voice module's UTC clock, so "last used" showed hours off) | TESTED | `SessionServiceTest`; storing every timestamp in UTC is a later clean-up |
+| 3.1 | Public plans (`GET /api/public/plans`, from `app.plans` in application.yaml) | TESTED | `PlanCatalogueTest`, `CustomerRegistrationIntegrationTest` |
+| 3.1 | Public sign-up (`POST /api/public/register`): idempotent by registration key, honeypot, per-address rate limit (`app.rate-limit.registration`), terms acceptance, plan limits and trial, no internal errors shown | TESTED | `RegistrationServiceTest`, `RegistrationRateLimitFilterTest`, `CustomerRegistrationIntegrationTest` |
+| 3.1 | Provisioning step INITIALIZE_DEFAULTS (company settings with the chosen time zone and currency, in the tenant schema); first owner invited through `UserAccountApi.inviteFirstOwner`, activation email for self sign-ups | TESTED | `TenantProvisioningStepsTest`, `InvitationServiceTest`, `InvitationEmailComposerTest` |
+| 3.1 | Phase 3 done-when: scenario A (plans, register, activation email, activate, sign in, dashboard, manage company settings) | TESTED | `CustomerRegistrationIntegrationTest` |
+| 3.2 | Public website: landing, features, pricing (plans from the API), sign-up form (country, currency, time zone, honeypot, terms), terms and privacy pages (draft wording) | MANUAL | checked in the browser on h2; `npm run build:prod` |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases

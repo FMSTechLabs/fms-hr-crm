@@ -107,7 +107,7 @@ app:
         max-recruiters: 3
         max-viewers: 2
         storage-limit-mb: 2048
-        features: [Leads, clients and properties, Appointments and deals, Tasks, Email invitations]
+        features: ["Leads, clients and properties", "Appointments and deals", "Tasks", "Email invitations"]
       - code: PROFESSIONAL
         name: Professional
         description: For growing agencies with several teams.
@@ -117,12 +117,12 @@ app:
         max-viewers: 10
         storage-limit-mb: 20480
         highlighted: true
-        features: [Everything in Starter, Teams and custom roles, AI calling centre, Audit history]
+        features: ["Everything in Starter", "Teams and custom roles", "AI calling centre", "Audit history"]
       - code: ENTERPRISE
         name: Enterprise
         description: For large agencies that need custom limits.
         self-service: false
-        features: [Everything in Professional, Custom limits, Priority support]
+        features: ["Everything in Professional", "Custom limits", "Priority support"]
   seed:
     demo-users: false
   bootstrap:

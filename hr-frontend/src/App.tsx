@@ -38,6 +38,12 @@ import ChooseOrganisationPage from './pages/ChooseOrganisationPage'
 import { AccessProvider } from './auth/AccessContext'
 import SecurityPage from './pages/SecurityPage'
 import RolesPage from './pages/tenant/admin/RolesPage'
+import LandingPage from './pages/public/LandingPage'
+import FeaturesPage from './pages/public/FeaturesPage'
+import PricingPage from './pages/public/PricingPage'
+import RegisterPage from './pages/public/RegisterPage'
+import TermsPage from './pages/public/TermsPage'
+import PrivacyPage from './pages/public/PrivacyPage'
 
 function AppRoutes() {
   const { user, loading } = useAuth()
@@ -53,6 +59,18 @@ function AppRoutes() {
     return linkPages[pathname]
   }
 
+  // the public website, open whether or not someone is signed in
+  const publicPages: Record<string, React.ReactElement> = {
+    '/features': <FeaturesPage />,
+    '/pricing':  <PricingPage />,
+    '/register': <RegisterPage />,
+    '/terms':    <TermsPage />,
+    '/privacy':  <PrivacyPage />,
+  }
+  if (publicPages[pathname]) {
+    return publicPages[pathname]
+  }
+
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
@@ -66,6 +84,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/"      element={<LandingPage />} />
         <Route path="*"      element={<Navigate to="/login" replace />} />
       </Routes>
     )
