@@ -17,7 +17,8 @@ class CompanySettingsServiceTest {
 
     private final CompanySettingsRepository settings = mock(CompanySettingsRepository.class);
     private final CompanySettingsService service =
-            new CompanySettingsService(settings, mock(OfficeLocationRepository.class));
+            new CompanySettingsService(settings, mock(OfficeLocationRepository.class),
+                    mock(com.fms.hr_crm.tenant.account.TenantAuditRecorder.class));
     private final UUID tenant = UUID.randomUUID();
 
     @Test

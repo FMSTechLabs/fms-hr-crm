@@ -39,6 +39,8 @@ import { AccessProvider } from './auth/AccessContext'
 import SecurityPage from './pages/SecurityPage'
 import RolesPage from './pages/tenant/admin/RolesPage'
 import LandingPage from './pages/public/LandingPage'
+import AccountPage from './pages/tenant/account/AccountPage'
+import RequestsPage from './pages/platform/RequestsPage'
 import FeaturesPage from './pages/public/FeaturesPage'
 import PricingPage from './pages/public/PricingPage'
 import RegisterPage from './pages/public/RegisterPage'
@@ -110,6 +112,7 @@ function AppRoutes() {
           <Route path="/platform/subscriptions" element={<SubscriptionsPage />} />
           <Route path="/platform/audit"         element={<AuditPage />} />
           <Route path="/platform/support"       element={<SupportPage />} />
+          <Route path="/platform/requests"      element={<RequestsPage />} />
 
           {/* ── Tenant CRM ────────────────────────────────────────── */}
           <Route path="/tenant/dashboard"    element={<TenantDashboardPage />} />
@@ -125,6 +128,7 @@ function AppRoutes() {
           <Route path="/tenant/admin/teams"    element={<TeamsPage />} />
           <Route path="/tenant/admin/roles"    element={<RolesPage />} />
           <Route path="/tenant/admin/settings" element={<SettingsPage />} />
+          <Route path="/tenant/account"        element={<AccountPage />} />
 
           {/* ── AI Calling Centre (admin) ─────────────────────────── */}
           <Route path="/tenant/voice/providers" element={<VoiceProvidersPage />} />

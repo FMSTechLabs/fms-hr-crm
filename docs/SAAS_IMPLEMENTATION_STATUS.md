@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 3, step 3.2). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 3 complete, step 3.4). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -93,6 +93,13 @@ Last updated: 2026-12-19 (Phase 3, step 3.2). Full run: see the step 2.1 commit 
 | 3.1 | Provisioning step INITIALIZE_DEFAULTS (company settings with the chosen time zone and currency, in the tenant schema); first owner invited through `UserAccountApi.inviteFirstOwner`, activation email for self sign-ups | TESTED | `TenantProvisioningStepsTest`, `InvitationServiceTest`, `InvitationEmailComposerTest` |
 | 3.1 | Phase 3 done-when: scenario A (plans, register, activation email, activate, sign in, dashboard, manage company settings) | TESTED | `CustomerRegistrationIntegrationTest` |
 | 3.2 | Public website: landing, features, pricing (plans from the API), sign-up form (country, currency, time zone, honeypot, terms), terms and privacy pages (draft wording) | MANUAL | checked in the browser on h2; `npm run build:prod` |
+| 3.3 | Account overview (`GET /api/tenant/account/overview`, BILLING_VIEW): plan, status, trial or period end, seats used against limits, active users, pending invitations, leads, clients, properties, AI call minutes this month; storage shows "not measured" until uploads exist | TESTED | `AccountOverviewServiceTest`, `TenantAccountApiAdapterTest`, `AccountAreaIntegrationTest` |
+| 3.3 | Notification settings per agency (`/api/tenant/account/notification-settings`, view with COMPANY_SETTINGS_VIEW, change with COMPANY_SETTINGS_MANAGE); used by Phase 5 notifications | TESTED | `NotificationSettingsServiceTest`, `AccountAreaIntegrationTest` |
+| 3.3 | Requests to the platform team: support (account managers and finance), data export and cancellation (owners only, one open at a time), withdraw; platform queue `/api/platform/account-requests` (SUPPORT_ACTIONS) with start / resolve and a reply the customer sees | TESTED | `AccountRequestServiceTest`, `AccountRequestsServiceTest`, `AccountAreaIntegrationTest` |
+| 3.3 | Agency audit history (`GET /api/tenant/account/audit`): platform events about the tenant plus the tenant's own (users invited, role and status changes, removals, custom roles, company settings, offices, notification settings, requests) via `TenantAuditEvent` | TESTED | `TenantAuditRecorderTest`, `TenantAuditEventListenerTest`, `AccountAreaIntegrationTest` |
+| 3.3 | Web app: Account page (subscription & usage, notifications, requests, audit history, tabs by permission), platform Customer requests page | MANUAL | checked in the browser on h2 |
+| 3.4 | Tenant dashboard: plan, trial days left, team seats, pending invitations and AI minutes from the real overview, for people who see billing | MANUAL | checked in the browser on h2 |
+| 3.4 | Not in Phase 3 (planned): changing plan, invoices and payments (Phase 4); storage metering (file storage phase); the data export file itself is prepared by platform staff for now | PLANNED | |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases

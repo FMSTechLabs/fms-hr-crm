@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { getDashboard, type DashboardResponse } from '../../api/tenantApi'
 import { managesTenant } from '../../auth/roles'
+import { useAccess } from '../../auth/AccessContext'
+import { getAccountOverview, type AccountOverview } from '../../api/accountApi'
 
 function StatCard({ label, value, color, to }: { label: string; value: number; color: string; to?: string }) {
   const navigate = useNavigate()
@@ -22,6 +24,13 @@ export default function TenantDashboardPage() {
   const [stats,   setStats]   = useState<DashboardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error,   setError]   = useState('')
+  const { can } = useAccess()
+  const seesAccount = can('BILLING_VIEW')
+  const [account, setAccount] = useState<AccountOverview | null>(null)
+
+  useEffect(() => {
+    if (seesAccount) getAccountOverview().then(setAccount).catch(() => setAccount(null))
+  }, [seesAccount])
 
   useEffect(() => {
     if (!user) return
@@ -39,6 +48,8 @@ export default function TenantDashboardPage() {
           <p style={s.welcome}>Welcome back, {user?.name} · {user?.tenantName}</p>
         </div>
       </div>
+
+      {account && <AccountStrip account={account} />}
 
       {loading ? (
         <p style={s.msg}>Loading…</p>
@@ -100,4 +111,34 @@ const s: Record<string, React.CSSProperties> = {
   quickLink:  { padding: '10px 16px', background: '#f8fafc', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer', color: '#1e293b' },
   errorBanner:{ background: '#fef2f2', border: '1px solid #fca5a5', color: '#b91c1c', padding: '14px 18px', borderRadius: 8, fontSize: 14, marginBottom: 24 },
   msg:        { padding: '32px', color: '#64748b', textAlign: 'center' },
+}
+
+/** Plan, trial and seats at a glance, for people who see billing. */
+function AccountStrip({ account }: { account: AccountOverview }) {
+  const navigate = useNavigate()
+  const sub = account.subscription
+  const ends = sub.expiresAt ? new Date(sub.expiresAt) : null
+  const daysLeft = ends ? Math.ceil((ends.getTime() - Date.now()) / 86_400_000) : null
+  const seats = (used: number, limit: number | null) => (limit == null ? `${used}` : `${used} of ${limit}`)
+  const items = [
+    { label: 'Plan', value: `${sub.planName}${sub.status === 'TRIAL' ? ' (trial)' : ''}` },
+    ...(daysLeft != null ? [{ label: sub.status === 'TRIAL' ? 'Trial ends in' : 'Period ends in',
+                              value: daysLeft >= 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'}` : 'ended' }] : []),
+    { label: 'Team seats', value: seats(account.teamSeatsUsed, account.teamSeatsLimit) },
+    { label: 'Pending invitations', value: `${account.pendingInvitations}` },
+    { label: 'AI call minutes', value: `${account.aiCallMinutesThisMonth} this month` },
+  ]
+  const warn = daysLeft != null && daysLeft <= 3
+  return (
+    <div onClick={() => navigate('/tenant/account')}
+         style={{ display: 'flex', gap: 24, flexWrap: 'wrap', background: warn ? '#fef3c7' : '#fff', cursor: 'pointer',
+                  border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 18px', marginBottom: 20 }}>
+      {items.map(i => (
+        <div key={i.label}>
+          <div style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.4 }}>{i.label}</div>
+          <div style={{ fontWeight: 600, color: '#1e293b' }}>{i.value}</div>
+        </div>
+      ))}
+    </div>
+  )
 }

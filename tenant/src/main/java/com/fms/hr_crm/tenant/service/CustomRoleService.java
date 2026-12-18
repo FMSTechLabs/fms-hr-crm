@@ -13,6 +13,7 @@ import com.fms.hr_crm.tenant.model.enums.TenantUserRole;
 import com.fms.hr_crm.tenant.repository.CustomRoleRepository;
 import com.fms.hr_crm.tenant.repository.TenantUserRepository;
 import com.fms.hr_crm.tenant.security.TenantAccessResolver;
+import com.fms.hr_crm.tenant.account.TenantAuditRecorder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ public class CustomRoleService {
     private final TenantUserRepository users;
     private final RoleMapper roleMapper;
     private final TenantAccessResolver accessResolver;
+    private final TenantAuditRecorder audit;
 
     public RoleCatalogueResponse catalogue() {
         var permissions = Arrays.stream(Permission.values()).filter(Permission::isTenantPermission).toList();
@@ -58,6 +60,7 @@ public class CustomRoleService {
         apply(role, request);
         var saved = repository.save(role);
         log.info("Custom role '{}' ({}) created in tenant {}", saved.getName(), saved.getBaseRole(), tenantId);
+        audit.record(tenantId, "ROLE_CREATED", "Role '" + saved.getName() + "' created");
         return CustomRoleResponse.from(saved);
     }
 
@@ -75,6 +78,7 @@ public class CustomRoleService {
         var saved = repository.save(role);
         accessResolver.evictTenant(tenantId);
         log.info("Custom role '{}' updated in tenant {}", saved.getName(), tenantId);
+        audit.record(tenantId, "ROLE_UPDATED", "Role '" + saved.getName() + "' updated");
         return CustomRoleResponse.from(saved);
     }
 
@@ -86,6 +90,7 @@ public class CustomRoleService {
         }
         repository.delete(role);
         log.info("Custom role '{}' deleted from tenant {}", role.getName(), tenantId);
+        audit.record(tenantId, "ROLE_DELETED", "Role '" + role.getName() + "' deleted");
     }
 
     /** Checks the request: only tenant permissions, all within the base role, scope no wider than the base role's. */

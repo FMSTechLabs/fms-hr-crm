@@ -36,6 +36,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/platform/audit").hasAuthority("AUDIT_VIEW")
                 .requestMatchers(HttpMethod.GET, "/api/platform/dashboard", "/api/platform/stats")
                     .hasAuthority("PLATFORM_REPORTS_VIEW")
+                .requestMatchers("/api/platform/account-requests", "/api/platform/account-requests/**")
+                    .hasAuthority("SUPPORT_ACTIONS")
                 .requestMatchers(HttpMethod.GET, "/api/platform/**").hasAuthority("TENANTS_VIEW")
                 .requestMatchers("/api/platform/reset-password", "/api/platform/unlock-user").hasAuthority("SUPPORT_ACTIONS")
                 .requestMatchers("/api/platform/tenants/*/subscription/**", "/api/platform/tenants/*/subscription",

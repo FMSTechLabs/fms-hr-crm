@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.account.TenantAuditRecorder;
 import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateOfficeLocationRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateCompanySettingsRequest;
@@ -24,6 +25,7 @@ public class CompanySettingsService {
 
     private final CompanySettingsRepository settingsRepository;
     private final OfficeLocationRepository officeLocationRepository;
+    private final TenantAuditRecorder audit;
 
     public CompanySettingsResponse getSettings(UUID tenantId) {
         log.debug("Getting company settings for tenant {}", tenantId);
@@ -42,7 +44,9 @@ public class CompanySettingsService {
         if (request.timezone() != null) settings.setTimezone(request.timezone());
         if (request.currency() != null) settings.setCurrency(request.currency());
         if (request.leadSources() != null) settings.setLeadSources(request.leadSources());
-        return CompanySettingsResponse.from(settingsRepository.save(settings));
+        var saved = settingsRepository.save(settings);
+        audit.record(tenantId, "COMPANY_SETTINGS_UPDATED", "Company settings updated");
+        return CompanySettingsResponse.from(saved);
     }
 
     /**
@@ -79,7 +83,9 @@ public class CompanySettingsService {
                 .phone(request.phone())
                 .isHeadquarters(request.isHeadquarters())
                 .build();
-        return OfficeLocationResponse.from(officeLocationRepository.save(office));
+        var saved = officeLocationRepository.save(office);
+        audit.record(tenantId, "OFFICE_ADDED", "Office '" + request.name() + "' added");
+        return OfficeLocationResponse.from(saved);
     }
 
     @Transactional
@@ -88,5 +94,6 @@ public class CompanySettingsService {
         var office = officeLocationRepository.findByIdAndTenantId(officeId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Office location", officeId));
         officeLocationRepository.delete(office);
+        audit.record(tenantId, "OFFICE_DELETED", "Office '" + office.getName() + "' deleted");
     }
 }

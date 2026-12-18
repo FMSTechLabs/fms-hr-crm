@@ -29,5 +29,8 @@ public enum AuditAction {
 
     // Support
     PASSWORD_RESET,
-    USER_UNLOCKED
+    USER_UNLOCKED,
+    // Customer requests (support, data export, cancellation)
+    ACCOUNT_REQUEST_CREATED,
+    ACCOUNT_REQUEST_UPDATED
 }

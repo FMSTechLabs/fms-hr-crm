@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import { useAccess } from '../auth/AccessContext'
 import { readableRole } from '../auth/roles'
 
-interface NavItem { to: string; label: string; section: string | null; permission?: string }
+interface NavItem { to: string; label: string; section: string | null; permission?: string; anyOf?: string[] }
 
 /** Platform screens by staff role (the server checks permissions on every call). */
 const PLATFORM_LINKS: (NavItem & { roles?: string[] })[] = [
@@ -12,6 +12,7 @@ const PLATFORM_LINKS: (NavItem & { roles?: string[] })[] = [
   { to: '/platform/subscriptions', label: 'Subscriptions', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
   { to: '/platform/audit',         label: 'Audit Logs',    section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
   { to: '/platform/support',       label: 'Support',       section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
+  { to: '/platform/requests',      label: 'Customer requests', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
 ]
 
 /** Tenant screens, each shown only with the permission its page needs. */
@@ -29,6 +30,8 @@ const TENANT_LINKS: NavItem[] = [
   { to: '/tenant/admin/teams',     label: 'Teams',               section: 'Admin', permission: 'TEAMS_MANAGE' },
   { to: '/tenant/admin/roles',     label: 'Roles',               section: 'Admin', permission: 'ROLES_MANAGE' },
   { to: '/tenant/admin/settings',  label: 'Settings',            section: 'Admin', permission: 'COMPANY_SETTINGS_MANAGE' },
+  { to: '/tenant/account',         label: 'Account',             section: 'Admin',
+    anyOf: ['BILLING_VIEW', 'COMPANY_SETTINGS_MANAGE'] },
 ]
 
 /** "My Leads" for someone who sees only their own records, "Team Leads" for a team's. */
@@ -45,9 +48,9 @@ export default function Sidebar() {
     if (user?.userType === 'PLATFORM') {
       return PLATFORM_LINKS.filter((l) => !l.roles || l.roles.includes(user.role))
     }
-    if (!access) return TENANT_LINKS.filter((l) => !l.permission)
+    if (!access) return TENANT_LINKS.filter((l) => !l.permission && !l.anyOf)
     return TENANT_LINKS
-      .filter((l) => !l.permission || can(l.permission))
+      .filter((l) => (!l.permission || can(l.permission)) && (!l.anyOf || l.anyOf.some(can)))
       .map((l) => (SCOPED.has(l.label) ? { ...l, label: scoped(l.label, access.dataScope) } : l))
   })()
 

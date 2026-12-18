@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS step 3.3: what customers ask the platform team for: support, a data export, closing the account. -->
+    <changeSet id="006-create-account-requests" author="hr-crm">
+        <createTable tableName="account_requests">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_account_requests_tenant" references="tenants(id)"
+                             deleteCascade="true"/>
+            </column>
+            <!-- SUPPORT, DATA_EXPORT or CANCELLATION -->
+            <column name="type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- OPEN, IN_PROGRESS, RESOLVED or WITHDRAWN -->
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="message" type="VARCHAR(4000)"/>
+            <column name="requested_by" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="resolution_note" type="VARCHAR(2000)"/>
+            <column name="handled_by" type="VARCHAR(255)"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="resolved_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="account_requests" indexName="ix_account_requests_tenant">
+            <column name="tenant_id"/>
+            <column name="created_at"/>
+        </createIndex>
+        <createIndex tableName="account_requests" indexName="ix_account_requests_status">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

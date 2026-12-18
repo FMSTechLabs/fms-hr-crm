@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import PublicLayout, { publicStyles as p } from './PublicLayout'
+import PublicLayout from './PublicLayout'
+import { publicStyles as p } from './publicStyles'
 
 const FEATURES = [
   { title: 'Leads and pipeline', text: 'Add leads, set their status, assign them to agents, and keep notes on every conversation.' },

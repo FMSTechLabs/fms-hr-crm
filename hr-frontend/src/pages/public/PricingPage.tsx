@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import PublicLayout, { publicStyles as p } from './PublicLayout'
+import PublicLayout from './PublicLayout'
+import { publicStyles as p } from './publicStyles'
 import { formatLimit, formatPrice, getPlans, type Plan } from '../../api/publicApi'
 
 // sales address for plans sold by us (set per environment in .env.*; not a secret)

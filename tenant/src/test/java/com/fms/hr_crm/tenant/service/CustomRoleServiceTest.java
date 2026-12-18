@@ -25,7 +25,8 @@ class CustomRoleServiceTest {
     private final CustomRoleRepository repository = mock(CustomRoleRepository.class);
     private final TenantUserRepository users = mock(TenantUserRepository.class);
     private final TenantAccessResolver resolver = mock(TenantAccessResolver.class);
-    private final CustomRoleService service = new CustomRoleService(repository, users, new RoleMapper(), resolver);
+    private final CustomRoleService service = new CustomRoleService(repository, users, new RoleMapper(), resolver,
+            org.mockito.Mockito.mock(com.fms.hr_crm.tenant.account.TenantAuditRecorder.class));
     private final UUID tenant = UUID.randomUUID();
 
     CustomRoleServiceTest() {

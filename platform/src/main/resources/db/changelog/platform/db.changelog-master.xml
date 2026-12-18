@@ -10,5 +10,6 @@
     <include file="db/changelog/platform/changes/003-create-audit-logs-table.xml"/>
     <include file="db/changelog/platform/changes/004-tenant-provisioning.xml"/>
     <include file="db/changelog/platform/changes/005-self-service-registration.xml"/>
+    <include file="db/changelog/platform/changes/006-account-requests.xml"/>
 
 </databaseChangeLog>

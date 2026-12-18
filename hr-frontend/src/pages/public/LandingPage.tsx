@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import PublicLayout, { publicStyles as p } from './PublicLayout'
+import PublicLayout from './PublicLayout'
+import { publicStyles as p } from './publicStyles'
 
 const HIGHLIGHTS = [
   { title: 'Every lead in one place', text: 'Capture leads, follow them up with tasks and appointments, and see what every agent is working on.' },

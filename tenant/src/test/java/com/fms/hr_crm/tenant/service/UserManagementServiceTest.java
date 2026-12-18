@@ -30,7 +30,8 @@ class UserManagementServiceTest {
             mock(com.fms.hr_crm.tenant.repository.CustomRoleRepository.class);
     private final com.fms.hr_crm.tenant.security.TenantAccessResolver accessResolver =
             mock(com.fms.hr_crm.tenant.security.TenantAccessResolver.class);
-    private final UserManagementService service = new UserManagementService(repo, auth, guard, customRoles, accessResolver);
+    private final UserManagementService service = new UserManagementService(repo, auth, guard, customRoles, accessResolver,
+            org.mockito.Mockito.mock(com.fms.hr_crm.tenant.account.TenantAuditRecorder.class));
     private final UUID tenant = UUID.randomUUID();
 
     @BeforeEach

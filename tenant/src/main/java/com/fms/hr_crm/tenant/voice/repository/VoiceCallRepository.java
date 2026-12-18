@@ -27,4 +27,10 @@ public interface VoiceCallRepository extends JpaRepository<VoiceCall, UUID>, Jpa
     long countByProviderConfigIdAndStatusIn(UUID providerConfigId, Collection<VoiceCallStatus> statuses);
 
     List<VoiceCall> findTop20ByTenantIdAndLeadIdOrderByCreatedAtDesc(UUID tenantId, UUID leadId);
+
+    /** Seconds of AI calls queued since this moment (usage metering). */
+    @org.springframework.data.jpa.repository.Query(
+            "select coalesce(sum(c.durationSec), 0) from VoiceCall c where c.tenantId = :tenantId and c.queuedAt >= :since")
+    long sumDurationSecSince(@org.springframework.data.repository.query.Param("tenantId") UUID tenantId,
+                             @org.springframework.data.repository.query.Param("since") Instant since);
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import PublicLayout, { publicStyles as p } from './PublicLayout'
+import PublicLayout from './PublicLayout'
+import { publicStyles as p } from './publicStyles'
 import {
   apiMessage, formatPrice, getPlans, getRegistration, register,
   type Plan, type RegistrationResponse,

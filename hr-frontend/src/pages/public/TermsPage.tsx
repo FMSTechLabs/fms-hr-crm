@@ -1,4 +1,5 @@
-import PublicLayout, { publicStyles as p } from './PublicLayout'
+import PublicLayout from './PublicLayout'
+import { publicStyles as p } from './publicStyles'
 
 // Draft wording, to be reviewed by a lawyer before launch.
 export default function TermsPage() {

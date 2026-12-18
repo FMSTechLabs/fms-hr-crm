@@ -26,6 +26,11 @@ public class PlanCatalogue {
         return properties.catalogue().stream().map(PlanCatalogue::toResponse).toList();
     }
 
+    /** The configured plan with this code, if there is one. */
+    public Optional<PlanProperties.Plan> find(TenantPlan code) {
+        return properties.catalogue().stream().filter(p -> p.code() == code).findFirst();
+    }
+
     /** The plan a customer may sign up for themselves, if this one is. */
     public Optional<PlanProperties.Plan> selfService(TenantPlan code) {
         return properties.catalogue().stream()

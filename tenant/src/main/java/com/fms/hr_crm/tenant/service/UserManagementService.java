@@ -11,6 +11,7 @@ import com.fms.hr_crm.tenant.model.enums.UserStatus;
 import com.fms.hr_crm.tenant.repository.CustomRoleRepository;
 import com.fms.hr_crm.tenant.repository.TenantUserRepository;
 import com.fms.hr_crm.tenant.security.TenantAccessResolver;
+import com.fms.hr_crm.tenant.account.TenantAuditRecorder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class UserManagementService {
     private final LicenseGuard licenseGuard;
     private final CustomRoleRepository customRoleRepository;
     private final TenantAccessResolver accessResolver;
+    private final TenantAuditRecorder audit;
 
     public List<UserResponse> listUsers(UUID tenantId) {
         log.info("Listing users for tenant {}", tenantId);
@@ -60,6 +62,7 @@ public class UserManagementService {
                 .build();
         var saved = userRepository.save(user);
         saved.setAuthUserId(authProvisionService.inviteTenantUser(tenantId, saved));
+        audit.record(tenantId, "USER_INVITED", request.email() + " invited as " + request.role());
         return UserResponse.from(userRepository.save(saved));
     }
 
@@ -109,6 +112,7 @@ public class UserManagementService {
             }
             licenseGuard.assertCanChange(tenantId, user.getRole(), request.role());
             authProvisionService.syncLoginRole(user, request.role());
+            audit.record(tenantId, "USER_ROLE_CHANGED", user.getEmail() + ": " + user.getRole() + " → " + request.role());
             user.setRole(request.role());
             user.setCustomRoleId(null);      // a custom role belongs to one base role
         }
@@ -121,6 +125,7 @@ public class UserManagementService {
                 throw new IllegalArgumentException("Use delete to remove a user");
             }
             authProvisionService.syncLoginStatus(user, request.status());
+            audit.record(tenantId, "USER_STATUS_CHANGED", user.getEmail() + ": " + user.getStatus() + " → " + request.status());
             user.setStatus(request.status());
         }
         if (request.teamId() != null) user.setTeamId(request.teamId());
@@ -140,6 +145,7 @@ public class UserManagementService {
         assertKeepsAnOwnerAndAdmin(user, user.getRole(), true);
         // Delete the login first: if that fails, the profile stays and nothing is half done.
         authProvisionService.deleteLogin(user);
+        audit.record(tenantId, "USER_DELETED", user.getEmail() + " removed");
         // Soft delete: records that point to this profile (leads, calls, notes) keep their link
         user.setStatus(UserStatus.DELETED);
         user.setEmail("deleted-" + user.getId() + "@deleted.invalid");
@@ -167,6 +173,8 @@ public class UserManagementService {
         }
         user.setCustomRoleId(customRoleId);
         var saved = userRepository.save(user);
+        audit.record(tenantId, "USER_CUSTOM_ROLE_CHANGED", user.getEmail() + (customRoleId == null
+                ? ": custom role removed" : ": custom role set"));
         accessResolver.evictTenant(tenantId);
         log.info("Custom role of user {} in tenant {} set to {}", userId, tenantId, customRoleId);
         return UserResponse.from(saved);
@@ -215,6 +223,7 @@ public class UserManagementService {
     @Transactional
     public void revokeInvitation(UUID tenantId, UUID userId) {
         var user = invitedOrThrow(tenantId, userId);
+        audit.record(tenantId, "INVITATION_REVOKED", "Invitation of " + user.getEmail() + " revoked");
         // Remove the login first: if that fails, the profile stays and nothing is half done.
         authProvisionService.revokeInvitation(user);
         userRepository.delete(user);

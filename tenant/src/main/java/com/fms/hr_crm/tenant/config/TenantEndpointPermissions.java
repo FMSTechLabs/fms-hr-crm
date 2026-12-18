@@ -61,6 +61,16 @@ final class TenantEndpointPermissions {
             auth.requestMatchers(prefix + "/**").denyAll();
         }
 
+        // The customer's account area
+        final String account = "/api/tenant/account";
+        auth.requestMatchers(GET, account + "/overview").hasAuthority(BILLING_VIEW.name());
+        auth.requestMatchers(GET, account + "/notification-settings").hasAuthority(COMPANY_SETTINGS_VIEW.name());
+        auth.requestMatchers(PUT, account + "/notification-settings").hasAuthority(COMPANY_SETTINGS_MANAGE.name());
+        auth.requestMatchers(account + "/requests", account + "/requests/**")
+                .hasAnyAuthority(COMPANY_SETTINGS_MANAGE.name(), BILLING_VIEW.name());
+        auth.requestMatchers(GET, account + "/audit").hasAuthority(COMPANY_SETTINGS_MANAGE.name());
+        auth.requestMatchers(account + "/**").denyAll();
+
         // AI Calling Centre
         auth.requestMatchers(GET, "/api/tenant/voice/calls", "/api/tenant/voice/calls/**").hasAuthority(AI_CALLS_VIEW.name());
         auth.requestMatchers("/api/tenant/voice/calls", "/api/tenant/voice/calls/**").hasAuthority(AI_CALLS_CREATE.name());
