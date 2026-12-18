@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS step 1.7 (approved by vinay 2026-12-18, no customer data): drop the tenant tables that lived in this
+         shared schema before each tenant got its own schema (1.5). Nothing reads them since then. Databases created
+         after 1.7 never had them, hence the preconditions. -->
+    <changeSet id="shared-002-drop-retired-voice-jobs" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="voice_jobs"/>
+        </preConditions>
+        <dropTable tableName="voice_jobs" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-voice-webhook-events" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="voice_webhook_events"/>
+        </preConditions>
+        <dropTable tableName="voice_webhook_events" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-voice-call-transcripts" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="voice_call_transcripts"/>
+        </preConditions>
+        <dropTable tableName="voice_call_transcripts" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-voice-call-events" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="voice_call_events"/>
+        </preConditions>
+        <dropTable tableName="voice_call_events" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-voice-calls" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="voice_calls"/>
+        </preConditions>
+        <dropTable tableName="voice_calls" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-voice-cost-configurations" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="voice_cost_configurations"/>
+        </preConditions>
+        <dropTable tableName="voice_cost_configurations" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-voice-provider-configs" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="voice_provider_configs"/>
+        </preConditions>
+        <dropTable tableName="voice_provider_configs" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-office-locations" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="office_locations"/>
+        </preConditions>
+        <dropTable tableName="office_locations" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-company-settings" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="company_settings"/>
+        </preConditions>
+        <dropTable tableName="company_settings" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-deals" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="deals"/>
+        </preConditions>
+        <dropTable tableName="deals" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-tasks" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tasks"/>
+        </preConditions>
+        <dropTable tableName="tasks" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-notes" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="notes"/>
+        </preConditions>
+        <dropTable tableName="notes" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-appointments" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="appointments"/>
+        </preConditions>
+        <dropTable tableName="appointments" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-properties" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="properties"/>
+        </preConditions>
+        <dropTable tableName="properties" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-clients" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="clients"/>
+        </preConditions>
+        <dropTable tableName="clients" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-leads" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="leads"/>
+        </preConditions>
+        <dropTable tableName="leads" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-teams" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="teams"/>
+        </preConditions>
+        <dropTable tableName="teams" cascadeConstraints="true"/>
+    </changeSet>
+    <changeSet id="shared-002-drop-retired-tenant-users" author="hr-crm">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="tenant_users"/>
+        </preConditions>
+        <dropTable tableName="tenant_users" cascadeConstraints="true"/>
+    </changeSet>
+
+    <!-- the old lead module (removed 2026-12-18) kept its tables in schema "lead" -->
+    <changeSet id="shared-002-drop-retired-lead-schema" author="hr-crm">
+        <sql>DROP SCHEMA IF EXISTS lead CASCADE</sql>
+    </changeSet>
+</databaseChangeLog>
