@@ -15,11 +15,13 @@ import org.springframework.util.StringUtils;
 import java.util.UUID;
 
 /**
- * Seeds users on first startup, only while the users table is empty.
+ * Seeds users on startup.
  * <ul>
- *   <li>{@code app.seed.demo-users=true} (local, h2): the demo platform owner (the platform module adds the demo tenant).</li>
- *   <li>otherwise (preprod, prod): one platform admin from {@code BOOTSTRAP_ADMIN_EMAIL} /
- *       {@code BOOTSTRAP_ADMIN_PASSWORD}, who must change the password on first login.</li>
+ *   <li>{@code app.seed.demo-users=true} (local, h2): the demo platform owner, only while the users table is empty
+ *       (the platform module adds the demo tenant).</li>
+ *   <li>otherwise (preprod, prod): one platform admin from {@code app.bootstrap.admin-email} /
+ *       {@code BOOTSTRAP_ADMIN_PASSWORD} while no platform user exists yet, even if agencies already signed up;
+ *       they must change the password on first login. Never touches an existing account.</li>
  * </ul>
  */
 @Component
@@ -47,12 +49,13 @@ public class DataInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (userRepository.count() > 0) {
+        if (seedDemoUsers) {
+            if (userRepository.count() == 0) {
+                seedDemoUsers();
+            }
             return;
         }
-        if (seedDemoUsers) {
-            seedDemoUsers();
-        } else {
+        if (!userRepository.existsByUserType(UserType.PLATFORM)) {
             seedBootstrapAdmin();
         }
     }
@@ -65,8 +68,14 @@ public class DataInitializer implements ApplicationRunner {
 
     private void seedBootstrapAdmin() {
         if (!StringUtils.hasText(bootstrapAdminEmail) || !StringUtils.hasText(bootstrapAdminPassword)) {
-            log.warn("Users table is empty and BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD are not set: "
-                    + "no one can log in until they are");
+            log.warn("No platform admin exists and app.bootstrap.admin-email / BOOTSTRAP_ADMIN_PASSWORD are not set: "
+                    + "no one can manage the platform until they are");
+            return;
+        }
+        if (userRepository.existsByNormalizedEmail(User.normalizeEmail(bootstrapAdminEmail.trim()))) {
+            log.warn("No platform admin exists, but the bootstrap admin email {} already belongs to another account "
+                    + "(for example an agency user); set app.bootstrap.admin-email to a different address",
+                    bootstrapAdminEmail.trim());
             return;
         }
         createUser(bootstrapAdminEmail.trim(), bootstrapAdminPassword, "Platform", "Admin",

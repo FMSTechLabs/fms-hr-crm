@@ -1,6 +1,7 @@
 package com.fms.hr_crm.auth.init;
 
 import com.fms.hr_crm.auth.entity.User;
+import com.fms.hr_crm.auth.entity.UserType;
 import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.common.model.UserRole;
 import org.junit.jupiter.api.Test;
@@ -49,9 +50,33 @@ class DataInitializerTest {
     }
 
     @Test
-    void doesNothingWhenUsersExist() {
+    void demoUsersAreNotSeededWhenUsersExist() {
         when(userRepository.count()).thenReturn(4L);
         run(true, "admin@acme.test", "Strong-Pass-1");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void createsTheBootstrapAdminWhenOnlyAgencyUsersExist() {
+        when(userRepository.count()).thenReturn(3L);
+        when(userRepository.existsByUserType(UserType.PLATFORM)).thenReturn(false);
+        run(false, "admin@acme.test", "Strong-Pass-1");
+        verify(userRepository).save(argThat(u -> "admin@acme.test".equals(u.getEmail())
+                && u.getUserType() == UserType.PLATFORM));
+    }
+
+    @Test
+    void doesNothingWhenAPlatformAdminExists() {
+        when(userRepository.existsByUserType(UserType.PLATFORM)).thenReturn(true);
+        run(false, "admin@acme.test", "Strong-Pass-1");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void neverTakesOverAnExistingAccountWithTheSameEmail() {
+        when(userRepository.existsByUserType(UserType.PLATFORM)).thenReturn(false);
+        when(userRepository.existsByNormalizedEmail("admin@acme.test")).thenReturn(true);
+        run(false, "Admin@Acme.test", "Strong-Pass-1");
         verify(userRepository, never()).save(any());
     }
 }
