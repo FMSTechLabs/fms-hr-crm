@@ -47,8 +47,10 @@ class ReportServiceTest {
     private final TaskRepository tasks = mock(TaskRepository.class);
     private final VoiceCallRepository calls = mock(VoiceCallRepository.class);
     private final TenantUserRepository users = mock(TenantUserRepository.class);
+    private final com.fms.hr_crm.tenant.voice.analytics.VoiceAnalyticsService voiceAnalytics =
+            org.mockito.Mockito.mock(com.fms.hr_crm.tenant.voice.analytics.VoiceAnalyticsService.class);
     private final ReportService service = new ReportService(leads, deals, clients, appointments, tasks, calls, users,
-            new RecordAccess(users));
+            new RecordAccess(users), voiceAnalytics);
 
     private final UUID tenant = UUID.randomUUID();
     private final UUID ravi = UUID.randomUUID();
@@ -157,5 +159,16 @@ class ReportServiceTest {
         service.run(viewer(DataScope.OWN, self), ReportType.PIPELINE, from, to);
         verify(leads).findAllByTenantIdAndAssignedAgentIdIn(tenant, Set.of(self));
         verify(leads, never()).findAllByTenantId(any());
+    }
+
+    @Test
+    void theAiCallReportComesFromTheCallFigures() {
+        var from = java.time.LocalDate.of(2026, 12, 1);
+        var to = java.time.LocalDate.of(2026, 12, 19);
+        org.mockito.Mockito.when(voiceAnalytics.outcomeRows(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(from),
+                org.mockito.ArgumentMatchers.eq(to))).thenReturn(java.util.List.of(java.util.List.of("Result", "Calls"), java.util.List.of("Hot", 2L)));
+        var table = service.run(viewer(DataScope.ALL, null), ReportType.AI_CALL_OUTCOMES, from, to);
+        org.assertj.core.api.Assertions.assertThat(table.columns()).containsExactly("Result", "Calls");
+        org.assertj.core.api.Assertions.assertThat(table.rows()).hasSize(1);
     }
 }

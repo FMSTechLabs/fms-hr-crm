@@ -14,7 +14,7 @@ const PAGE_SIZE = 20
 export default function CallHistoryPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [filters, setFilters] = useState<VoiceCallFilters>({ status: '', providerType: '', from: '', to: '', page: 0, size: PAGE_SIZE, leadId: params.get('leadId') ?? undefined })
+  const [filters, setFilters] = useState<VoiceCallFilters>({ status: (params.get('status') ?? '') as VoiceCallStatus | '', providerType: '', from: '', to: '', page: 0, size: PAGE_SIZE, leadId: params.get('leadId') ?? undefined })
   const [data, setData] = useState<Page<VoiceCall> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

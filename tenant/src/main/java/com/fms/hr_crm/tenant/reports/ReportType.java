@@ -7,7 +7,8 @@ public enum ReportType {
     PIPELINE("Lead pipeline", "Leads added in the period, by status."),
     LEAD_SOURCES("Lead sources", "Leads added in the period, by source, and how many were won."),
     DEALS("Deals and commission", "Deals per agent: open and under contract by when they were added, won and lost by when they closed."),
-    AGENT_ACTIVITY("Agent activity", "Work per agent in the period: leads, clients, appointments, tasks and AI calls.");
+    AGENT_ACTIVITY("Agent activity", "Work per agent in the period: leads, clients, appointments, tasks and AI calls."),
+    AI_CALL_OUTCOMES("AI call results", "Finished AI calls in the period: what answered calls found out, and why the others did not connect.");
 
     private final String title;
     private final String description;

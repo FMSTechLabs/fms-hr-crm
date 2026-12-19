@@ -151,7 +151,8 @@ public class ComplianceService {
         return rules(tenantId);
     }
 
-    private ZoneId zone(UUID tenantId) {
+    /** The agency's time zone from its company settings; UTC when unset or unknown. */
+    public ZoneId zone(UUID tenantId) {
         var name = companySettings.findByTenantId(tenantId).map(s -> s.getTimezone()).orElse(null);
         if (name == null || name.isBlank()) {
             return ZoneOffset.UTC;

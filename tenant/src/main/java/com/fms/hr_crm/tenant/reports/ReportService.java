@@ -59,6 +59,7 @@ public class ReportService {
     private final VoiceCallRepository calls;
     private final TenantUserRepository users;
     private final RecordAccess recordAccess;
+    private final com.fms.hr_crm.tenant.voice.analytics.VoiceAnalyticsService voiceAnalytics;
 
     @Transactional(readOnly = true)
     public ReportTable run(TenantUser user, ReportType type, LocalDate from, LocalDate to) {
@@ -77,6 +78,7 @@ public class ReportService {
             case LEAD_SOURCES -> sources(user, scope, period);
             case DEALS -> deals(user, scope, period);
             case AGENT_ACTIVITY -> activity(user, scope, period);
+            case AI_CALL_OUTCOMES -> voiceAnalytics.outcomeRows(user, start, end);
         };
         log.info("Report {} for {} in tenant {} ({} to {}): {} rows", type, user.getEmail(), user.getTenantId(), start, end,
                 table.size() - 1);

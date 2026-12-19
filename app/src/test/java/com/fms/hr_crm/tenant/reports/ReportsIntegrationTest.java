@@ -56,7 +56,7 @@ class ReportsIntegrationTest {
     void reportsShowRealNumbersAndDownloadAsCsvAndExcel() throws Exception {
         var today = LocalDate.now().toString();
         mockMvc.perform(get("/api/tenant/admin/reports").header("Authorization", admin))
-                .andExpect(jsonPath("$.length()").value(4));
+                .andExpect(jsonPath("$.length()").value(5));
         mockMvc.perform(get("/api/tenant/admin/reports/lead-sources").param("from", today).param("to", today)
                         .header("Authorization", admin))
                 .andExpect(status().isOk())

@@ -39,6 +39,7 @@ import SettingsPage from './pages/tenant/admin/SettingsPage'
 import VoiceProvidersPage from './pages/tenant/voice/ProvidersPage'
 import VoiceCompliancePage from './pages/tenant/voice/CompliancePage'
 import CampaignsPage from './pages/tenant/voice/CampaignsPage'
+import VoiceDashboardPage from './pages/tenant/voice/VoiceDashboardPage'
 import NewCampaignPage from './pages/tenant/voice/NewCampaignPage'
 import CampaignDetailPage from './pages/tenant/voice/CampaignDetailPage'
 import CallHistoryPage    from './pages/tenant/voice/CallHistoryPage'
@@ -159,6 +160,7 @@ function AppRoutes() {
           {/* ── AI Calling Centre (admin) ─────────────────────────── */}
           <Route path="/tenant/voice/providers" element={<VoiceProvidersPage />} />
           <Route path="/tenant/voice/compliance" element={<VoiceCompliancePage />} />
+          <Route path="/tenant/voice/dashboard" element={<VoiceDashboardPage />} />
           <Route path="/tenant/voice/campaigns" element={<CampaignsPage />} />
           <Route path="/tenant/voice/campaigns/new" element={<NewCampaignPage />} />
           <Route path="/tenant/voice/campaigns/:id" element={<CampaignDetailPage />} />
