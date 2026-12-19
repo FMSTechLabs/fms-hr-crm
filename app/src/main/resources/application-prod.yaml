@@ -30,6 +30,15 @@ voice:
   public-webhook-base-url: https://hr-crm-api.onrender.com
 
 logging:
+  # One JSON object per line (Elastic Common Schema), with the request id from the logging context,
+  # so Render's log search and any log service can filter by request, level or logger.
+  structured:
+    format:
+      console: ecs
+    ecs:
+      service:
+        name: hr-crm
+        environment: prod
   level:
     root: INFO
     com.fms.hr_crm: INFO

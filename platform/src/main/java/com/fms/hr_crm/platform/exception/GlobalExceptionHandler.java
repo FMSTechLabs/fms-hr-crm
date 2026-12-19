@@ -15,7 +15,11 @@ import java.util.stream.Collectors;
 /** Handles errors from this module's controllers only; each module has its own handler. */
 @RestControllerAdvice(basePackages = "com.fms.hr_crm.platform")
 @Slf4j
+@lombok.RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final com.fms.hr_crm.common.observability.ErrorReporter errorReporter;
+
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleBadRequest(IllegalArgumentException ex) {
@@ -44,7 +48,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneral(Exception ex) {
         log.error("Unhandled exception", ex);
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
+        errorReporter.report(ex, "platform");
+        String requestId = com.fms.hr_crm.common.observability.RequestId.current();
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, requestId == null ? "An unexpected error occurred"
+                : "An unexpected error occurred (reference " + requestId + ")");
     }
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {

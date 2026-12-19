@@ -14,7 +14,11 @@ import java.util.Map;
 /** Errors of the notification module's endpoints as JSON, never a raw 500. */
 @RestControllerAdvice(basePackages = "com.fms.hr_crm.notification")
 @Slf4j
+@lombok.RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final com.fms.hr_crm.common.observability.ErrorReporter errorReporter;
+
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> notFoundOrBad(IllegalArgumentException ex) {
@@ -30,7 +34,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> unexpected(Exception ex) {
         log.error("Unexpected error in the notification module", ex);
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
+        errorReporter.report(ex, "notification");
+        String requestId = com.fms.hr_crm.common.observability.RequestId.current();
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, requestId == null ? "An unexpected error occurred"
+                : "An unexpected error occurred (reference " + requestId + ")");
     }
 
     private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {

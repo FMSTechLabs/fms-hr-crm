@@ -206,6 +206,8 @@ management:
       application: hr-crm
 
 logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"   # each line shows the request id (X-Request-Id header of the response)
   level:
     root: INFO
     com.fms.hr_crm: DEBUG

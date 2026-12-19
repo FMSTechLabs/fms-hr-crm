@@ -18,7 +18,11 @@ import java.util.Map;
 /** Handles errors from this module's controllers only; each module has its own handler. */
 @RestControllerAdvice(basePackages = "com.fms.hr_crm.auth")
 @Slf4j
+@lombok.RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final com.fms.hr_crm.common.observability.ErrorReporter errorReporter;
+
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String, String>> handleBadCredentials(BadCredentialsException e) {
@@ -99,7 +103,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGeneral(Exception e) {
         log.error("Unhandled exception: {}", e.getMessage(), e);
+        errorReporter.report(e, "auth");
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("error", "An unexpected error occurred"));
+                .body(Map.of("error", "An unexpected error occurred",
+                        "requestId", java.util.Objects.requireNonNullElse(com.fms.hr_crm.common.observability.RequestId.current(), "")));
     }
 }

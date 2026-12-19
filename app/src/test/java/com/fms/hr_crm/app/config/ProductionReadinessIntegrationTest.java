@@ -51,6 +51,15 @@ class ProductionReadinessIntegrationTest {
     }
 
     @Test
+    void everyResponseCarriesARequestId() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(header().string("X-Request-Id", org.hamcrest.Matchers.hasLength(36)));
+        mvc.perform(get("/api/tenant/agent/leads").header("X-Request-Id", "edge-abc12345"))
+                .andExpect(header().string("X-Request-Id", "edge-abc12345"));
+        mvc.perform(get("/api/tenant/agent/leads").header("X-Request-Id", "no good"))
+                .andExpect(header().string("X-Request-Id", org.hamcrest.Matchers.not("no good")));
+    }
+
+    @Test
     void metricsNeedTheScrapeToken() throws Exception {
         mvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
         mvc.perform(get("/actuator/metrics").header("Authorization", "Bearer wrong")).andExpect(status().isUnauthorized());
