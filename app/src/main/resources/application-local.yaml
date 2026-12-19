@@ -3,12 +3,26 @@
 # For a throwaway in-memory DB use the "h2" profile.
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/fms_hr_crm        # Docker container fms-hr-crm-postgres
+    url: jdbc:postgresql://localhost:5432/fms_hr_crm      # Docker container fms-hr-crm-postgres
     username: fms_hr_crm_user
     hikari:
       minimum-idle: 0
+  # Emails go to Mailpit, a local inbox that catches everything (nothing leaves your Mac):
+  #   docker run -d --name mailpit -p 8025:8025 -p 1025:1025 axllent/mailpit
+  # Read them at http://localhost:8025. No username or password needed.
+  mail:
+    host: localhost
+    port: 1025
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
 
 app:
+  mail:
+    enabled: true           # sends to Mailpit above; set false to only log "would have sent"
   seed:
     demo-users: true        # owner@hrcrm.local etc., only when the users table is empty
 auth:
