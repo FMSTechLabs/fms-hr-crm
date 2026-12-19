@@ -1,13 +1,12 @@
 # Render Blueprint for HR CRM (prod). Render → New → Blueprint → pick this repo.
-# Two services:
-#   hr-crm-api  Spring Boot app from the Dockerfile (Neon Postgres, schema per module)
-#   hr-crm-web  React/Vite frontend as a static site
+# One service, hr-crm: the root Dockerfile builds the Spring Boot app and the React web app into one image, and the
+# app serves both on one origin (https://hr-crm.onrender.com). Database: Neon Postgres, schema per module.
 # Only secrets are environment variables; values marked sync: false are asked for once in the Render dashboard
 # and never stored here. Everything else is in the application files.
 # Full walkthrough: docs/DEPLOY_RENDER.md
 services:
   - type: web
-    name: hr-crm-api
+    name: hr-crm
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -19,7 +18,7 @@ services:
     autoDeploy: true
     # Only secrets here. URLs, flags and names are in app/src/main/resources/application-prod.yaml.
     envVars:
-      - key: SPRING_PROFILES_ACTIVE
+      - key: SPRING_PROFILES_ACTIVE   # also the image default
         value: prod
       # ── Database password (URL and user are in application-prod.yaml) ──
       - key: DB_PASS
@@ -45,37 +44,3 @@ services:
       - key: METRICS_TOKEN             # lets a scraper read /actuator/prometheus
         sync: false
 
-  - type: web
-    name: hr-crm-web
-    runtime: static
-    rootDir: hr-frontend
-    branch: master
-    buildCommand: npm ci && npm run build:prod
-    staticPublishPath: dist
-    autoDeploy: true
-    routes:
-      # React Router uses browser history: every unknown path serves index.html.
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    headers:
-      - path: /assets/*
-        name: Cache-Control
-        value: public, max-age=31536000, immutable
-      # Security headers for the web app. connect-src must name the API host (hr-frontend/.env.production).
-      - path: /*
-        name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://hr-crm-api.onrender.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
-      - path: /*
-        name: X-Frame-Options
-        value: DENY
-      - path: /*
-        name: X-Content-Type-Options
-        value: nosniff
-      - path: /*
-        name: Referrer-Policy
-        value: strict-origin-when-cross-origin
-      - path: /*
-        name: Permissions-Policy
-        value: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-    # No env vars: the API URL is in hr-frontend/.env.production.

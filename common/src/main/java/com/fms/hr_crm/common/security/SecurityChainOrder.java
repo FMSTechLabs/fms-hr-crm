@@ -13,6 +13,8 @@ public final class SecurityChainOrder {
     public static final int PLATFORM = 20;
     public static final int NOTIFICATION = 25;
     public static final int TENANT = 30;
+    /** The React web app's pages, when the app serves them itself (single-container image). */
+    public static final int WEB_APP = 90;
     public static final int FALLBACK = Ordered.LOWEST_PRECEDENCE;
 
     private SecurityChainOrder() {

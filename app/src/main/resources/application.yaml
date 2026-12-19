@@ -77,6 +77,10 @@ auth:
     force-password-change: true
 
 app:
+  # Folder with the built web app (hr-frontend/dist). Set by the Docker image (APP_WEB_DIR=/app/web), so one container
+  # serves pages and API on one origin. Empty: the web app is hosted elsewhere (Vite dev server locally).
+  web:
+    dir: ${APP_WEB_DIR:}
   # Scrapers read /actuator/prometheus with "Authorization: Bearer <METRICS_TOKEN>"; unset means no access.
   metrics:
     token: ${METRICS_TOKEN:}
