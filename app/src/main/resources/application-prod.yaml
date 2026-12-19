@@ -13,12 +13,13 @@ spring:
 
 app:
   cors:
-    allowed-origins: https://hr-crm-web.onrender.com
+    # Web app and API share one origin (single container), so no cross-origin calls are needed; kept for tools.
+    allowed-origins: https://hr-crm.onrender.com
   mail:
     enabled: false          # switch to true once MAIL_USERNAME and MAIL_PASSWORD are set
     from: no-reply@CHANGE-ME.example.com
     from-name: HR CRM
-    login-url: https://hr-crm-web.onrender.com
+    login-url: https://hr-crm.onrender.com   # the Render service URL (web app and API)
   seed:
     demo-users: false       # only the bootstrap admin is created on an empty database
   bootstrap:
@@ -33,7 +34,7 @@ springdoc:                  # no public API documentation in prod
 voice:
   sandbox-enabled: false
   live-calls-authorized: false
-  public-webhook-base-url: https://hr-crm-api.onrender.com
+  public-webhook-base-url: https://hr-crm.onrender.com
 
 logging:
   # One JSON object per line (Elastic Common Schema), with the request id from the logging context,

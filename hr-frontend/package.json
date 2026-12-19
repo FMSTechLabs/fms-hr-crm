@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "build:preprod": "tsc -b && vite build --mode preprod",
     "build:prod": "tsc -b && vite build --mode production",
+    "build:render": "tsc -b && vite build --mode render",
     "lint": "oxlint",
     "preview": "vite preview"
   },

@@ -4,7 +4,8 @@
 .claude
 .worktrees
 **/target
-hr-frontend
+hr-frontend/node_modules
+hr-frontend/dist
 docs
 scripts
 .env*
