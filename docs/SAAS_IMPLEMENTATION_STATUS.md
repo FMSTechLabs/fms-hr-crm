@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 6, steps 6.1–6.5). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 7, steps 7.1–7.6; 754 tests, see `TEST_REPORT.md`). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -130,20 +130,28 @@ Last updated: 2026-12-19 (Phase 6, steps 6.1–6.5). Full run: see the step 2.1 
 | 6.3 | AI calling campaigns (`voice/campaign`, `/api/tenant/voice/campaigns`, AI_SETTINGS_MANAGE): preview of who will be called and why others are skipped, fixed lead list (up to 2000, from a filter or a selection on the Leads page), DRAFT → RUNNING ⇄ PAUSED → STOPPED / COMPLETED, optional start time, calls only inside calling hours, up to N at a time, retries of unanswered calls after M minutes up to K attempts, each lead re-checked before its call; a used-up plan or an unready provider pauses the campaign with the reason; a repeated tick never calls twice (idempotency key per attempt); Campaigns pages | TESTED | `CampaignServiceTest`, `CampaignRunnerTest`, `CampaignProgressTest`, `CampaignIntegrationTest`; checked in the browser |
 | 6.4 | AI calling dashboard (`voice/analytics`, `GET /api/tenant/voice/calls/analytics`, AI_CALLS_VIEW): calls, answered, answer rate, average talk time, talk minutes, hot/callback/visit count, estimated cost, calls per day in the agency's time zone, outcomes of answered calls, how calls ended, per campaign; own/team scope sees the calls on their leads and the calls they placed; new report "AI call results" (CSV/Excel) | TESTED | `VoiceAnalyticsServiceTest`, `ReportServiceTest`, `VoiceAnalyticsIntegrationTest`; checked in the browser |
 | 6.5 | AI lead scoring and next-step suggestions: new `ai` module (only caller of the Claude API, official Anthropic Java SDK 3.19.0, structured JSON output, effort low, server-side refusal fallback, audit log of tokens); `common.api.ai.LeadInsightApi`; `POST /api/tenant/agent/leads/{id}/ai-insight` (LEADS_UPDATE, 202) queues, a small background pool runs it after commit, the lead stores score, label, reason, next step and follow-up date; rescored after each answered AI call; no name, phone or email sent; off unless `app.ai.enabled` and `ANTHROPIC_API_KEY`; needs the plan's AI feature; "AI insight" panel on the lead page with "Add as follow-up task" | TESTED | `LeadScoringServiceTest` (WireMock), `LeadInsightServiceTest`, `LeadFactsBuilderTest`, `LeadInsightIntegrationTest` (WireMock); checked in the browser against a local WireMock stub, no live AI calls |
-| 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
+| 7.1 | Liveness and readiness probes (readiness includes the database; Render health check uses it), graceful shutdown of requests, scheduled jobs and the AI pool, security headers on every API chain (CSP, frame, referrer, permissions, HSTS) and on the web app (render.yaml), `/actuator/prometheus` and `/metrics` only with `METRICS_TOKEN` | TESTED | `ProductionReadinessIntegrationTest` |
+| 7.2 | Request id per request (`X-Request-Id`, MDC `requestId`, quoted in 500 answers), JSON logs (ECS) in preprod and prod, `common.observability.ErrorReporter` hook (default counts `hrcrm.errors.unexpected`) | TESTED | `RequestIdTest`, `LoggingErrorReporterTest`, tenant `GlobalExceptionHandlerTest`, `ProductionReadinessIntegrationTest` |
+| 7.3 | Business metrics (`MetricNames`): sign-ups, provisioning, emails, payments, finished AI calls, Claude requests and tokens | TESTED | assertions in `RegistrationServiceTest`, `TenantProvisioningServiceTest`, `OutboxServiceTest`, `PaymentServiceTest`, `CallOutcomeServiceTest`, `AiAuditServiceTest` |
+| 7.4 | OpenAPI (springdoc 2.8.17): `/v3/api-docs` in five groups with the bearer scheme, Swagger UI; off in prod | TESTED | `OpenApiIntegrationTest` |
+| 7.5 | Load test of schema switching (30 agencies, 12 threads, pool of 5, real PostgreSQL), `docs/RUNBOOK.md` (probes, logs, metrics, alerts, Neon restore drill, smoke test), `docs/COMPLIANCE.md` (TRAI/DPDP, PDPA/DNC, open legal items) | TESTED | `ManyTenantsLoadIntegrationTest`; the restore drill itself is for vinay on preprod (needs the Neon console) |
+| 7.6 | `docs/FEATURES.md` rewritten for the finished product, `docs/TEST_REPORT.md` | IMPLEMENTED | docs |
 
 ## Later phases
 
 | Phase | Area | Status |
 |---|---|---|
-| 2 | Verification, password reset, lockout, sessions, roles and permissions (2.2–2.7) | NOT_STARTED |
-| 3 | Public registration, onboarding, customer account area | NOT_STARTED |
+| 2 | Verification, password reset, lockout, sessions, roles and permissions (2.2–2.7) | DONE |
+| 3 | Public registration, onboarding, customer account area | DONE |
 | 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | DONE (4.1–4.6) |
 | 5 | Notification module and outbox, CRM enhancements, Supabase file storage | DONE |
 | 6 | AI Calling Centre phases 3–5 and compliance | DONE (6.1–6.5) |
-| 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |
+| 7 | Production hardening, OpenAPI, monitoring, backups | DONE (7.1–7.6) |
 
 ## Known gaps still open
 
-- Refresh tokens are stored in plain text (Phase 2.4).
-- No login rate limiting or lockout (Phase 2.4).
+- Live Bolna calls never tested (needs vinay's key and go-ahead).
+- Supabase storage, SMTP sending and Claude scoring only tested against mocks until their keys are set.
+- No Singapore DNC Registry check and no erase-on-request for a single lead (`COMPLIANCE.md`).
+- `PENDING_VERIFICATION` and `LOCKED` account states are defined but nothing sets them.
+- Terms, privacy and compliance wording need a lawyer.

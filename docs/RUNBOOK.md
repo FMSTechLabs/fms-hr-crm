@@ -32,7 +32,7 @@ without it nobody can read metrics). Business counters (names in `common/observa
 | `hrcrm_errors_unexpected_total` | module, type | any increase over 5 min |
 | `hrcrm_tenants_provisioning_total` | result, step | `result="failed"` > 0: retry from the platform Tenants page |
 | `hrcrm_signups_total` | result (created, repeat, spam) | spam spike = bot traffic |
-| `hrcrm_emails_total` | result (queued, sent, retry, dead) | `dead` > 0: check SMTP login; platform staff re-queue with `POST /api/platform/notifications/emails/{id}/retry` |
+| `hrcrm_emails_total` | result (queued, sent, retry, dead) | `dead` > 0: check SMTP login; platform staff send it again from the Email delivery page |
 | `hrcrm_payments_total` | event (reported, confirmed, rejected, refunded) | reported but not confirmed for a day: verify UTRs |
 | `hrcrm_voice_calls_finished_total` | status, outcome | share of FAILED above normal: provider problem |
 | `hrcrm_ai_requests_total`, `hrcrm_ai_tokens_total` | feature, result / kind | errors > 0; tokens show the Claude bill |
@@ -82,7 +82,7 @@ Render Singapore); re-measure on preprod before large customers go live.
 | Symptom | Where to look |
 |---|---|
 | Readiness DOWN | Neon status, `DB_PASS`, compute suspended on the Free plan (first query wakes it) |
-| Emails not arriving | `hrcrm_emails_total{result="dead"}`, `GET /api/platform/notifications/emails`, `app.mail.enabled`, SMTP login |
+| Emails not arriving | `hrcrm_emails_total{result="dead"}`, platform Email delivery page, `app.mail.enabled`, SMTP login |
 | Agency stuck in "setting up" | platform Tenants page → provisioning steps → Retry |
 | AI calls refused with 409 | the agency's calling hours and do-not-call list (Calling rules page), plan feature |
 | "Score with AI" missing | `app.ai.enabled` and `ANTHROPIC_API_KEY`, plan includes AI calling |
