@@ -8,15 +8,17 @@ spring:
     username: neondb_owner
     hikari:
       minimum-idle: 1
+  # Gmail SMTP: MAIL_USERNAME = the Gmail address, MAIL_PASSWORD = its app password (Render dashboard).
   mail:
-    host: smtp-relay.brevo.com
+    host: smtp.gmail.com
+    port: 587
 
 app:
   cors:
     # Web app and API share one origin (single container), so no cross-origin calls are needed; kept for tools.
-    allowed-origins: https://hr-crm.onrender.com
+    allowed-origins: https://fms-hr-crm.onrender.com
   mail:
-    enabled: true          # switch to true once MAIL_USERNAME and MAIL_PASSWORD are set
+    enabled: true           # needs MAIL_USERNAME and MAIL_PASSWORD in Render
     from: fmstechlabs@gmail.com
     from-name: HR CRM
     login-url: https://fms-hr-crm.onrender.com   # the Render service URL (web app and API)
@@ -34,7 +36,7 @@ springdoc:                  # no public API documentation in prod
 voice:
   sandbox-enabled: false
   live-calls-authorized: false
-  public-webhook-base-url: https://hr-crm.onrender.com
+  public-webhook-base-url: https://fms-hr-crm.onrender.com
 
 logging:
   # One JSON object per line (Elastic Common Schema), with the request id from the logging context,
