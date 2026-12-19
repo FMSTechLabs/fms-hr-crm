@@ -7,22 +7,19 @@ spring:
     username: fms_hr_crm_user
     hikari:
       minimum-idle: 0
-  # Emails go to Mailpit, a local inbox that catches everything (nothing leaves your Mac):
-  #   docker run -d --name mailpit -p 8025:8025 -p 1025:1025 axllent/mailpit
-  # Read them at http://localhost:8025. No username or password needed.
+  # Real SMTP through Gmail. Login from .env.local (and the IntelliJ run configuration):
+  #   MAIL_USERNAME = your Gmail address, MAIL_PASSWORD = a Google app password (16 letters, not your Gmail password).
+  # Gmail allows about 500 emails a day. Mailpit instead (local inbox, nothing sent): host localhost, port 1025,
+  # and spring.mail.properties.mail.smtp.auth / starttls.enable false.
   mail:
-    host: localhost
-    port: 1025
-    properties:
-      mail:
-        smtp:
-          auth: false
-          starttls:
-            enable: false
+    host: smtp.gmail.com
+    port: 587
 
 app:
   mail:
-    enabled: true           # sends to Mailpit above; set false to only log "would have sent"
+    enabled: true           # false: only log "would have sent", nothing goes out
+    from: ${MAIL_USERNAME:no-reply@hrcrm.local}   # Gmail only sends as the signed-in address
+    from-name: HR CRM (local)
   seed:
     demo-users: true        # owner@hrcrm.local etc., only when the users table is empty
 auth:
