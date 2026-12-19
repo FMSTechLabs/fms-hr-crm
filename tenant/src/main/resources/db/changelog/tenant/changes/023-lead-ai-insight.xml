@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 6.5: the AI's score for a lead and its suggested next step. -->
+    <changeSet id="023-lead-ai-insight" author="system">
+        <addColumn tableName="leads">
+            <column name="ai_insight_status" type="VARCHAR(20)"/>
+            <column name="ai_insight_requested_at" type="TIMESTAMP"/>
+            <column name="ai_score" type="INT"/>
+            <column name="ai_score_label" type="VARCHAR(10)"/>
+            <column name="ai_score_reason" type="VARCHAR(320)"/>
+            <column name="ai_next_action" type="VARCHAR(320)"/>
+            <column name="ai_follow_up_on" type="DATE"/>
+            <column name="ai_scored_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

@@ -57,6 +57,7 @@ final class TenantEndpointPermissions {
         // Daily work and read-only views
         for (var prefix : WORK) {
             auth.requestMatchers(GET, prefix + "/dashboard").hasAuthority(REPORTS_VIEW.name());
+            auth.requestMatchers(POST, prefix + "/leads/*/ai-insight").hasAuthority(LEADS_UPDATE.name());
             resource(auth, prefix + "/leads", LEADS_VIEW, LEADS_CREATE, LEADS_UPDATE);
             resource(auth, prefix + "/clients", CLIENTS_VIEW, CLIENTS_MANAGE, CLIENTS_MANAGE);
             resource(auth, prefix + "/properties", PROPERTIES_VIEW, PROPERTIES_MANAGE, PROPERTIES_MANAGE);

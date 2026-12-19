@@ -38,6 +38,7 @@ public class CallOutcomeService {
     static final String DO_NOT_CALL = "DO_NOT_CALL";
     static final String FOLLOW_UP_TASK = "FOLLOW_UP_TASK";
     static final String NOTIFIED = "NOTIFIED";
+    static final String AI_INSIGHT = "AI_INSIGHT";
 
     private static final TypeReference<Map<String, String>> MAP = new TypeReference<>() {};
 
@@ -47,6 +48,7 @@ public class CallOutcomeService {
     private final TenantNotifier notifier;
     private final com.fms.hr_crm.tenant.voice.compliance.ComplianceService compliance;
     private final com.fms.hr_crm.tenant.voice.campaign.CampaignProgress campaignProgress;
+    private final com.fms.hr_crm.tenant.ai.LeadInsightService insights;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -89,6 +91,12 @@ public class CallOutcomeService {
         if ("CALLBACK_REQUESTED".equals(outcome.classification()) || "HOT".equals(outcome.classification())
                 || outcome.appointmentRequested()) {
             once(call, FOLLOW_UP_TASK, () -> followUp(call, lead, outcome));
+        }
+        if (call.getStatus() == VoiceCallStatus.COMPLETED && outcome.known()) {
+            once(call, AI_INSIGHT, () -> {
+                insights.queueAfterCall(lead);
+                return null;
+            });
         }
         leads.save(lead);
         if (outcome.known() || call.getStatus() != VoiceCallStatus.COMPLETED) {

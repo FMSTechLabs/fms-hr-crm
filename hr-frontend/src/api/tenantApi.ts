@@ -64,6 +64,13 @@ export interface LeadResponse {
   aiCallCount: number
   aiLastCallAt?: string | null
   doNotCall: boolean
+  aiInsight?: LeadAiInsight | null
+}
+
+export interface LeadAiInsight {
+  status: 'QUEUED' | 'DONE' | 'FAILED'
+  score: number | null; label: 'HOT' | 'WARM' | 'COLD' | null; reason: string | null; nextAction: string | null
+  followUpOn: string | null; scoredAt: string | null
 }
 
 export interface ClientResponse {

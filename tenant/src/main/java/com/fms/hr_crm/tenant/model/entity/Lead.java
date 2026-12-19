@@ -63,4 +63,29 @@ public class Lead extends BaseEntity {
     @Column(name = "do_not_call", nullable = false)
     @Builder.Default
     private boolean doNotCall = false;
+
+    /** AI insight: QUEUED, DONE or FAILED; null until first asked for. */
+    @Column(name = "ai_insight_status", length = 20)
+    private String aiInsightStatus;
+
+    @Column(name = "ai_insight_requested_at")
+    private java.time.Instant aiInsightRequestedAt;
+
+    @Column(name = "ai_score")
+    private Integer aiScore;
+
+    @Column(name = "ai_score_label", length = 10)
+    private String aiScoreLabel;
+
+    @Column(name = "ai_score_reason", length = 320)
+    private String aiScoreReason;
+
+    @Column(name = "ai_next_action", length = 320)
+    private String aiNextAction;
+
+    @Column(name = "ai_follow_up_on")
+    private java.time.LocalDate aiFollowUpOn;
+
+    @Column(name = "ai_scored_at")
+    private java.time.Instant aiScoredAt;
 }

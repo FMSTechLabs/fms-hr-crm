@@ -33,6 +33,10 @@
 			<groupId>com.fms</groupId>
 			<artifactId>tenant</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>com.fms</groupId>
+			<artifactId>ai</artifactId>
+		</dependency>
 		<!-- Feign is used only for outside APIs (Bolna); modules call each other in process -->
 		<dependency>
 			<groupId>org.springframework.cloud</groupId>

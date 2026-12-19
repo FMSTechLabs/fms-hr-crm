@@ -111,3 +111,20 @@ Keys are `<tenant id>/<record type>/<record id>/<document id>-<file name>`. Down
 that expire after `link-ttl`; the local provider streams through the app instead. Allowed types are
 checked by extension and by the file's first bytes. Stored bytes count toward the plan's
 `storageLimitMb`. The app refuses to start with `provider: supabase` if the URL, bucket or key is missing.
+
+## AI lead scoring (Claude)
+
+The `ai` module is the only code that calls the Claude API (official Anthropic Java SDK, `ClaudeApiClient`).
+It scores a lead from 0 to 100 and suggests the next step, in the background, never on a web request.
+
+| Setting | Where | Notes |
+|---|---|---|
+| `app.ai.enabled` | `application-<env>.yaml` | `false` by default; set `true` per environment to switch AI on |
+| `ANTHROPIC_API_KEY` | env only | Claude API key; never logged. AI stays off while it is empty |
+| `app.ai.model`, `app.ai.effort` | `application.yaml` | `claude-opus-5-5`, effort `low` (scoring is a classification task) |
+| `app.ai.fallbacks` | `application.yaml` | `true`: a refused request is retried by the API on another model |
+| `app.ai.lead-scoring.after-calls` | `application.yaml` | `true`: a lead is rescored after each answered AI call |
+
+Only the lead's status, source, interest, call counts, open tasks, the latest notes and call summaries are
+sent; never its name, phone number or email. Each call is logged with its token counts (no content). The
+agency's plan must include AI calling. Tests mock the API with WireMock.

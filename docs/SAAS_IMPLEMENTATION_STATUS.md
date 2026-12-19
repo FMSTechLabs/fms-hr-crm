@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 6, steps 6.1–6.4). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 6, steps 6.1–6.5). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -129,6 +129,7 @@ Last updated: 2026-12-19 (Phase 6, steps 6.1–6.4). Full run: see the step 2.1 
 | 6.2 | Calling hours and days per agency in its own time zone (default 9 AM to 9 PM from `voice.compliance.*`, India telemarketing hours); recording and transcript retention days with a daily purge (`RetentionScheduler`) that keeps calls, outcomes and costs; new permission AI_TRANSCRIPTS_VIEW (sales roles and admins) hides transcripts and recordings from roles without it; Calling rules page | TESTED | `CallingWindowTest`, `RetentionServiceTest`, `VoiceComplianceIntegrationTest`; checked in the browser |
 | 6.3 | AI calling campaigns (`voice/campaign`, `/api/tenant/voice/campaigns`, AI_SETTINGS_MANAGE): preview of who will be called and why others are skipped, fixed lead list (up to 2000, from a filter or a selection on the Leads page), DRAFT → RUNNING ⇄ PAUSED → STOPPED / COMPLETED, optional start time, calls only inside calling hours, up to N at a time, retries of unanswered calls after M minutes up to K attempts, each lead re-checked before its call; a used-up plan or an unready provider pauses the campaign with the reason; a repeated tick never calls twice (idempotency key per attempt); Campaigns pages | TESTED | `CampaignServiceTest`, `CampaignRunnerTest`, `CampaignProgressTest`, `CampaignIntegrationTest`; checked in the browser |
 | 6.4 | AI calling dashboard (`voice/analytics`, `GET /api/tenant/voice/calls/analytics`, AI_CALLS_VIEW): calls, answered, answer rate, average talk time, talk minutes, hot/callback/visit count, estimated cost, calls per day in the agency's time zone, outcomes of answered calls, how calls ended, per campaign; own/team scope sees the calls on their leads and the calls they placed; new report "AI call results" (CSV/Excel) | TESTED | `VoiceAnalyticsServiceTest`, `ReportServiceTest`, `VoiceAnalyticsIntegrationTest`; checked in the browser |
+| 6.5 | AI lead scoring and next-step suggestions: new `ai` module (only caller of the Claude API, official Anthropic Java SDK 3.19.0, structured JSON output, effort low, server-side refusal fallback, audit log of tokens); `common.api.ai.LeadInsightApi`; `POST /api/tenant/agent/leads/{id}/ai-insight` (LEADS_UPDATE, 202) queues, a small background pool runs it after commit, the lead stores score, label, reason, next step and follow-up date; rescored after each answered AI call; no name, phone or email sent; off unless `app.ai.enabled` and `ANTHROPIC_API_KEY`; needs the plan's AI feature; "AI insight" panel on the lead page with "Add as follow-up task" | TESTED | `LeadScoringServiceTest` (WireMock), `LeadInsightServiceTest`, `LeadFactsBuilderTest`, `LeadInsightIntegrationTest` (WireMock); checked in the browser against a local WireMock stub, no live AI calls |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases
@@ -139,7 +140,7 @@ Last updated: 2026-12-19 (Phase 6, steps 6.1–6.4). Full run: see the step 2.1 
 | 3 | Public registration, onboarding, customer account area | NOT_STARTED |
 | 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | DONE (4.1–4.6) |
 | 5 | Notification module and outbox, CRM enhancements, Supabase file storage | DONE |
-| 6 | AI Calling Centre phases 3–5 and compliance | IN_PROGRESS (6.1–6.4 done) |
+| 6 | AI Calling Centre phases 3–5 and compliance | DONE (6.1–6.5) |
 | 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |
 
 ## Known gaps still open

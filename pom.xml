@@ -21,6 +21,7 @@
 		<module>notification</module>
 		<module>platform</module>
 		<module>tenant</module>
+		<module>ai</module>
 		<module>app</module>
 	</modules>
 
@@ -47,6 +48,8 @@
 		<!-- not in the Spring Boot BOM; no transitive dependencies -->
 		<bucket4j.version>8.23.0</bucket4j.version>
 		<archunit.version>1.4.1</archunit.version>
+		<!-- official Anthropic SDK; not in the Spring Boot BOM. Brings okhttp 4.12 (unmanaged); its Jackson 2.19 and Kotlin 1.9 match the BOM -->
+		<anthropic-java.version>3.19.0</anthropic-java.version>
 		<jacoco.version>0.8.13</jacoco.version>
 		<!-- 1.21.4 talks to Docker Engine 29 (1.21.3 from the Spring Boot BOM uses an API version Docker 29 refuses) -->
 		<testcontainers.version>1.21.4</testcontainers.version>
@@ -67,6 +70,8 @@
 			<dependency><groupId>com.fms</groupId><artifactId>notification</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>platform</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>tenant</artifactId><version>${project.version}</version></dependency>
+			<dependency><groupId>com.fms</groupId><artifactId>ai</artifactId><version>${project.version}</version></dependency>
+			<dependency><groupId>com.anthropic</groupId><artifactId>anthropic-java</artifactId><version>${anthropic-java.version}</version></dependency>
 			<!-- Architecture rules in tests -->
 			<dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit</artifactId><version>${archunit.version}</version><scope>test</scope></dependency>
 			<!-- JWT -->

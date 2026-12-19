@@ -96,6 +96,19 @@ app:
       # url: https://<project-ref>.supabase.co   (set per environment; left out here so the client gets a placeholder)
       # bucket: hrcrm-documents-<environment>
       service-key: ${SUPABASE_SERVICE_KEY:}
+  # AI lead scoring and next-step suggestions with Claude (Phase 6.5). Off until enabled: true is set for an
+  # environment in application-<profile>.yaml AND the key is in ANTHROPIC_API_KEY. Runs in the background only.
+  ai:
+    enabled: false
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: claude-opus-5-5
+    effort: low            # scoring is a classification task
+    max-tokens: 8000
+    timeout: 90s
+    fallbacks: true        # a refused request is retried by the API on another model
+    lead-scoring:
+      after-calls: true    # rescore a lead after each answered AI call
+      threads: 2
   # Appointment and task reminders (Phase 5.5); times are in each agency's time zone (company settings)
   reminders:
     enabled: true

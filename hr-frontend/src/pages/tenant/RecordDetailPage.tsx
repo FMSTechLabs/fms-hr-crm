@@ -6,6 +6,7 @@ import { useAccess } from '../../auth/AccessContext'
 import { useAuth } from '../../context/AuthContext'
 import ActivityPanel from '../../components/records/ActivityPanel'
 import DocumentsPanel from '../../components/records/DocumentsPanel'
+import LeadInsightPanel from '../../components/records/LeadInsightPanel'
 
 const BACK: Record<RecordType, { to: string; label: string }> = {
   LEAD: { to: '/tenant/leads', label: 'Leads' },
@@ -101,6 +102,7 @@ export default function RecordDetailPage({ type }: { type: RecordType }) {
               </button>
             )}
           </section>
+          {type === 'LEAD' && <LeadInsightPanel leadId={id} />}
           <DocumentsPanel type={type} id={id} />
           <ActivityPanel type={type} id={id} />
         </div>

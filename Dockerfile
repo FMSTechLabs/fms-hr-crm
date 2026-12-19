@@ -15,6 +15,7 @@ COPY auth/pom.xml auth/
 COPY notification/pom.xml notification/
 COPY platform/pom.xml platform/
 COPY tenant/pom.xml tenant/
+COPY ai/pom.xml ai/
 COPY app/pom.xml app/
 RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline -DskipTests || true
 
@@ -23,6 +24,7 @@ COPY auth/src auth/src
 COPY notification/src notification/src
 COPY platform/src platform/src
 COPY tenant/src tenant/src
+COPY ai/src ai/src
 COPY app/src app/src
 # Tests run in CI / locally (./mvnw test) before merging; the image build only packages.
 RUN ./mvnw -B -q package -DskipTests

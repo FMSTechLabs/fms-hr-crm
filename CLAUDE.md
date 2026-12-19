@@ -5,7 +5,7 @@ This is a Spring Boot HR CRM system for recruitment agencies, built as a **modul
 (same layout as FundDash): one deployable app made of Maven modules. Details: `MODULE_STRUCTURE.md`.
 It uses Claude API for AI features (lead scoring, call summaries, resume parsing).
 
-- Parent Maven project: `common`, `auth`, `notification`, `platform`, `tenant`, and `app` (the only Spring Boot main)
+- Parent Maven project: `common`, `auth`, `notification`, `platform`, `tenant`, `ai`, and `app` (the only Spring Boot main)
 - One app, one port: 8080. No gateway, no service registry
 - Each module owns its own DB schema and Liquibase changelog; no joins across module schemas
 - Modules call each other in process through interfaces in `common.api`, never over HTTP
@@ -33,7 +33,8 @@ It uses Claude API for AI features (lead scoring, call summaries, resume parsing
 - `notification/` — email outbox and sending (schema `notification`); other modules publish `common.event.EmailRequestedEvent`, never send mail themselves
 - `platform/` — Tenant management, platform stats, subscriptions (`/api/platform/**`, schema `platform`)
 - `tenant/` — Tenant CRM and AI Calling Centre (`/api/tenant/**`, schema `tenant`)
-- Planned, no code yet: AI (Claude), calling (Twilio), WhatsApp, ops. Add them as modules, not services
+- `ai/` — the only code that calls the Claude API (`ClaudeApiClient`, official Anthropic Java SDK); exposes `common.api.ai.LeadInsightApi`; no schema
+- Planned, no code yet: calling (Twilio), WhatsApp, ops. Add them as modules, not services
 - Each module owns a security chain for its URL prefix (`SecurityChainOrder`); unclaimed URLs get 401
 
 ## Multi-tenancy model
