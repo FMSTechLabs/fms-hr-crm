@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS step 5.2: in-app notifications and each person's choice of in-app and email per category. -->
+    <changeSet id="002-create-in-app-notifications" author="hr-crm">
+        <createTable tableName="in_app_notifications">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="user_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="tenant_id" type="UUID"/>
+            <column name="category" type="VARCHAR(40)"><constraints nullable="false"/></column>
+            <column name="title" type="VARCHAR(200)"><constraints nullable="false"/></column>
+            <column name="body" type="VARCHAR(1000)"/>
+            <column name="link" type="VARCHAR(300)"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="read_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex tableName="in_app_notifications" indexName="idx_in_app_notifications_user">
+            <column name="user_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="002-create-notification-preferences" author="hr-crm">
+        <createTable tableName="notification_preferences">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="user_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="category" type="VARCHAR(40)"><constraints nullable="false"/></column>
+            <column name="in_app" type="BOOLEAN" defaultValueBoolean="true"><constraints nullable="false"/></column>
+            <column name="email" type="BOOLEAN" defaultValueBoolean="true"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="notification_preferences" columnNames="user_id, category"
+                             constraintName="uq_notification_preferences_user_category"/>
+    </changeSet>
+</databaseChangeLog>

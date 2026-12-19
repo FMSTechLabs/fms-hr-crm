@@ -9,6 +9,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import VerifyEmailBanner from './components/VerifyEmailBanner'
 import ReadOnlyBanner from './components/ReadOnlyBanner'
+import NotificationsPage from './pages/NotificationsPage'
 
 // Platform pages
 import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
@@ -112,6 +113,7 @@ function AppRoutes() {
           <Route path="/change-password" element={<ChangePasswordPage />} />
           <Route path="/choose-organisation" element={<ChooseOrganisationPage />} />
           <Route path="/account/security" element={<SecurityPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
 
           {/* ── Platform ──────────────────────────────────────────── */}
           <Route path="/platform/dashboard"     element={<PlatformDashboardPage />} />

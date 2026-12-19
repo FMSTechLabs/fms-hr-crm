@@ -24,6 +24,7 @@ public class LeadService {
 
     private final LeadRepository leadRepository;
     private final RecordAccess recordAccess;
+    private final com.fms.hr_crm.tenant.notify.TenantNotifier notifier;
 
     /** The leads the user may see: all, their team's or their own (record-level rule). */
     public List<LeadResponse> listVisibleLeads(TenantUser user) {
@@ -86,8 +87,15 @@ public class LeadService {
     public LeadResponse assignLead(UUID tenantId, UUID leadId, UUID agentId) {
         log.info("Assigning lead {} to agent {} for tenant {}", leadId, agentId, tenantId);
         var lead = findOrThrow(tenantId, leadId);
+        var previous = lead.getAssignedAgentId();
         lead.setAssignedAgentId(agentId);
-        return LeadResponse.from(leadRepository.save(lead));
+        var saved = leadRepository.save(lead);
+        if (agentId != null && !agentId.equals(previous)) {
+            var name = (saved.getFirstName() + " " + (saved.getLastName() == null ? "" : saved.getLastName())).strip();
+            notifier.notify(tenantId, agentId, "LEAD_ASSIGNED", "New lead: " + name,
+                    "The lead " + name + " is now assigned to you.", "/tenant/leads");
+        }
+        return LeadResponse.from(saved);
     }
 
     @Transactional

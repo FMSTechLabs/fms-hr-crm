@@ -1,4 +1,5 @@
 import { NavLink, Link } from 'react-router-dom'
+import { useUnreadCount } from '../api/inboxApi'
 import { useAuth } from '../context/AuthContext'
 import { useAccess } from '../auth/AccessContext'
 import { readableRole } from '../auth/roles'
@@ -47,6 +48,7 @@ const SCOPED = new Set(['Leads', 'Clients', 'Properties', 'Deals', 'Tasks'])
 
 export default function Sidebar() {
   const { user, memberships, logout } = useAuth()
+  const unread = useUnreadCount()
   const { access, can } = useAccess()
 
   const links: NavItem[] = (() => {
@@ -76,6 +78,10 @@ export default function Sidebar() {
       {memberships.length > 1 && (
         <Link to="/choose-organisation" style={styles.changePwd}>Switch organisation</Link>
       )}
+      <Link to="/notifications" style={{ ...styles.link, color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }} aria-label={`Notifications, ${unread} unread`}>
+        Notifications
+        {unread > 0 && <span style={{ background: '#ef4444', color: '#fff', borderRadius: 10, padding: '0 7px', fontSize: 11, fontWeight: 700 }}>{unread > 99 ? '99+' : unread}</span>}
+      </Link>
 
       <nav style={styles.nav}>
         {links.map((l) => {

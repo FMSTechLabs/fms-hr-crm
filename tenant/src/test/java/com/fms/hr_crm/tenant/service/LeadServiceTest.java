@@ -45,7 +45,8 @@ class LeadServiceTest {
         when(leadRepository.findByIdAndTenantId(lead.getId(), tenant)).thenReturn(Optional.of(lead));
         return lead;
     }
-    private final LeadService leadService = new LeadService(leadRepository, recordAccess);
+    private final com.fms.hr_crm.tenant.notify.TenantNotifier notifier = org.mockito.Mockito.mock(com.fms.hr_crm.tenant.notify.TenantNotifier.class);
+    private final LeadService leadService = new LeadService(leadRepository, recordAccess, notifier);
 
     @Test
     void createLeadWithoutStatusDefaultsToNew() {

@@ -6,5 +6,6 @@
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
 
     <include file="db/changelog/notification/changes/001-outbox.xml"/>
+    <include file="db/changelog/notification/changes/002-inbox-and-preferences.xml"/>
 
 </databaseChangeLog>
