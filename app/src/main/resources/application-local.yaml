@@ -7,19 +7,21 @@ spring:
     username: fms_hr_crm_user
     hikari:
       minimum-idle: 0
-  # Real SMTP through Gmail. Login from .env.local (and the IntelliJ run configuration):
-  #   MAIL_USERNAME = your Gmail address, MAIL_PASSWORD = a Google app password (16 letters, not your Gmail password).
-  # Gmail allows about 500 emails a day. Mailpit instead (local inbox, nothing sent): host localhost, port 1025,
-  # and spring.mail.properties.mail.smtp.auth / starttls.enable false.
+  # Real SMTP through Gmail. Only the app password is secret: MAIL_PASSWORD in .env.local and in the IntelliJ run
+  # configuration (16 letters from myaccount.google.com/apppasswords, not the Gmail password).
+  # Gmail sends at most 500 emails a day. Mailpit instead (local inbox, nothing sent): host localhost, port 1025,
+  # and spring.mail.properties.mail.smtp.auth / starttls.enable / starttls.required false.
   mail:
     host: smtp.gmail.com
     port: 587
+    username: ${MAIL_USERNAME:}     # your Gmail address; you can also write it here, it is not a secret
 
 app:
   mail:
     enabled: true           # false: only log "would have sent", nothing goes out
-    from: ${MAIL_USERNAME:no-reply@hrcrm.local}   # Gmail only sends as the signed-in address
+    from: ${spring.mail.username}   # Gmail only sends as the signed-in address (or a "Send mail as" alias)
     from-name: HR CRM (local)
+    redirect-to: ${spring.mail.username}   # every local test email lands in your own inbox, never a real client's
   seed:
     demo-users: true        # owner@hrcrm.local etc., only when the users table is empty
 auth:

@@ -40,4 +40,19 @@ class SmtpEmailSenderTest {
         assertThatThrownBy(() -> sender.send(new EmailMessage("a@x.test", "s", "t", "h")))
                 .isInstanceOf(EmailDeliveryException.class);
     }
+
+    @Test
+    void redirectAndReplyToAreApplied() throws Exception {
+        var redirecting = new SmtpEmailSender(mailSender,
+                new MailSenderProperties(true, "me@gmail.test", "HR CRM", "help@hrcrm.test", "me@gmail.test"));
+        var mime = new MimeMessage(Session.getInstance(new Properties()));
+        when(mailSender.createMimeMessage()).thenReturn(mime);
+
+        redirecting.send(new EmailMessage("client@acme.test", "Your invitation", "text", "<p>html</p>"));
+
+        assertThat(mime.getAllRecipients()).hasSize(1);
+        assertThat(mime.getAllRecipients()[0].toString()).isEqualTo("me@gmail.test");
+        assertThat(mime.getSubject()).isEqualTo("[for client@acme.test] Your invitation");
+        assertThat(mime.getReplyTo()[0].toString()).isEqualTo("help@hrcrm.test");
+    }
 }

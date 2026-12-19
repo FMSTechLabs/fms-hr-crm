@@ -50,6 +50,7 @@ spring:
           auth: true
           starttls:
             enable: true
+            required: true     # never send the login over an unencrypted connection
           connectiontimeout: 10000
           timeout: 10000
           writetimeout: 10000
@@ -86,6 +87,8 @@ app:
     enabled: false
     from: no-reply@hrcrm.local
     from-name: HR CRM
+    reply-to:                # optional: where replies go (empty = the from address)
+    redirect-to:             # local/test only: every email goes here instead; ALWAYS empty in production
     login-url: http://localhost:5173      # public URL of the web app, used in emails
   # Email outbox (Phase 5.1): emails are stored with the change that caused them and sent by a worker
   notification:

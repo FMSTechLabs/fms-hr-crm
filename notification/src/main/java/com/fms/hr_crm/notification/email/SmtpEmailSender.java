@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 
-/** Sends email through the SMTP server configured under {@code spring.mail.*}. */
+/** Sends email through the SMTP server configured under {@code spring.mail.*}, honouring reply-to and redirect-to. */
 @Component
 @ConditionalOnProperty(prefix = "app.mail", name = "enabled", havingValue = "true")
 @RequiredArgsConstructor
@@ -29,15 +29,27 @@ public class SmtpEmailSender implements EmailSender {
             var mime = mailSender.createMimeMessage();
             var helper = new MimeMessageHelper(mime, true, StandardCharsets.UTF_8.name());
             helper.setFrom(properties.from(), properties.fromName());
-            helper.setTo(message.to());
-            helper.setSubject(message.subject());
+            if (properties.hasReplyTo()) {
+                helper.setReplyTo(properties.replyTo());
+            }
+            if (properties.redirecting()) {
+                helper.setTo(properties.redirectTo());
+                helper.setSubject("[for " + message.to() + "] " + message.subject());
+            } else {
+                helper.setTo(message.to());
+                helper.setSubject(message.subject());
+            }
             helper.setText(message.textBody(), message.htmlBody());
             for (var attachment : message.attachments()) {
                 helper.addAttachment(attachment.fileName(), new ByteArrayResource(attachment.content()),
                         attachment.contentType());
             }
             mailSender.send(mime);
-            log.info("Email sent to {}: {}", message.to(), message.subject());
+            if (properties.redirecting()) {
+                log.info("Email for {} sent to the redirect address instead: {}", message.to(), message.subject());
+            } else {
+                log.info("Email sent to {}: {}", message.to(), message.subject());
+            }
         } catch (MessagingException | UnsupportedEncodingException | MailException e) {
             throw new EmailDeliveryException("Could not send email to " + message.to(), e);
         }

@@ -78,10 +78,26 @@ Only a SHA-256 hash of the token is stored, and the token is never logged. Resen
 link; withdrawing an invitation removes the pending user. Emails are sent after the change is
 saved, on a background thread; a mail failure is logged and can be fixed with "Resend".
 
-With `app.mail.enabled: false` (the local default) nothing is sent, only the recipient and subject
-are logged, so invitations cannot be accepted. To try invitations locally, point `spring.mail.*` at
-a local catcher such as Mailpit and set `app.mail.enabled: true` in `application-local.yaml`. The
-seeded demo users are already active.
+Local (`application-local.yaml`) sends through Gmail with `app.mail.redirect-to` set to your own Gmail address:
+every email lands in your inbox, with the real recipient in the subject (`[for client@x.com] …`), so local tests
+never reach real people. Set `app.mail.enabled: false` to only log, or point `spring.mail.*` at Mailpit
+(`localhost:1025`, no auth, no TLS) for a local inbox. The seeded demo users are already active.
+
+| Setting | Where | Notes |
+|---|---|---|
+| `spring.mail.host`, `port`, TLS (`starttls.enable`, `starttls.required`), timeouts | `application*.yaml` | STARTTLS is required, so the login never travels in clear text |
+| `spring.mail.username` | `application-<env>.yaml` or `MAIL_USERNAME` | the SMTP login; not a secret |
+| `MAIL_PASSWORD` | env only | the SMTP password, Brevo SMTP key or Gmail app password |
+| `app.mail.enabled` | `application-<env>.yaml` | `false` = log only |
+| `app.mail.from`, `from-name`, `reply-to` | `application-<env>.yaml` | Gmail only sends as the signed-in address or a "Send mail as" alias |
+| `app.mail.redirect-to` | `application-<env>.yaml` | local/test only; **always empty in production** |
+
+Gmail: the password is a 16-letter app password (Google Account, Security, 2-Step Verification on, App
+passwords), not the account password; changing the Google password revokes it. "535 Username and Password not
+accepted" means a wrong or revoked app password, or the env variable never reached the app (IntelliJ does not
+read `.env.local`: add the variable to the run configuration). A personal Gmail sends at most 500 emails per
+24 hours. On Render, delete any old SMTP or mail variables other than `MAIL_PASSWORD` (and `MAIL_USERNAME`
+if used): they override the YAML.
 
 Plain SMTP, so any provider works:
 
