@@ -44,6 +44,7 @@ import AccountPage from './pages/tenant/account/AccountPage'
 import RequestsPage from './pages/platform/RequestsPage'
 import PlansPage from './pages/platform/PlansPage'
 import PaymentsPage from './pages/platform/PaymentsPage'
+import EmailDeliveryPage from './pages/platform/EmailDeliveryPage'
 import BillingSettingsPage from './pages/platform/BillingSettingsPage'
 import BillingPage from './pages/tenant/billing/BillingPage'
 import FeaturesPage from './pages/public/FeaturesPage'
@@ -121,6 +122,7 @@ function AppRoutes() {
           <Route path="/platform/requests"      element={<RequestsPage />} />
           <Route path="/platform/plans"         element={<PlansPage />} />
           <Route path="/platform/billing"       element={<PaymentsPage />} />
+          <Route path="/platform/emails"        element={<EmailDeliveryPage />} />
           <Route path="/platform/billing/settings" element={<BillingSettingsPage />} />
 
           {/* ── Tenant CRM ────────────────────────────────────────── */}

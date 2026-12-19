@@ -1,5 +1,7 @@
 package com.fms.hr_crm.auth.notification;
 
+import com.fms.hr_crm.common.event.EmailRequestedEvent;
+
 import com.fms.hr_crm.auth.password.AccountEmailEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -18,7 +20,7 @@ public class AccountEmailComposer {
 
     private final AppMailProperties properties;
 
-    public EmailMessage compose(AccountEmailEvent event) {
+    public EmailRequestedEvent compose(AccountEmailEvent event) {
         var name = StringUtils.hasText(event.firstName()) ? event.firstName().trim() : "there";
         var product = properties.fromName();
         return switch (event.kind()) {
@@ -36,7 +38,7 @@ public class AccountEmailComposer {
         };
     }
 
-    private EmailMessage withLink(AccountEmailEvent event, String name, String subject, String intro, String path,
+    private EmailRequestedEvent withLink(AccountEmailEvent event, String name, String subject, String intro, String path,
                                   String button, String footer) {
         var link = baseUrl() + path + event.token();
         var expires = EXPIRY.format(event.expiresAt()) + " (server time)";
@@ -59,10 +61,10 @@ public class AccountEmailComposer {
                   <p style="color:#6b7280;font-size:13px">%s</p>
                 </div>
                 """.formatted(esc(name), esc(intro), esc(link), esc(button), esc(expires), esc(footer));
-        return new EmailMessage(event.email(), subject, text, html);
+        return new EmailRequestedEvent(event.email(), subject, text, html);
     }
 
-    private EmailMessage plain(AccountEmailEvent event, String name, String subject, String body, String footer) {
+    private EmailRequestedEvent plain(AccountEmailEvent event, String name, String subject, String body, String footer) {
         var text = """
                 Hi %s,
 
@@ -77,7 +79,7 @@ public class AccountEmailComposer {
                   <p style="color:#6b7280;font-size:13px">%s</p>
                 </div>
                 """.formatted(esc(name), esc(body), esc(footer));
-        return new EmailMessage(event.email(), subject, text, html);
+        return new EmailRequestedEvent(event.email(), subject, text, html);
     }
 
     private String baseUrl() {

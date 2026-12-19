@@ -70,6 +70,14 @@ app:
     from: no-reply@hrcrm.local
     from-name: HR CRM
     login-url: http://localhost:5173      # public URL of the web app, used in emails
+  # Email outbox (Phase 5.1): emails are stored with the change that caused them and sent by a worker
+  notification:
+    outbox:
+      enabled: true            # false stops the sending worker (emails still queue)
+      poll-delay: 5s           # how often due emails are looked for
+      batch-size: 20           # most emails sent in one pass
+      retry-delays: 1m,5m,30m,2h,6h   # waits after each failed attempt; then the email is kept as dead
+      stuck-after: 10m         # an email left "sending" this long (app stopped mid-send) is queued again
   # Invitation links (Phase 2.1)
   invitations:
     expiry: 48h                # how long a link works

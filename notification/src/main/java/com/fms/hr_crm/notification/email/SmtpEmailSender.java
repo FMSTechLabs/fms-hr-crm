@@ -1,4 +1,4 @@
-package com.fms.hr_crm.auth.notification;
+package com.fms.hr_crm.notification.email;
 
 import jakarta.mail.MessagingException;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 public class SmtpEmailSender implements EmailSender {
 
     private final JavaMailSender mailSender;
-    private final AppMailProperties properties;
+    private final MailSenderProperties properties;
 
     @Override
     public void send(EmailMessage message) {

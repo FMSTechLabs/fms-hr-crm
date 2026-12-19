@@ -1,4 +1,4 @@
-package com.fms.hr_crm.auth.notification;
+package com.fms.hr_crm.notification.email;
 
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
@@ -17,7 +17,7 @@ class SmtpEmailSenderTest {
 
     private final JavaMailSender mailSender = mock(JavaMailSender.class);
     private final SmtpEmailSender sender = new SmtpEmailSender(mailSender,
-            new AppMailProperties(true, "no-reply@hrcrm.test", "HR CRM", "https://app.hrcrm.test"));
+            new MailSenderProperties(true, "no-reply@hrcrm.test", "HR CRM"));
 
     @Test
     void sendsMimeMessageWithSenderRecipientAndSubject() throws Exception {

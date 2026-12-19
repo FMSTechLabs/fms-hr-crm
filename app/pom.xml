@@ -23,6 +23,10 @@
 		</dependency>
 		<dependency>
 			<groupId>com.fms</groupId>
+			<artifactId>notification</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.fms</groupId>
 			<artifactId>platform</artifactId>
 		</dependency>
 		<dependency>

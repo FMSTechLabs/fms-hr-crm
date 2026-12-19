@@ -1,4 +1,4 @@
-package com.fms.hr_crm.auth.notification;
+package com.fms.hr_crm.notification.email;
 
 import org.junit.jupiter.api.Test;
 

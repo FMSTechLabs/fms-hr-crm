@@ -1,5 +1,7 @@
 package com.fms.hr_crm.auth.notification;
 
+import com.fms.hr_crm.common.event.EmailRequestedEvent;
+
 import com.fms.hr_crm.auth.invitation.AccountActivatedEvent;
 import com.fms.hr_crm.auth.invitation.InvitationSentEvent;
 import lombok.RequiredArgsConstructor;
@@ -25,12 +27,12 @@ public class InvitationEmailComposer {
 
     private final AppMailProperties properties;
 
-    public EmailMessage invitation(InvitationSentEvent event) {
+    public EmailRequestedEvent invitation(InvitationSentEvent event) {
         return event.activation() ? activation(event) : joinInvitation(event);
     }
 
     /** For the owner of a newly registered organisation: confirm the email and choose a password. */
-    private EmailMessage activation(InvitationSentEvent event) {
+    private EmailRequestedEvent activation(InvitationSentEvent event) {
         var name = greetingName(event.firstName());
         var workspace = workspace(event.workspaceName());
         var link = baseUrl() + ACCEPT_PATH + event.token();
@@ -57,10 +59,10 @@ public class InvitationEmailComposer {
                   <p style="color:#6b7280;font-size:13px">If you did not register, you can ignore this email and nothing will be activated.</p>
                 </div>
                 """.formatted(esc(name), esc(workspace), esc(link), esc(expires));
-        return new EmailMessage(event.email(), subject, text, html);
+        return new EmailRequestedEvent(event.email(), subject, text, html);
     }
 
-    private EmailMessage joinInvitation(InvitationSentEvent event) {
+    private EmailRequestedEvent joinInvitation(InvitationSentEvent event) {
         var name = greetingName(event.firstName());
         var workspace = workspace(event.workspaceName());
         var role = readableRole(event.role().name());
@@ -90,10 +92,10 @@ public class InvitationEmailComposer {
                   <p style="color:#6b7280;font-size:13px">If you were not expecting this invitation, you can ignore this email.</p>
                 </div>
                 """.formatted(esc(name), esc(workspace), esc(role), esc(link), esc(expires));
-        return new EmailMessage(event.email(), subject, text, html);
+        return new EmailRequestedEvent(event.email(), subject, text, html);
     }
 
-    public EmailMessage activated(AccountActivatedEvent event) {
+    public EmailRequestedEvent activated(AccountActivatedEvent event) {
         var name = greetingName(event.firstName());
         var workspace = workspace(event.workspaceName());
         var loginUrl = baseUrl();
@@ -116,7 +118,7 @@ public class InvitationEmailComposer {
                   <p style="color:#6b7280;font-size:13px">If you did not set up this account, contact your administrator.</p>
                 </div>
                 """.formatted(esc(name), esc(workspace), esc(loginUrl));
-        return new EmailMessage(event.email(), subject, text, html);
+        return new EmailRequestedEvent(event.email(), subject, text, html);
     }
 
     /** TENANT_ADMIN → "Tenant Admin". */

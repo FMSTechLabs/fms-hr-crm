@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 4, steps 4.1–4.6). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 5, step 5.1). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -110,6 +110,8 @@ Last updated: 2026-12-19 (Phase 4, steps 4.1–4.6). Full run: see the step 2.1 
 | 4.5 | Plan limits enforced on the server from plan data: total users, sales and viewer seats, teams, custom roles (feature), AI calling (feature, minutes and calls per month); 402 `PLAN_LIMIT` with an upgrade message; nothing is removed when a limit is reached | TESTED | `PlanGuardTest`, `BillingScenarioIntegrationTest.planLimitsBlockAddingMore…` |
 | 4.5 | Usage metering: `platform.usage_snapshots` one row per tenant per day (re-run updates it), usage history and platform usage report (`/api/platform/billing/usage`), customer usage with a warning from 80% (`/api/tenant/billing/usage`) | TESTED | `UsageMeteringServiceTest`, `TenantUsageServiceTest`, `BillingScenarioIntegrationTest` |
 | 4.6 | Screens: customer Billing (status, usage, plan picker, invoice with UPI QR and UTR form, invoices with PDF, cancel / resume), read-only banner; platform Billing (payments to verify, subscriptions, invoices, usage) and Billing settings | TESTED | checked in the browser on h2 (choose plan → QR → UTR → staff confirm → active) |
+| 5.1 | `notification` module (schema `notification`): every email is an `EmailRequestedEvent` stored in `outbox_emails` in the publisher's transaction (rolled-back changes send nothing); a worker sends due emails every 5 s outside any transaction, retries after 1m/5m/30m/2h/6h, then keeps a dead letter; stuck sends recovered; bodies and attachments deleted once sent; SMTP and logging senders moved here from auth (auth only writes the content) | TESTED | `OutboxServiceTest`, `OutboxDispatcherTest`, `AccountEmailListenerTest`, `EmailOutboxIntegrationTest` |
+| 5.1 | Email delivery status for platform support (`/api/platform/notifications/emails`, SUPPORT_ACTIONS): list by status, counts, send a dead email again; Email delivery screen | TESTED | `EmailOutboxIntegrationTest`; screen checked by build |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases
@@ -119,7 +121,7 @@ Last updated: 2026-12-19 (Phase 4, steps 4.1–4.6). Full run: see the step 2.1 
 | 2 | Verification, password reset, lockout, sessions, roles and permissions (2.2–2.7) | NOT_STARTED |
 | 3 | Public registration, onboarding, customer account area | NOT_STARTED |
 | 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | DONE (4.1–4.6) |
-| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | NOT_STARTED |
+| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | IN_PROGRESS (5.1 done) |
 | 6 | AI Calling Centre phases 3–5 and compliance | NOT_STARTED |
 | 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |
 

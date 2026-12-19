@@ -50,7 +50,7 @@ the open decisions in §4 are settled. §5 covers configurability and the qualit
 | D2 | Refresh tokens are stored in plain text (`refresh_tokens.token`); a DB leak exposes live sessions | Phase 2 |
 | D3 | Suspension, deactivation and password reset do not cut off an access token already issued | Phase 1 (session check per request) |
 | D4 | Temporary passwords sent by email | Phase 2 |
-| D5 | Welcome email can be lost on restart | Phase 5 (outbox); Phase 2 moves invitations onto the outbox first |
+| D5 | Welcome email can be lost on restart | Fixed in Phase 5.1: all email goes through the notification outbox |
 | D6 | `application.yaml` has a fallback `JWT_SECRET`; a missing env var in prod would silently use a public key | Phase 1.1 (fail start-up outside h2/local) |
 | D7 | No rate limiting or lockout on `/auth/login` | Phase 2 |
 | R1 | The voice job worker and webhooks read across all tenants in one schema; with schema per tenant they need a tenant to run in | Phase 1.5 |

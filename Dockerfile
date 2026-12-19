@@ -12,6 +12,7 @@ COPY mvnw pom.xml ./
 COPY .mvn .mvn
 COPY common/pom.xml common/
 COPY auth/pom.xml auth/
+COPY notification/pom.xml notification/
 COPY platform/pom.xml platform/
 COPY tenant/pom.xml tenant/
 COPY app/pom.xml app/
@@ -19,6 +20,7 @@ RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline -DskipTests || true
 
 COPY common/src common/src
 COPY auth/src auth/src
+COPY notification/src notification/src
 COPY platform/src platform/src
 COPY tenant/src tenant/src
 COPY app/src app/src

@@ -18,6 +18,7 @@
 	<modules>
 		<module>common</module>
 		<module>auth</module>
+		<module>notification</module>
 		<module>platform</module>
 		<module>tenant</module>
 		<module>app</module>
@@ -63,6 +64,7 @@
 			<!-- Internal modules -->
 			<dependency><groupId>com.fms</groupId><artifactId>common</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>auth</artifactId><version>${project.version}</version></dependency>
+			<dependency><groupId>com.fms</groupId><artifactId>notification</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>platform</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>tenant</artifactId><version>${project.version}</version></dependency>
 			<!-- Architecture rules in tests -->

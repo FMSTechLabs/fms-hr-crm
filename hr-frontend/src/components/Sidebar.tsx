@@ -16,6 +16,7 @@ const PLATFORM_LINKS: (NavItem & { roles?: string[] })[] = [
   { to: '/platform/audit',         label: 'Audit Logs',    section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
   { to: '/platform/support',       label: 'Support',       section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
   { to: '/platform/requests',      label: 'Customer requests', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
+  { to: '/platform/emails',        label: 'Email delivery', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
 ]
 
 /** Tenant screens, each shown only with the permission its page needs. */

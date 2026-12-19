@@ -1,4 +1,4 @@
-package com.fms.hr_crm.auth.notification;
+package com.fms.hr_crm.notification.email;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

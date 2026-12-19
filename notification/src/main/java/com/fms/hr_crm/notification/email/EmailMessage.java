@@ -1,4 +1,4 @@
-package com.fms.hr_crm.auth.notification;
+package com.fms.hr_crm.notification.email;
 
 import com.fms.hr_crm.common.event.EmailAttachment;
 
