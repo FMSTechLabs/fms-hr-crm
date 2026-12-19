@@ -38,6 +38,7 @@ public class PublicSecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/public/register").permitAll()
                 .anyRequest().denyAll())
             .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class);
+        com.fms.hr_crm.common.security.SecurityHeaders.apply(http);
         return http.build();
     }
 

@@ -15,6 +15,14 @@ spring:
       prod: postgres
   application:
     name: hr-crm
+  # Graceful shutdown: on a deploy or restart, stop taking requests, let running ones and scheduled jobs finish.
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
+  task:
+    scheduling:
+      shutdown:
+        await-termination: true
+        await-termination-period: 20s
   servlet:
     multipart:
       # lead imports are capped at 2 MB in the service; documents get their own limit from the plan
@@ -48,6 +56,7 @@ spring:
 
 server:
   port: ${PORT:8080}
+  shutdown: graceful
   # Behind Render's proxy: take the client address from X-Forwarded-For (only trusted from private-network proxies)
   forward-headers-strategy: native
 
@@ -67,6 +76,9 @@ auth:
     force-password-change: true
 
 app:
+  # Scrapers read /actuator/prometheus with "Authorization: Bearer <METRICS_TOKEN>"; unset means no access.
+  metrics:
+    token: ${METRICS_TOKEN:}
   cors:
     allowed-origins: http://localhost:5173,http://localhost:3000
   mail:
@@ -178,10 +190,20 @@ management:
   health:
     mail:
       enabled: ${app.mail.enabled}
+  endpoint:
+    health:
+      probes:
+        enabled: true                 # /actuator/health/liveness and /actuator/health/readiness
+      group:
+        readiness:
+          include: readinessState,db  # not ready while the database is unreachable
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus   # metrics and prometheus need METRICS_TOKEN (FallbackSecurityConfig)
+  metrics:
+    tags:
+      application: hr-crm
 
 logging:
   level:

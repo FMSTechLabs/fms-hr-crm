@@ -57,8 +57,12 @@ public class LeadInsightWorker {
         }
     }
 
+    /** On shutdown, lets running scores finish for a few seconds; queued ones stay QUEUED and can be asked again. */
     @PreDestroy
-    void shutdown() {
-        pool.shutdownNow();
+    void shutdown() throws InterruptedException {
+        pool.shutdown();
+        if (!pool.awaitTermination(10, TimeUnit.SECONDS)) {
+            pool.shutdownNow();
+        }
     }
 }

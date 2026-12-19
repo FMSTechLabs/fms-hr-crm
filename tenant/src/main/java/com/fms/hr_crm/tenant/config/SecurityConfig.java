@@ -49,6 +49,7 @@ public class SecurityConfig {
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
             // suspended or expired subscriptions are read-only
             .addFilterAfter(new SubscriptionWriteFilter(subscriptionAccessApi, objectMapper), JwtAuthFilter.class);
+        com.fms.hr_crm.common.security.SecurityHeaders.apply(http);
         return http.build();
     }
 

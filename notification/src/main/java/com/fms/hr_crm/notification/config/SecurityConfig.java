@@ -30,6 +30,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class);
+        com.fms.hr_crm.common.security.SecurityHeaders.apply(http);
         return http.build();
     }
 
