@@ -32,9 +32,10 @@ class PaymentServiceTest {
     private final SubscriptionLifecycle lifecycle = mock(SubscriptionLifecycle.class);
     private final TenantStatusService tenantStatus = mock(TenantStatusService.class);
     private final BillingNotices notices = mock(BillingNotices.class);
+    private final io.micrometer.core.instrument.simple.SimpleMeterRegistry meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
     private final PaymentService service = new PaymentService(repository, invoices, tenants,
             new PaymentGateways(List.of(new ManualUpiPaymentGateway())), lifecycle, tenantStatus,
-            mock(InvoicePdfRenderer.class), notices, mock(ApplicationEventPublisher.class), CLOCK);
+            mock(InvoicePdfRenderer.class), notices, mock(ApplicationEventPublisher.class), CLOCK, meters);
 
     private final UUID tenantId = UUID.randomUUID();
     private final Invoice invoice = BillingFixtures.invoice(tenantId, InvoicePurpose.NEW_SUBSCRIPTION);
@@ -106,6 +107,7 @@ class PaymentServiceTest {
         verify(lifecycle, times(1)).paid(invoice, "staff");
         verify(tenantStatus).activate(tenantId, "staff");
         verify(notices, times(1)).paymentConfirmed(eq(invoice), any());
+        org.assertj.core.api.Assertions.assertThat(meters.counter("hrcrm.payments", "event", "confirmed").count()).isEqualTo(1.0);
     }
 
     @Test

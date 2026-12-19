@@ -51,6 +51,7 @@ public class CallOutcomeService {
     private final com.fms.hr_crm.tenant.ai.LeadInsightService insights;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final io.micrometer.core.instrument.MeterRegistry meters;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void process(VoiceCall call) {
@@ -68,6 +69,8 @@ public class CallOutcomeService {
         once(call, COUNTED, () -> {
             lead.setAiCallCount(lead.getAiCallCount() + 1);
             lead.setAiLastCallAt(call.getEndedAt() != null ? call.getEndedAt() : clock.instant());
+            meters.counter(com.fms.hr_crm.common.observability.MetricNames.VOICE_CALLS, "status", call.getStatus().name(),
+                    "outcome", outcome.classification() == null ? "UNKNOWN" : outcome.classification()).increment();
             return null;
         });
         if (outcome.interest() && !outcome.classification().equals(lead.getInterestLevel())) {

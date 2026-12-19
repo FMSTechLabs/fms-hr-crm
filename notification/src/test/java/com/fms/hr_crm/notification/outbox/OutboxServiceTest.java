@@ -28,8 +28,9 @@ class OutboxServiceTest {
     private final OutboxEmailRepository repository = mock(OutboxEmailRepository.class);
     private final OutboxProperties properties = new OutboxProperties(true, Duration.ofSeconds(5), 20,
             List.of(Duration.ofMinutes(1), Duration.ofMinutes(5)), Duration.ofMinutes(10));
+    private final io.micrometer.core.instrument.simple.SimpleMeterRegistry meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
     private final OutboxService service = new OutboxService(repository, properties,
-            new OutboxClock(Clock.fixed(NOW.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault())));
+            new OutboxClock(Clock.fixed(NOW.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault())), meters);
 
     @BeforeEach
     void setUp() {
@@ -86,6 +87,7 @@ class OutboxServiceTest {
         assertThat(email.getTextBody()).isNull();
         assertThat(email.getHtmlBody()).isNull();
         assertThat(email.getAttachments()).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(meters.counter("hrcrm.emails", "result", "sent").count()).isEqualTo(1.0);
     }
 
     @Test
@@ -102,6 +104,8 @@ class OutboxServiceTest {
         assertThat(email.getStatus()).isEqualTo(OutboxStatus.DEAD);
         assertThat(email.getLastError()).hasSize(OutboxService.MAX_ERROR_LENGTH);
         assertThat(OutboxService.shorten(null)).isEqualTo("Unknown error");
+        org.assertj.core.api.Assertions.assertThat(meters.counter("hrcrm.emails", "result", "dead").count()).isEqualTo(1.0);
+        org.assertj.core.api.Assertions.assertThat(meters.counter("hrcrm.emails", "result", "retry").count()).isGreaterThanOrEqualTo(1.0);
     }
 
     @Test

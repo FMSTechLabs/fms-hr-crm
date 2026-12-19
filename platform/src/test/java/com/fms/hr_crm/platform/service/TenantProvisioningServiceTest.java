@@ -39,8 +39,9 @@ class TenantProvisioningServiceTest {
     private final TenantProvisioningStepRepository stepRecords = mock(TenantProvisioningStepRepository.class);
     private final TenantProvisioningSteps steps = mock(TenantProvisioningSteps.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    private final io.micrometer.core.instrument.simple.SimpleMeterRegistry meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
     private final TenantProvisioningService service = new TenantProvisioningService(tenants, helper, mapper, runs,
-            stepRecords, steps, publisher, mock(PlatformTransactionManager.class));
+            stepRecords, steps, publisher, mock(PlatformTransactionManager.class), meters);
 
     private final Tenant tenant = new Tenant();
     private final TenantProvisioningRun run = new TenantProvisioningRun();
@@ -92,6 +93,7 @@ class TenantProvisioningServiceTest {
         assertThat(recorded).extracting(TenantProvisioningStepRecord::getStep).containsExactly(ProvisioningStep.values());
         assertThat(run.getAttempts()).isEqualTo(1);
         assertThat(result.steps()).allMatch(s -> s.completed());
+        org.assertj.core.api.Assertions.assertThat(meters.counter("hrcrm.tenants.provisioning", "result", "success", "step", "none").count()).isEqualTo(1.0);
     }
 
     @Test
@@ -117,6 +119,7 @@ class TenantProvisioningServiceTest {
         assertThat(run.getLastError()).isEqualTo("IllegalStateException: Email already registered");
         assertThat(result.failedStep()).isEqualTo("CREATE_ADMIN_LOGIN");
         verify(steps, never()).execute(eq(ProvisioningStep.CREATE_ADMIN_PROFILE), any(), any());
+        org.assertj.core.api.Assertions.assertThat(meters.find("hrcrm.tenants.provisioning").tag("result", "failed").counter().count()).isEqualTo(1.0);
     }
 
     @Test

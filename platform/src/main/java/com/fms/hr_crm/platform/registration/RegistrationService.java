@@ -52,17 +52,20 @@ public class RegistrationService {
     private final UserAccountApi userAccountApi;
     private final SubscriptionLifecycle subscriptions;
     private final ApplicationEventPublisher publisher;
+    private final io.micrometer.core.instrument.MeterRegistry meters;
 
     /** Registers a new agency and provisions it. */
     public RegistrationResponse register(RegistrationRequest request) {
         if (request.website() != null && !request.website().isBlank()) {
             log.warn("Sign-up with the honeypot filled in ignored ({})", request);
+            meters.counter(com.fms.hr_crm.common.observability.MetricNames.SIGN_UPS, "result", "spam").increment();
             return new RegistrationResponse(READY, request.companyName().trim(), request.email(),
                     planCatalogue.find(request.plan()).map(Plan::getTrialDays).orElse(14));
         }
         var earlier = provisioningService.findByRegistrationKey(request.registrationKey());
         if (earlier.isPresent()) {
             log.info("Sign-up {} submitted again", request.registrationKey());
+            meters.counter(com.fms.hr_crm.common.observability.MetricNames.SIGN_UPS, "result", "repeat").increment();
             return response(earlier.get());
         }
 
@@ -103,6 +106,7 @@ public class RegistrationService {
                             + "' is already registered. Sign in, or choose a different name."));
         }
         log.info("Agency '{}' signed up for {} (tenant {})", companyName, plan.getCode(), tenant.getId());
+        meters.counter(com.fms.hr_crm.common.observability.MetricNames.SIGN_UPS, "result", "created").increment();
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), SELF_SIGN_UP, AuditAction.TENANT_CREATED,
                 "Tenant '" + companyName + "' registered online (plan=" + plan.getCode() + ")"));
 

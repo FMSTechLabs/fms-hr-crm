@@ -39,6 +39,7 @@ public class PaymentService {
     private final BillingNotices notices;
     private final ApplicationEventPublisher publisher;
     private final BillingClock clock;
+    private final io.micrometer.core.instrument.MeterRegistry meters;
 
     /** The customer reports paying this invoice. A transaction id can be reported once, ever. */
     @Transactional
@@ -76,6 +77,7 @@ public class PaymentService {
             throw new IllegalStateException("This transaction id has already been submitted");
         }
         log.info("Payment for {} reported by {} (tenant {}), waiting for verification", invoice.getNumber(), actor, tenantId);
+        meters.counter(com.fms.hr_crm.common.observability.MetricNames.PAYMENTS, "event", "reported").increment();
         audit(tenantId, actor, AuditAction.PAYMENT_SUBMITTED, "Payment " + masked(normalised) + " for "
                 + invoice.getNumber() + " reported");
         return payment;
@@ -104,6 +106,7 @@ public class PaymentService {
             tenantStatusService.activate(tenant.getId(), actor);
         }
         log.info("Payment for {} confirmed by {}", invoice.getNumber(), actor);
+        meters.counter(com.fms.hr_crm.common.observability.MetricNames.PAYMENTS, "event", "confirmed").increment();
         audit(invoice.getTenantId(), actor, AuditAction.PAYMENT_CONFIRMED, "Payment " + masked(payment.getReference())
                 + " for " + invoice.getNumber() + " confirmed");
         notices.paymentConfirmed(invoice, pdfRenderer.render(invoice));
@@ -124,6 +127,7 @@ public class PaymentService {
         payment.setVerifiedAt(clock.now());
         var invoice = invoiceRepository.findById(payment.getInvoiceId()).orElseThrow();
         log.info("Payment for {} rejected by {}", invoice.getNumber(), actor);
+        meters.counter(com.fms.hr_crm.common.observability.MetricNames.PAYMENTS, "event", "rejected").increment();
         audit(payment.getTenantId(), actor, AuditAction.PAYMENT_REJECTED, "Payment " + masked(payment.getReference())
                 + " for " + invoice.getNumber() + " rejected: " + reason);
         notices.paymentRejected(invoice, payment.getReference(), reason.trim());
@@ -150,6 +154,7 @@ public class PaymentService {
         invoice.setStatus(InvoiceStatus.REFUNDED);
         invoiceRepository.save(invoice);
         log.info("Payment for {} refunded by {}", invoice.getNumber(), actor);
+        meters.counter(com.fms.hr_crm.common.observability.MetricNames.PAYMENTS, "event", "refunded").increment();
         audit(payment.getTenantId(), actor, AuditAction.PAYMENT_REFUNDED, "Payment for " + invoice.getNumber()
                 + " refunded: " + reason);
         return repository.save(payment);

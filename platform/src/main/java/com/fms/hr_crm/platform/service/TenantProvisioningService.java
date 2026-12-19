@@ -53,11 +53,14 @@ public class TenantProvisioningService {
     private final TenantProvisioningSteps steps;
     private final ApplicationEventPublisher publisher;
     private final TransactionTemplate newTransaction;
+    private final io.micrometer.core.instrument.MeterRegistry meters;
 
     public TenantProvisioningService(TenantRepository tenantRepository, TenantHelper tenantHelper,
                                      TenantMapper tenantMapper, TenantProvisioningRunRepository runRepository,
                                      TenantProvisioningStepRepository stepRepository, TenantProvisioningSteps steps,
-                                     ApplicationEventPublisher publisher, PlatformTransactionManager transactionManager) {
+                                     ApplicationEventPublisher publisher, PlatformTransactionManager transactionManager,
+                                     io.micrometer.core.instrument.MeterRegistry meters) {
+        this.meters = meters;
         this.tenantRepository = tenantRepository;
         this.tenantHelper = tenantHelper;
         this.tenantMapper = tenantMapper;
@@ -125,6 +128,7 @@ public class TenantProvisioningService {
             }
         }
         log.info("Tenant {} provisioned", tenantId);
+        meters.counter(com.fms.hr_crm.common.observability.MetricNames.PROVISIONING, "result", "success", "step", "none").increment();
         return status(tenantId);
     }
 
@@ -223,6 +227,7 @@ public class TenantProvisioningService {
 
     private void recordFailure(UUID tenantId, ProvisioningStep step, RuntimeException e) {
         log.error("Provisioning of tenant {} failed at {}: {}", tenantId, step, e.toString());
+        meters.counter(com.fms.hr_crm.common.observability.MetricNames.PROVISIONING, "result", "failed", "step", step.name()).increment();
         newTransaction.executeWithoutResult(status -> {
             var run = findRun(tenantId);
             run.setStatus(ProvisioningRunStatus.FAILED);

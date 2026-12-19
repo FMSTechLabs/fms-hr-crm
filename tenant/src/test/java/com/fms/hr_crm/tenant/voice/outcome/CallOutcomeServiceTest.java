@@ -37,9 +37,10 @@ class CallOutcomeServiceTest {
     private final TenantNotifier notifier = mock(TenantNotifier.class);
     private final com.fms.hr_crm.tenant.voice.compliance.ComplianceService compliance = mock(com.fms.hr_crm.tenant.voice.compliance.ComplianceService.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-19T10:00:00Z"), ZoneOffset.UTC);
+    private final io.micrometer.core.instrument.simple.SimpleMeterRegistry meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
     private final CallOutcomeService service = new CallOutcomeService(leads, tasks, actions, notifier, compliance,
             mock(com.fms.hr_crm.tenant.voice.campaign.CampaignProgress.class),
-            mock(com.fms.hr_crm.tenant.ai.LeadInsightService.class), new ObjectMapper(), clock);
+            mock(com.fms.hr_crm.tenant.ai.LeadInsightService.class), new ObjectMapper(), clock, meters);
 
     private final UUID tenant = UUID.randomUUID();
     private final UUID agent = UUID.randomUUID();
@@ -82,6 +83,8 @@ class CallOutcomeServiceTest {
         assertThat(task.getValue().getDescription()).contains("tomorrow 18:00");
         verify(notifier, times(1)).notify(eq(tenant), eq(agent), eq("AI_CALL_RESULT"),
                 eq("AI call with Priya Sharma: Callback requested"), eq("Busy, call tomorrow"), contains(call.getId().toString()));
+        org.assertj.core.api.Assertions.assertThat(meters.find("hrcrm.voice.calls.finished").counters()).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(meters.find("hrcrm.voice.calls.finished").counter().count()).isEqualTo(1.0);
     }
 
     @Test

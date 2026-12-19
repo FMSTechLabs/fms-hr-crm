@@ -27,6 +27,7 @@ public class OutboxService {
     private final OutboxEmailRepository repository;
     private final OutboxProperties properties;
     private final OutboxClock clock;
+    private final io.micrometer.core.instrument.MeterRegistry meters;
 
     /** Stores an email in the caller's transaction (or a new one when there is none). */
     @Transactional
@@ -46,6 +47,7 @@ public class OutboxService {
         email.setNextAttemptAt(email.getCreatedAt());
         var saved = repository.save(email);
         log.info("Email to {} queued: {}", saved.getRecipient(), saved.getSubject());
+        count("queued");
         return saved;
     }
 
@@ -87,6 +89,7 @@ public class OutboxService {
             email.setHtmlBody(null);
             email.getAttachments().clear();
             log.info("Email {} to {} sent after {} attempt(s)", id, email.getRecipient(), email.getAttempts());
+            count("sent");
         });
     }
 
@@ -100,11 +103,13 @@ public class OutboxService {
                 email.setStatus(OutboxStatus.DEAD);
                 log.error("Email {} to {} gave up after {} attempts: {}", id, email.getRecipient(),
                         email.getAttempts(), email.getLastError());
+                count("dead");
             } else {
                 email.setStatus(OutboxStatus.PENDING);
                 email.setNextAttemptAt(clock.now().plus(delays.get(email.getAttempts() - 1)));
                 log.warn("Email {} to {} failed (attempt {}), next try at {}: {}", id, email.getRecipient(),
                         email.getAttempts(), email.getNextAttemptAt(), email.getLastError());
+                count("retry");
             }
         });
     }
@@ -156,5 +161,9 @@ public class OutboxService {
             return "Unknown error";
         }
         return error.length() <= MAX_ERROR_LENGTH ? error : error.substring(0, MAX_ERROR_LENGTH);
+    }
+
+    private void count(String result) {
+        meters.counter(com.fms.hr_crm.common.observability.MetricNames.EMAILS, "result", result).increment();
     }
 }

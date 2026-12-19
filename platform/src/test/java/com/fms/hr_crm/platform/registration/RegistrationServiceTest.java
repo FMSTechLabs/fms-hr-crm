@@ -41,8 +41,9 @@ class RegistrationServiceTest {
     private final UserAccountApi accounts = mock(UserAccountApi.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private final PlanCatalogue plans = TestPlans.catalogue(TestPlans.starter(), TestPlans.enterprise());
+    private final io.micrometer.core.instrument.simple.SimpleMeterRegistry meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
     private final RegistrationService service = new RegistrationService(provisioning, tenants, plans, accounts,
-            mock(SubscriptionLifecycle.class), publisher);
+            mock(SubscriptionLifecycle.class), publisher, meters);
 
     private final Tenant tenant = new Tenant();
     private final TenantProvisioningRun run = new TenantProvisioningRun();
@@ -100,6 +101,7 @@ class RegistrationServiceTest {
         assertThat(fresh.getTermsAcceptedAt()).isNotNull();
         assertThat(fresh.getCountry()).isEqualTo("India");
         verify(publisher).publishEvent(any(PlatformAuditEvent.class));
+        org.assertj.core.api.Assertions.assertThat(meters.counter("hrcrm.signups", "result", "created").count()).isEqualTo(1.0);
     }
 
     @Test
@@ -128,6 +130,7 @@ class RegistrationServiceTest {
         var response = service.register(request("STARTER", "http://spam.example"));
         assertThat(response.status()).isEqualTo("READY");
         verifyNoInteractions(provisioning);
+        org.assertj.core.api.Assertions.assertThat(meters.counter("hrcrm.signups", "result", "spam").count()).isEqualTo(1.0);
     }
 
     @Test
