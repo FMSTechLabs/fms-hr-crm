@@ -52,7 +52,7 @@ class InAppNotificationIntegrationTest {
                 .get("id").asText();
 
         mockMvc.perform(patch("/api/tenant/admin/leads/" + lead + "/assign").header("Authorization", admin)
-                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("agentId", meera.profileId()))))
+                        .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("agentId", meera.userId()))))
                 .andExpect(status().isOk());
 
         var page = json(mockMvc.perform(get("/api/notifications").header("Authorization", meera.bearer()))
@@ -81,18 +81,18 @@ class InAppNotificationIntegrationTest {
                 .andExpect(jsonPath("$.unread").value(0));
     }
 
-    private record Person(String bearer, String profileId) {}
+    private record Person(String bearer, String userId) {}
 
     private Person person(String name) throws Exception {
         var email = name + "-" + suffix + "@notify.local";
-        var profile = json(mockMvc.perform(post("/api/tenant/admin/users").header("Authorization", admin)
+        mockMvc.perform(post("/api/tenant/admin/users").header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(Map.of("firstName", name, "lastName", "T", "email", email, "role", "AGENT"))))
-                .andExpect(status().isCreated())).get("id").asText();
+                .andExpect(status().isCreated());
         inbox.accept(email, PASSWORD);
         var login = json(mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content(body(Map.of("username", email, "password", PASSWORD)))).andExpect(status().isOk()));
-        return new Person("Bearer " + login.get("accessToken").asText(), profile);
+        return new Person("Bearer " + login.get("accessToken").asText(), login.get("user").get("id").asText());
     }
 
     private String body(Object value) throws Exception {

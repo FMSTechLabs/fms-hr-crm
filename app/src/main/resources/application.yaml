@@ -15,6 +15,11 @@ spring:
       prod: postgres
   application:
     name: hr-crm
+  servlet:
+    multipart:
+      # lead imports are capped at 2 MB in the service; documents get their own limit from the plan
+      max-file-size: 10MB
+      max-request-size: 11MB
   jpa:
     hibernate:
       ddl-auto: none

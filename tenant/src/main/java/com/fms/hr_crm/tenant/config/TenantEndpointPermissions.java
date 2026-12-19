@@ -35,6 +35,11 @@ final class TenantEndpointPermissions {
         auth.requestMatchers(ADMIN + "/roles", ADMIN + "/roles/**", ADMIN + "/permissions").hasAuthority(ROLES_MANAGE.name());
         auth.requestMatchers(GET, ADMIN + "/teams").hasAnyAuthority(TEAMS_MANAGE.name(), USERS_VIEW.name());
         auth.requestMatchers(ADMIN + "/teams", ADMIN + "/teams/**").hasAuthority(TEAMS_MANAGE.name());
+        auth.requestMatchers(POST, ADMIN + "/leads/import").hasAuthority(LEADS_CREATE.name());
+        auth.requestMatchers(GET, ADMIN + "/leads/export").hasAuthority(REPORTS_EXPORT.name());
+        auth.requestMatchers(POST, ADMIN + "/leads/bulk-assign").hasAuthority(LEADS_ASSIGN.name());
+        auth.requestMatchers(GET, ADMIN + "/leads/duplicates").hasAuthority(LEADS_VIEW.name());
+        auth.requestMatchers(POST, ADMIN + "/leads/*/merge").hasAuthority(LEADS_DELETE.name());
         auth.requestMatchers(PATCH, ADMIN + "/leads/*/assign").hasAuthority(LEADS_ASSIGN.name());
         auth.requestMatchers(DELETE, ADMIN + "/leads/*").hasAuthority(LEADS_DELETE.name());
         auth.requestMatchers(GET, ADMIN + "/leads").hasAuthority(LEADS_VIEW.name());

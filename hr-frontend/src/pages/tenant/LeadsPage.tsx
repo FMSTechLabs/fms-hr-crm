@@ -4,6 +4,10 @@ import { useAuth } from '../../context/AuthContext'
 import LeadCallPanel from '../../components/voice/LeadCallPanel'
 import { getLeads, createLead, updateLead, assignLead, getUsers, type LeadResponse, type LeadStatus, type UserResponse } from '../../api/tenantApi'
 import { managesTenant } from '../../auth/roles'
+import { Link } from 'react-router-dom'
+import LeadImportPanel from '../../components/leads/LeadImportPanel'
+import { apiError } from '../../api/accountApi'
+import { bulkAssignLeads, exportLeads } from '../../api/leadToolsApi'
 
 const STATUS_COLOR: Record<LeadStatus, string> = {
   NEW:         '#64748b',
@@ -23,6 +27,9 @@ export default function TenantLeadsPage() {
   const { can } = useAccess()
   const canWrite = can('LEADS_CREATE') || can('LEADS_UPDATE')
   const isAdmin  = managesTenant(role)
+  const canAssign = can('LEADS_ASSIGN')
+  const canImport = can('LEADS_CREATE')
+  const canExport = can('REPORTS_EXPORT')
 
   const [leads,     setLeads]     = useState<LeadResponse[]>([])
   const [users,     setUsers]     = useState<UserResponse[]>([])
@@ -34,6 +41,9 @@ export default function TenantLeadsPage() {
   const [filterStatus, setFilterStatus] = useState<LeadStatus | ''>('')
   const [search,    setSearch]    = useState('')
   const [callLead,  setCallLead]  = useState<LeadResponse | null>(null)
+  const [showImport, setShowImport] = useState(false)
+  const [selected,  setSelected]  = useState<Set<string>>(new Set())
+  const [bulkAgent, setBulkAgent] = useState('')
   const [form,      setForm]      = useState({ firstName: '', lastName: '', email: '', phone: '', source: '', status: 'NEW' as LeadStatus, notes: '' })
 
   const load = () => {
@@ -45,7 +55,30 @@ export default function TenantLeadsPage() {
   }
 
   useEffect(load, [])
-  useEffect(() => { if (isAdmin) getUsers().then(setUsers).catch(() => {}) }, [])
+  useEffect(() => { if (isAdmin || canAssign) getUsers().then(setUsers).catch(() => {}) }, [])
+  const colleagues = users.filter((u) => u.authUserId && u.role !== 'VIEWER' && u.status !== 'DEACTIVATED')
+
+  const flash = (message: string) => { setSuccess(message); setTimeout(() => setSuccess(''), 4000) }
+
+  const toggle = (id: string) => setSelected((prev) => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id); else next.add(id)
+    return next
+  })
+
+  const handleBulkAssign = async () => {
+    if (!bulkAgent || selected.size === 0) return
+    try {
+      const n = await bulkAssignLeads([...selected], bulkAgent)
+      flash(`${n} lead${n === 1 ? '' : 's'} assigned.`)
+      setSelected(new Set())
+      load()
+    } catch (e) {
+      setError(apiError(e, 'Could not assign the leads.'))
+    }
+  }
+
+  const handleExport = () => exportLeads().catch((e) => setError(apiError(e, 'Could not export leads.')))
 
   // Leads store the agent's auth user id (the userId in their login token)
   const agentName = (id: string) => {
@@ -105,15 +138,38 @@ export default function TenantLeadsPage() {
     <div style={s.page}>
       <div style={s.header}>
         <h2 style={s.heading}>Leads</h2>
-        {canWrite && (
-          <button style={s.primaryBtn} onClick={() => { setShowForm(!showForm); setEditing(null); resetForm() }}>
-            {showForm ? 'Cancel' : '+ New Lead'}
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <Link to="/tenant/leads/duplicates" style={{ ...s.actionBtn, padding: '8px 12px', textDecoration: 'none' }}>Duplicates</Link>
+          {canExport && <button style={{ ...s.actionBtn, padding: '8px 12px' }} onClick={handleExport}>Export CSV</button>}
+          {canImport && <button style={{ ...s.actionBtn, padding: '8px 12px' }} onClick={() => setShowImport(!showImport)}>Import CSV</button>}
+          {canWrite && (
+            <button style={s.primaryBtn} onClick={() => { setShowForm(!showForm); setEditing(null); resetForm() }}>
+              {showForm ? 'Cancel' : '+ New Lead'}
+            </button>
+          )}
+        </div>
       </div>
 
       {success && <div style={s.successBanner}>{success}</div>}
       {error   && <div style={s.errorBanner}>{error}</div>}
+
+      {showImport && (
+        <LeadImportPanel colleagues={canAssign ? colleagues.filter((u) => u.authUserId !== user?.id) : []}
+                         onImported={(n) => { flash(`${n} lead${n === 1 ? '' : 's'} imported.`); load() }}
+                         onClose={() => setShowImport(false)} />
+      )}
+
+      {canAssign && selected.size > 0 && (
+        <div style={s.bulkBar}>
+          <span>{selected.size} selected</span>
+          <select style={{ ...s.input, width: 220 }} value={bulkAgent} onChange={(e) => setBulkAgent(e.target.value)}>
+            <option value="">Assign to…</option>
+            {colleagues.map((u) => <option key={u.id} value={u.authUserId}>{u.authUserId === user?.id ? 'You' : `${u.firstName} ${u.lastName}`}</option>)}
+          </select>
+          <button style={s.primaryBtn} disabled={!bulkAgent} onClick={handleBulkAssign}>Assign</button>
+          <button style={s.actionBtn} onClick={() => setSelected(new Set())}>Clear</button>
+        </div>
+      )}
 
       {showForm && (
         <form style={s.form} onSubmit={handleSubmit}>
@@ -163,11 +219,22 @@ export default function TenantLeadsPage() {
       ) : (
         <table style={s.table}>
           <thead>
-            <tr>{['Name', 'Contact', 'Source', 'Status', 'Agent', 'Created', ...(canWrite ? [''] : [])].map((h) => <th key={h} style={s.th}>{h}</th>)}</tr>
+            <tr>{canAssign && (
+              <th style={{ ...s.th, width: 32 }}>
+                <input type="checkbox" aria-label="Select all shown leads"
+                       checked={displayed.length > 0 && displayed.every((l) => selected.has(l.id))}
+                       onChange={(e) => setSelected(e.target.checked ? new Set(displayed.map((l) => l.id)) : new Set())} />
+              </th>
+            )}{['Name', 'Contact', 'Source', 'Status', 'Agent', 'Created', ...(canWrite ? [''] : [])].map((h) => <th key={h} style={s.th}>{h}</th>)}</tr>
           </thead>
           <tbody>
             {displayed.map((l) => (
               <tr key={l.id}>
+                {canAssign && (
+                  <td style={s.td}>
+                    <input type="checkbox" aria-label={`Select ${l.firstName}`} checked={selected.has(l.id)} onChange={() => toggle(l.id)} />
+                  </td>
+                )}
                 <td style={s.td}>
                   <div style={{ fontWeight: 600 }}>{l.firstName} {l.lastName}</div>
                 </td>
@@ -180,11 +247,11 @@ export default function TenantLeadsPage() {
                   <span style={{ color: STATUS_COLOR[l.status], fontWeight: 600, fontSize: 12 }}>● {l.status}</span>
                 </td>
                 <td style={s.td}>
-                  {isAdmin ? (
+                  {canAssign ? (
                     <select style={{ ...s.actionBtn, padding: '4px 6px' }} value={l.assignedAgentId ?? ''}
                       onChange={(e) => handleAssign(l.id, e.target.value)}>
                       <option value="">Unassigned</option>
-                      {users.filter((u) => u.authUserId && u.role !== 'VIEWER').map((u) => (
+                      {colleagues.map((u) => (
                         <option key={u.id} value={u.authUserId}>{u.authUserId === user?.id ? 'You' : `${u.firstName} ${u.lastName}`}</option>
                       ))}
                     </select>
@@ -237,4 +304,5 @@ const s: Record<string, React.CSSProperties> = {
   errorBanner:  { background: '#fef2f2', border: '1px solid #fca5a5', color: '#b91c1c', padding: '12px 16px', borderRadius: 8, marginBottom: 14, fontSize: 13 },
   empty:        { background: '#fff', borderRadius: 10, padding: '48px', textAlign: 'center', color: '#64748b', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' },
   msg:          { textAlign: 'center', color: '#64748b', padding: 40 },
+  bulkBar:      { display: 'flex', gap: 10, alignItems: 'center', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 13 },
 }

@@ -46,7 +46,38 @@ class LeadServiceTest {
         return lead;
     }
     private final com.fms.hr_crm.tenant.notify.TenantNotifier notifier = org.mockito.Mockito.mock(com.fms.hr_crm.tenant.notify.TenantNotifier.class);
-    private final LeadService leadService = new LeadService(leadRepository, recordAccess, notifier);
+    private final com.fms.hr_crm.tenant.leads.LeadAssignees assignees = mock(com.fms.hr_crm.tenant.leads.LeadAssignees.class);
+    private final LeadService leadService = new LeadService(leadRepository, recordAccess, notifier, assignees);
+
+    @Test
+    void bulkAssignMovesOnlyVisibleLeadsAndNotifiesOnce() {
+        var agent = user(DataScope.OWN, null);
+        var target = UUID.randomUUID();
+        var mine = lead(agent.getUserId());
+        var alreadyTheirs = lead(target);
+        var someoneElses = lead(UUID.randomUUID());
+
+        int changed = leadService.bulkAssign(agent,
+                List.of(mine.getId(), alreadyTheirs.getId(), someoneElses.getId(), UUID.randomUUID()), target);
+
+        assertThat(changed).isEqualTo(1);
+        assertThat(mine.getAssignedAgentId()).isEqualTo(target);
+        assertThat(someoneElses.getAssignedAgentId()).isNotEqualTo(target);
+        verify(assignees).requireActive(tenant, target);
+        verify(notifier).notify(tenant, target, "LEAD_ASSIGNED", "A lead was assigned to you",
+                "Open your leads to follow them up.", "/tenant/leads");
+    }
+
+    @Test
+    void bulkAssignNeedsSomeLeadsAndSaysNothingWhenNoneMove() {
+        var admin = user(DataScope.ALL, null);
+        assertThatThrownBy(() -> leadService.bulkAssign(admin, List.of(), UUID.randomUUID()))
+                .isInstanceOf(IllegalArgumentException.class);
+        var target = UUID.randomUUID();
+        var theirs = lead(target);
+        assertThat(leadService.bulkAssign(admin, List.of(theirs.getId()), target)).isZero();
+        verifyNoInteractions(notifier);
+    }
 
     @Test
     void createLeadWithoutStatusDefaultsToNew() {

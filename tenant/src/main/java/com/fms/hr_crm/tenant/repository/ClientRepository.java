@@ -12,4 +12,5 @@ public interface ClientRepository extends JpaRepository<Client, UUID> {
     Optional<Client> findByIdAndTenantId(UUID id, UUID tenantId);
     List<Client> findAllByTenantIdAndAssignedAgentId(UUID tenantId, UUID agentId);
     long countByTenantId(UUID tenantId);
+    List<Client> findAllByTenantIdAndLeadId(UUID tenantId, UUID leadId);
 }

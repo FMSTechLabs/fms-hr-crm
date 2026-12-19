@@ -24,19 +24,22 @@ public class TenantNotifier {
     private final TenantDirectoryApi directory;
     private final ApplicationEventPublisher publisher;
 
-    /** Returns whether a notification was published. */
-    public boolean notify(UUID tenantId, UUID tenantUserId, String category, String title, String body, String link) {
-        if (tenantUserId == null) {
+    /**
+     * Notifies the colleague with this sign-in id (the value CRM records store as assignee). Returns whether a
+     * notification was published.
+     */
+    public boolean notify(UUID tenantId, UUID authUserId, String category, String title, String body, String link) {
+        if (authUserId == null) {
             return false;
         }
-        var user = users.findByIdAndTenantId(tenantUserId, tenantId).orElse(null);
+        var user = users.findByAuthUserIdAndTenantId(authUserId, tenantId).orElse(null);
         if (user == null || user.getAuthUserId() == null || user.getStatus() != UserStatus.ACTIVE) {
-            log.debug("No notification for tenant user {}: no active sign-in", tenantUserId);
+            log.debug("No notification for user {}: no active profile", authUserId);
             return false;
         }
         publisher.publishEvent(new UserNotificationEvent(user.getAuthUserId(), tenantId, category, title, body, link,
                 user.getEmail(), brand(tenantId)));
-        log.debug("{} notification for tenant user {}", category, tenantUserId);
+        log.debug("{} notification for user {}", category, authUserId);
         return true;
     }
 

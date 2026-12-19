@@ -25,6 +25,7 @@ public class LeadService {
     private final LeadRepository leadRepository;
     private final RecordAccess recordAccess;
     private final com.fms.hr_crm.tenant.notify.TenantNotifier notifier;
+    private final com.fms.hr_crm.tenant.leads.LeadAssignees assignees;
 
     /** The leads the user may see: all, their team's or their own (record-level rule). */
     public List<LeadResponse> listVisibleLeads(TenantUser user) {
@@ -96,6 +97,34 @@ public class LeadService {
                     "The lead " + name + " is now assigned to you.", "/tenant/leads");
         }
         return LeadResponse.from(saved);
+    }
+
+    /**
+     * Gives many leads to one colleague at once; leads the person cannot see are left out. The colleague gets one
+     * notification. Returns how many leads changed hands.
+     */
+    @Transactional
+    public int bulkAssign(TenantUser user, java.util.Collection<UUID> leadIds, UUID agentId) {
+        if (leadIds == null || leadIds.isEmpty() || leadIds.size() > 1000) {
+            throw new IllegalArgumentException("Choose between 1 and 1000 leads");
+        }
+        assignees.requireActive(user.getTenantId(), agentId);
+        int changed = 0;
+        for (var id : new java.util.LinkedHashSet<>(leadIds)) {
+            var lead = leadRepository.findByIdAndTenantId(id, user.getTenantId()).orElse(null);
+            if (lead == null || !recordAccess.canSee(user, lead.getAssignedAgentId()) || agentId.equals(lead.getAssignedAgentId())) {
+                continue;
+            }
+            lead.setAssignedAgentId(agentId);
+            changed++;
+        }
+        if (changed > 0) {
+            notifier.notify(user.getTenantId(), agentId, "LEAD_ASSIGNED",
+                    changed == 1 ? "A lead was assigned to you" : changed + " leads were assigned to you",
+                    "Open your leads to follow them up.", "/tenant/leads");
+        }
+        log.info("{} leads assigned to {} in tenant {}", changed, agentId, user.getTenantId());
+        return changed;
     }
 
     @Transactional

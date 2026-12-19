@@ -10,6 +10,7 @@ import VerifyEmailPage from './pages/VerifyEmailPage'
 import VerifyEmailBanner from './components/VerifyEmailBanner'
 import ReadOnlyBanner from './components/ReadOnlyBanner'
 import NotificationsPage from './pages/NotificationsPage'
+import LeadDuplicatesPage from './pages/tenant/LeadDuplicatesPage'
 
 // Platform pages
 import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
@@ -130,6 +131,7 @@ function AppRoutes() {
           {/* ── Tenant CRM ────────────────────────────────────────── */}
           <Route path="/tenant/dashboard"    element={<TenantDashboardPage />} />
           <Route path="/tenant/leads"        element={<TenantLeadsPage />} />
+          <Route path="/tenant/leads/duplicates" element={<LeadDuplicatesPage />} />
           <Route path="/tenant/clients"      element={<TenantClientsPage />} />
           <Route path="/tenant/properties"   element={<TenantPropertiesPage />} />
           <Route path="/tenant/appointments" element={<TenantAppointmentsPage />} />

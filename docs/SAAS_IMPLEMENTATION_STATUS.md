@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 5, steps 5.1–5.2). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 5, steps 5.1–5.3). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -114,6 +114,8 @@ Last updated: 2026-12-19 (Phase 5, steps 5.1–5.2). Full run: see the step 2.1 
 | 5.1 | Email delivery status for platform support (`/api/platform/notifications/emails`, SUPPORT_ACTIONS): list by status, counts, send a dead email again; Email delivery screen | TESTED | `EmailOutboxIntegrationTest`; screen checked by build |
 | 5.2 | In-app notifications: `UserNotificationEvent` from any module, inbox per person and organisation (`/api/notifications`, own security chain, any signed-in person; another person's notification is not found), unread count, mark read / all read; bell link with unread count | TESTED | `InboxAndPreferencesTest`, `InAppNotificationIntegrationTest` |
 | 5.2 | Notification preferences per person and category (in-app / email, with defaults; account emails always sent); emails from Thymeleaf templates (HTML and text, values escaped) carrying the agency's name; first producer: lead assigned to an agent (`TenantNotifier`) | TESTED | `InboxAndPreferencesTest`, `TenantNotifierTest`, `InAppNotificationIntegrationTest`; Notifications page checked in the browser |
+| 5.3 | Lead CSV import: columns by header name, check first (preview), duplicates skipped or added, assign to a colleague (needs LEADS_ASSIGN), 2 MB / 5,000 rows, per-row problems; CSV export of the leads a person may see (REPORTS_EXPORT, formula-safe cells) | TESTED | `CsvTest`, `LeadImportServiceTest`, `LeadExportServiceTest`, `LeadToolsIntegrationTest` |
+| 5.3 | Bulk assign (only visible leads, active colleagues, one notification); duplicate detection by email or phone (last 10 digits) and merge (fills gaps, keeps notes, moves notes, tasks, clients and AI calls; LEADS_DELETE; audited) | TESTED | `LeadServiceTest`, `LeadDuplicateServiceTest`, `LeadAssigneesTest`, `LeadToolsIntegrationTest`; screens checked in the browser |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases
@@ -123,7 +125,7 @@ Last updated: 2026-12-19 (Phase 5, steps 5.1–5.2). Full run: see the step 2.1 
 | 2 | Verification, password reset, lockout, sessions, roles and permissions (2.2–2.7) | NOT_STARTED |
 | 3 | Public registration, onboarding, customer account area | NOT_STARTED |
 | 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | DONE (4.1–4.6) |
-| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | IN_PROGRESS (5.1–5.2 done) |
+| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | IN_PROGRESS (5.1–5.3 done) |
 | 6 | AI Calling Centre phases 3–5 and compliance | NOT_STARTED |
 | 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |
 

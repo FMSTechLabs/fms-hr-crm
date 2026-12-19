@@ -31,7 +31,7 @@ class TenantNotifierTest {
     private TenantUser user(UUID authId, UserStatus status) {
         var u = TenantUser.builder().id(UUID.randomUUID()).tenantId(tenant).authUserId(authId).email("a@x.local")
                 .status(status).build();
-        when(users.findByIdAndTenantId(u.getId(), tenant)).thenReturn(Optional.of(u));
+        if (authId != null) when(users.findByAuthUserIdAndTenantId(authId, tenant)).thenReturn(Optional.of(u));
         return u;
     }
 
@@ -40,7 +40,7 @@ class TenantNotifierTest {
         var auth = UUID.randomUUID();
         var u = user(auth, UserStatus.ACTIVE);
         when(directory.getTenantStatus(tenant)).thenReturn(new TenantStatusResponse(tenant, "ACTIVE", "Acme"));
-        assertThat(notifier.notify(tenant, u.getId(), "LEAD_ASSIGNED", "t", "b", "/tenant/leads")).isTrue();
+        assertThat(notifier.notify(tenant, auth, "LEAD_ASSIGNED", "t", "b", "/tenant/leads")).isTrue();
         verify(publisher).publishEvent(argThat((Object e) -> e instanceof UserNotificationEvent n
                 && n.userId().equals(auth) && "Acme".equals(n.brandName()) && n.email().equals("a@x.local")));
     }
@@ -48,10 +48,8 @@ class TenantNotifierTest {
     @Test
     void nobodyWithoutAnActiveSignInIsNotified() {
         var invited = user(UUID.randomUUID(), UserStatus.INVITED);
-        var noLogin = user(null, UserStatus.ACTIVE);
-        assertThat(notifier.notify(tenant, invited.getId(), "X", "t", null, null)).isFalse();
-        assertThat(notifier.notify(tenant, noLogin.getId(), "X", "t", null, null)).isFalse();
-        assertThat(notifier.notify(tenant, null, "X", "t", null, null)).isFalse();
+        assertThat(notifier.notify(tenant, invited.getAuthUserId(), "X", "t", null, null)).isFalse();
+                assertThat(notifier.notify(tenant, null, "X", "t", null, null)).isFalse();
         assertThat(notifier.notify(tenant, UUID.randomUUID(), "X", "t", null, null)).isFalse();
         verify(publisher, never()).publishEvent(any(Object.class));
     }
@@ -60,6 +58,6 @@ class TenantNotifierTest {
     void aMissingAgencyNameStillNotifies() {
         var u = user(UUID.randomUUID(), UserStatus.ACTIVE);
         when(directory.getTenantStatus(tenant)).thenThrow(new IllegalStateException("down"));
-        assertThat(notifier.notify(tenant, u.getId(), "X", "t", null, null)).isTrue();
+        assertThat(notifier.notify(tenant, u.getAuthUserId(), "X", "t", null, null)).isTrue();
     }
 }

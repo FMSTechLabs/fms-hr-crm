@@ -85,7 +85,7 @@ export const getUsage = () => api.get<UsageMeter[]>(`${T}/usage`).then(r => r.da
 export const cancelSubscription = () => api.post<SubscriptionView>(`${T}/cancel`).then(r => r.data)
 export const resumeSubscription = () => api.post<SubscriptionView>(`${T}/resume`).then(r => r.data)
 
-/** Downloads a PDF the API returns, under its invoice number. */
+/** Saves a file the API returns (an invoice PDF, a CSV export) under the given name. */
 export async function downloadPdf(url: string, fileName: string) {
   const { data } = await api.get(url, { responseType: 'blob' })
   const href = URL.createObjectURL(data as Blob)

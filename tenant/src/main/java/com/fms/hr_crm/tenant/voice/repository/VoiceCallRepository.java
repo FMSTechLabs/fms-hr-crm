@@ -28,6 +28,8 @@ public interface VoiceCallRepository extends JpaRepository<VoiceCall, UUID>, Jpa
 
     List<VoiceCall> findTop20ByTenantIdAndLeadIdOrderByCreatedAtDesc(UUID tenantId, UUID leadId);
 
+    List<VoiceCall> findAllByTenantIdAndLeadId(UUID tenantId, UUID leadId);
+
     /** AI calls queued since this moment (usage metering). */
     long countByTenantIdAndQueuedAtGreaterThanEqual(UUID tenantId, Instant since);
 
