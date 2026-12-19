@@ -43,10 +43,10 @@ class TenantBillingServiceTest {
 
     @Test
     void usageIsMeasuredAgainstThePlan() {
-        org.mockito.Mockito.when(usage.usage(tenant)).thenReturn(new com.fms.hr_crm.common.api.tenant.TenantUsage(1, 1, 0, 0, 0, 0));
+        org.mockito.Mockito.when(usage.usage(tenant)).thenReturn(new com.fms.hr_crm.common.api.tenant.TenantUsage(1, 1, 0, 0, 0, 0, 0));
         org.mockito.Mockito.when(access.access(tenant)).thenReturn(new com.fms.hr_crm.common.api.platform.SubscriptionAccess(
                 "ACTIVE", "STARTER", true, null, java.util.Set.of(), com.fms.hr_crm.common.api.platform.PlanLimits.unlimited()));
-        org.assertj.core.api.Assertions.assertThat(service.usage(user("FINANCE_USER"))).hasSize(6);
+        org.assertj.core.api.Assertions.assertThat(service.usage(user("FINANCE_USER"))).hasSize(7);
     }
 
     @Test

@@ -38,7 +38,7 @@ class UsageMeteringServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(usageApi.usage(tenantId)).thenReturn(new TenantUsage(4, 2, 1, 1, 61, 3));
+        when(usageApi.usage(tenantId)).thenReturn(new TenantUsage(4, 2, 1, 1, 61, 3, 0));
         when(accessApi.access(any())).thenReturn(new SubscriptionAccess("ACTIVE", "STARTER", true, null, Set.of(),
                 PlanLimits.unlimited()));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));

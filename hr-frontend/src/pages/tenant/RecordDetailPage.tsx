@@ -5,6 +5,7 @@ import { getClient, getLead, getProperty, getUsers, type RecordType, type UserRe
 import { useAccess } from '../../auth/AccessContext'
 import { useAuth } from '../../context/AuthContext'
 import ActivityPanel from '../../components/records/ActivityPanel'
+import DocumentsPanel from '../../components/records/DocumentsPanel'
 
 const BACK: Record<RecordType, { to: string; label: string }> = {
   LEAD: { to: '/tenant/leads', label: 'Leads' },
@@ -85,6 +86,7 @@ export default function RecordDetailPage({ type }: { type: RecordType }) {
             </dl>
             {shown.links.map(l => <Link key={l.to} to={l.to} style={{ fontSize: 13, color: '#3b82f6' }}>{l.label}</Link>)}
           </section>
+          <DocumentsPanel type={type} id={id} />
           <ActivityPanel type={type} id={id} />
         </div>
       )}

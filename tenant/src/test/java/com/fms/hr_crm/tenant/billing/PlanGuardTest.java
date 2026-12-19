@@ -27,7 +27,7 @@ class PlanGuardTest {
     }
 
     private void using(long users, long teams, long aiSeconds, long aiCalls) {
-        when(usage.usage(tenant)).thenReturn(new TenantUsage(users, 0, 0, teams, aiSeconds, aiCalls));
+        when(usage.usage(tenant)).thenReturn(new TenantUsage(users, 0, 0, teams, aiSeconds, aiCalls, 0));
     }
 
     private static PlanLimits limits(Integer users, Integer teams, Integer aiMinutes, Integer aiCalls) {
@@ -71,11 +71,26 @@ class PlanGuardTest {
 
     @Test
     void metersWarnFromEightyPercent() {
-        var meters = UsageMeter.all(new TenantUsage(4, 4, 0, 1, 0, 0), limits(5, null, 0, null));
+        var meters = UsageMeter.all(new TenantUsage(4, 4, 0, 1, 0, 0, 0), limits(5, null, 0, null));
         assertThat(meters.get(0).percent()).isEqualTo(80);
         assertThat(meters.get(0).warning()).isTrue();
         assertThat(meters.get(3).limit()).isNull();
         assertThat(meters.get(3).warning()).isFalse();
         assertThat(meters.get(4).percent()).isZero();
+    }
+
+    @Test
+    void storageCountsTowardThePlansLimit() {
+        plan(Set.of(), new PlanLimits(null, null, null, null, 1L, null, null));
+        when(usage.usage(tenant)).thenReturn(new TenantUsage(0, 0, 0, 0, 0, 0, 1024L * 1024L - 10));
+        guard.assertCanStore(tenant, 10);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> guard.assertCanStore(tenant, 11))
+                .isInstanceOf(PlanLimitException.class).hasMessageContaining("MB of document storage");
+        plan(Set.of(), PlanLimits.unlimited());
+        guard.assertCanStore(tenant, Long.MAX_VALUE / 2);
+        var meters = UsageMeter.all(new TenantUsage(0, 0, 0, 0, 0, 0, 3L * 1024 * 1024), new PlanLimits(null, null, null, null, 2L, null, null));
+        org.assertj.core.api.Assertions.assertThat(meters.get(6).key()).isEqualTo("STORAGE_MB");
+        org.assertj.core.api.Assertions.assertThat(meters.get(6).used()).isEqualTo(3);
+        org.assertj.core.api.Assertions.assertThat(meters.get(6).warning()).isTrue();
     }
 }

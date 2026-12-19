@@ -25,6 +25,8 @@ public record UsageMeter(String key, String label, long used, Integer limit, Int
         meters.add(of("TEAMS", "Teams", usage.teams(), limits.maxTeams()));
         meters.add(of("AI_MINUTES", "AI calling minutes this month", usage.aiMinutesThisMonth(), limits.aiMinutesPerMonth()));
         meters.add(of("AI_CALLS", "AI calls this month", usage.aiCallsThisMonth(), limits.aiCallsPerMonth()));
+        var storageLimit = limits.storageLimitMb() == null ? null : (int) Math.min(Integer.MAX_VALUE, limits.storageLimitMb());
+        meters.add(of("STORAGE_MB", "Document storage (MB)", usage.storageMb(), storageLimit));
         return meters;
     }
 }

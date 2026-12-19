@@ -87,6 +87,12 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "A required value is missing or not valid");
     }
 
+    @ExceptionHandler(com.fms.hr_crm.tenant.documents.storage.StorageException.class)
+    public ResponseEntity<Map<String, Object>> handleStorage(Exception ex) {
+        log.error("File storage failed: {}", ex.getMessage());
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "File storage is not available right now. Please try again.");
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException ex) {
         return error(HttpStatus.BAD_REQUEST, "Malformed request body");

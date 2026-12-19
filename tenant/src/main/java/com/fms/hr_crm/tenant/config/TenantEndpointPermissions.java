@@ -89,6 +89,9 @@ final class TenantEndpointPermissions {
                 billing + "/resume").hasAuthority(BILLING_MANAGE.name());
         auth.requestMatchers(billing + "/**").denyAll();
 
+        // Documents: the permission depends on the record type, checked in DocumentService
+        auth.requestMatchers("/api/tenant/documents", "/api/tenant/documents/**").authenticated();
+
         // AI Calling Centre
         auth.requestMatchers(GET, "/api/tenant/voice/calls", "/api/tenant/voice/calls/**").hasAuthority(AI_CALLS_VIEW.name());
         auth.requestMatchers("/api/tenant/voice/calls", "/api/tenant/voice/calls/**").hasAuthority(AI_CALLS_CREATE.name());

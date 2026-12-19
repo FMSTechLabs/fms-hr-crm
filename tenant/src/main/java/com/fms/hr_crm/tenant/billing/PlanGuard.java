@@ -65,6 +65,18 @@ public class PlanGuard {
         }
     }
 
+    /** Throws when storing {@code extraBytes} more would pass the plan's storage limit. */
+    public void assertCanStore(UUID tenantId, long extraBytes) {
+        var limitMb = subscriptions.access(tenantId).limits().storageLimitMb();
+        if (limitMb == null) {
+            return;
+        }
+        var used = usage.usage(tenantId);
+        if (used.storageBytes() + extraBytes > limitMb * 1024L * 1024L) {
+            throw limitReached(tenantId, "MB of document storage", used.storageMb(), limitMb);
+        }
+    }
+
     private PlanLimitException limitReached(UUID tenantId, String what, long current, long limit) {
         log.info("Plan limit reached for tenant {}: {} {} of {}", tenantId, current, what, limit);
         return new PlanLimitException("Your plan allows " + limit + " " + what + " and you have used " + current

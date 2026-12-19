@@ -12,7 +12,8 @@
 - **Rule:** plain settings (database URL, frontend and webhook URLs, SMTP host, sender, flags) are
   committed in `app/src/main/resources/application-<env>.yaml`. Only secrets are environment
   variables: `DB_PASS`, `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
-  `BOOTSTRAP_ADMIN_PASSWORD`, `VOICE_SANDBOX_WEBHOOK_SECRET` and provider keys `VOICE_<NAME>_API_KEY`.
+  `BOOTSTRAP_ADMIN_PASSWORD`, `VOICE_SANDBOX_WEBHOOK_SECRET`, provider keys `VOICE_<NAME>_API_KEY`
+  and `SUPABASE_SERVICE_KEY` (only when `app.storage.provider: supabase`).
 - Backend env files (secrets only) live in the repo root and are **git-ignored**. Copy the matching
   `.env.<env>.example` and fill it in. On a server set the same variables in the host's environment.
 - `local`, `preprod` and `prod` all pull in the `postgres` profile (`application-postgres.yaml`
@@ -93,3 +94,20 @@ Plain SMTP, so any provider works:
 
 `app.mail.from` must be an address or domain verified with the provider. With `app.mail.enabled: false`
 (the local default) the service only logs `Would have sent to … : <subject>`.
+
+## Document storage
+
+Files attached to leads, clients and properties go through `DocumentStorage` (`tenant/documents/storage`).
+
+| Setting | Where | Notes |
+|---|---|---|
+| `app.storage.provider` | `application-<env>.yaml` | `local` (default, files under `app.storage.local.root`, for development) or `supabase` |
+| `app.storage.supabase.url` | `application-<env>.yaml` | `https://<project-ref>.supabase.co` |
+| `app.storage.supabase.bucket` | `application-<env>.yaml` | a **private** bucket, one per environment (e.g. `hrcrm-documents-preprod`) |
+| `SUPABASE_SERVICE_KEY` | env only | service-role key; used only by the backend, never logged or sent to the browser |
+| `app.storage.max-file-size`, `app.storage.link-ttl` | `application.yaml` | 10MB and 5m by default |
+
+Keys are `<tenant id>/<record type>/<record id>/<document id>-<file name>`. Downloads use signed links
+that expire after `link-ttl`; the local provider streams through the app instead. Allowed types are
+checked by extension and by the file's first bytes. Stored bytes count toward the plan's
+`storageLimitMb`. The app refuses to start with `provider: supabase` if the URL, bucket or key is missing.

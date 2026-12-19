@@ -25,5 +25,6 @@
     <include file="db/changelog/tenant/changes/016-create-custom-roles.xml"/>
     <include file="db/changelog/tenant/changes/017-create-notification-settings.xml"/>
     <include file="db/changelog/tenant/changes/018-reminders.xml"/>
+    <include file="db/changelog/tenant/changes/019-documents.xml"/>
 
 </databaseChangeLog>

@@ -27,6 +27,7 @@ public class TenantUsageService {
     private final TeamRepository teams;
     private final VoiceCallRepository calls;
     private final Clock clock;
+    private final com.fms.hr_crm.tenant.documents.DocumentRepository documents;
 
     @Transactional(readOnly = true)
     public TenantUsage usage(UUID tenantId) {
@@ -37,7 +38,8 @@ public class TenantUsageService {
                 users.countByTenantIdAndRoleInAndStatusNot(tenantId, LicenseGuard.VIEWER_SEATS, UserStatus.DELETED),
                 teams.countByTenantId(tenantId),
                 calls.sumDurationSecSince(tenantId, since),
-                calls.countByTenantIdAndQueuedAtGreaterThanEqual(tenantId, since));
+                calls.countByTenantIdAndQueuedAtGreaterThanEqual(tenantId, since),
+                documents.sumSizeBytes(tenantId));
         log.debug("Usage of tenant {}: {}", tenantId, usage);
         return usage;
     }

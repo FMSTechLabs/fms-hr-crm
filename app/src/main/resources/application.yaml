@@ -83,6 +83,19 @@ app:
       batch-size: 20           # most emails sent in one pass
       retry-delays: 1m,5m,30m,2h,6h   # waits after each failed attempt; then the email is kept as dead
       stuck-after: 10m         # an email left "sending" this long (app stopped mid-send) is queued again
+  # Document storage (Phase 5.7). "local" keeps files on this server (development); "supabase" uses a private
+  # bucket. Per environment set provider, supabase.url and supabase.bucket in application-<profile>.yaml; the
+  # service key comes only from the SUPABASE_SERVICE_KEY environment variable.
+  storage:
+    provider: local
+    max-file-size: 10MB
+    link-ttl: 5m
+    local:
+      root: ./data/documents
+    supabase:
+      # url: https://<project-ref>.supabase.co   (set per environment; left out here so the client gets a placeholder)
+      # bucket: hrcrm-documents-<environment>
+      service-key: ${SUPABASE_SERVICE_KEY:}
   # Appointment and task reminders (Phase 5.5); times are in each agency's time zone (company settings)
   reminders:
     enabled: true

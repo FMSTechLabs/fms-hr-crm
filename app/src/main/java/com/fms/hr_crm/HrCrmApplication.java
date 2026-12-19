@@ -18,7 +18,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 @EnableJpaRepositories(basePackages = "com.fms.hr_crm", nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
 @EnableJpaAuditing
 // Feign is only for outside APIs (Bolna); modules talk to each other through the interfaces in common.api
-@EnableFeignClients(basePackages = "com.fms.hr_crm.tenant.voice.provider")
+@EnableFeignClients(basePackages = {"com.fms.hr_crm.tenant.voice.provider", "com.fms.hr_crm.tenant.documents.storage"})
 public class HrCrmApplication {
 
     public static void main(String[] args) {

@@ -23,8 +23,9 @@ class TenantUsageServiceTest {
         var users = mock(TenantUserRepository.class);
         var teams = mock(TeamRepository.class);
         var calls = mock(VoiceCallRepository.class);
+        var documents = mock(com.fms.hr_crm.tenant.documents.DocumentRepository.class);
         var service = new TenantUsageService(users, teams, calls,
-                Clock.fixed(Instant.parse("2027-03-10T12:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2027-03-10T12:00:00Z"), ZoneOffset.UTC), documents);
         var tenant = UUID.randomUUID();
         var since = Instant.parse("2027-03-01T00:00:00Z");
         when(users.countByTenantIdAndStatusNot(tenant, UserStatus.DELETED)).thenReturn(6L);
@@ -32,7 +33,9 @@ class TenantUsageServiceTest {
         when(teams.countByTenantId(tenant)).thenReturn(2L);
         when(calls.sumDurationSecSince(tenant, since)).thenReturn(125L);
         when(calls.countByTenantIdAndQueuedAtGreaterThanEqual(tenant, since)).thenReturn(4L);
+        when(documents.sumSizeBytes(tenant)).thenReturn(1024L * 1024L + 1);
         var usage = service.usage(tenant);
+        assertThat(usage.storageMb()).isEqualTo(2);
         assertThat(service.monthStart()).isEqualTo(since);
         assertThat(usage.users()).isEqualTo(6);
         assertThat(usage.recruiters()).isEqualTo(3);
