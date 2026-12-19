@@ -41,7 +41,7 @@
 	</scm>
 	<properties>
 		<java.version>17</java.version>
-		<spring-cloud.version>2025.0.0</spring-cloud.version>
+		<spring-cloud.version>2026.0.0</spring-cloud.version>
 		<jjwt.version>0.12.6</jjwt.version>
 		<!-- invoice PDFs; not in the Spring Boot BOM -->
 		<openpdf.version>2.0.3</openpdf.version>
