@@ -16,14 +16,14 @@ app:
     # Web app and API share one origin (single container), so no cross-origin calls are needed; kept for tools.
     allowed-origins: https://hr-crm.onrender.com
   mail:
-    enabled: false          # switch to true once MAIL_USERNAME and MAIL_PASSWORD are set
-    from: no-reply@CHANGE-ME.example.com
+    enabled: true          # switch to true once MAIL_USERNAME and MAIL_PASSWORD are set
+    from: fmstechlabs@gmail.com
     from-name: HR CRM
-    login-url: https://hr-crm.onrender.com   # the Render service URL (web app and API)
+    login-url: https://fms-hr-crm.onrender.com   # the Render service URL (web app and API)
   seed:
     demo-users: false       # only the bootstrap admin is created on an empty database
   bootstrap:
-    admin-email:            # CHANGE ME: first platform admin (used only on an empty database)
+    admin-email: fmstechlabs@gmail.com
 
 springdoc:                  # no public API documentation in prod
   api-docs:
