@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 5, steps 5.1–5.5). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 5, steps 5.1–5.6). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -120,6 +120,8 @@ Last updated: 2026-12-19 (Phase 5, steps 5.1–5.5). Full run: see the step 2.1 
 | 5.4 | Notes respect record visibility (`RecordVisibility`: the type's view permission plus own/team/all scope; others get 404), adding or deleting needs the type's change permission, delete by author or LEADS_DELETE; client and property detail by id checks scope too. Detail pages with notes and activity for leads, clients and properties | TESTED | `RecordVisibilityTest`, `NoteServiceTest`, `ActivityTimelineIntegrationTest`, `TenantIsolationIntegrationTest`; checked in the browser |
 | 5.5 | Reminders (`ReminderScheduler`, `app.reminders`): appointments starting within the lead time go to their agent, open tasks due today or overdue go to the assignee from the configured hour; times in the agency's time zone (company settings, UTC fallback); each sent once (`reminder_sent_at`, tenant changelog 018), a new task due date earns a new one; the agency's email switches (account notification settings) now apply to every CRM notification | TESTED | `ReminderServiceTest`, `ReminderSchedulerTest`, `TenantNotifierTest`, `RemindersIntegrationTest` |
 | 5.5 | Appointment calendar (month view, list/calendar toggle); task filters by due date and assignee | DONE | Checked in the browser |
+| 5.6 | Reports (`/api/tenant/admin/reports`, REPORTS_VIEW): lead pipeline, lead sources with conversion, deals and commission per agent, agent activity; limited to the person's own/team/all records; periods of whole days, up to a year | TESTED | `ReportServiceTest`, `ReportsIntegrationTest` |
+| 5.6 | Report downloads as CSV (formula-safe) and Excel .xlsx (REPORTS_EXPORT); the .xlsx is written without a new dependency (`export/XlsxWriter`); Reports page | TESTED | `XlsxWriterTest`, `CsvTest`, `ReportsIntegrationTest`; checked in the browser |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases
@@ -129,7 +131,7 @@ Last updated: 2026-12-19 (Phase 5, steps 5.1–5.5). Full run: see the step 2.1 
 | 2 | Verification, password reset, lockout, sessions, roles and permissions (2.2–2.7) | NOT_STARTED |
 | 3 | Public registration, onboarding, customer account area | NOT_STARTED |
 | 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | DONE (4.1–4.6) |
-| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | IN_PROGRESS (5.1–5.5 done) |
+| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | IN_PROGRESS (5.1–5.6 done) |
 | 6 | AI Calling Centre phases 3–5 and compliance | NOT_STARTED |
 | 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |
 

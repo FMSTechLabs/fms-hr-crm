@@ -48,6 +48,8 @@ final class TenantEndpointPermissions {
         auth.requestMatchers(GET, ADMIN + "/appointments").hasAuthority(APPOINTMENTS_VIEW.name());
         auth.requestMatchers(GET, ADMIN + "/deals").hasAuthority(DEALS_VIEW.name());
         auth.requestMatchers(GET, ADMIN + "/tasks").hasAuthority(TASKS_VIEW.name());
+        auth.requestMatchers(GET, ADMIN + "/reports/*/export").hasAuthority(REPORTS_EXPORT.name());
+        auth.requestMatchers(GET, ADMIN + "/reports", ADMIN + "/reports/*").hasAuthority(REPORTS_VIEW.name());
         auth.requestMatchers(GET, ADMIN + "/settings", ADMIN + "/settings/**").hasAuthority(COMPANY_SETTINGS_VIEW.name());
         auth.requestMatchers(ADMIN + "/settings", ADMIN + "/settings/**").hasAuthority(COMPANY_SETTINGS_MANAGE.name());
         auth.requestMatchers(ADMIN + "/**").denyAll();     // anything new here must be given a permission above

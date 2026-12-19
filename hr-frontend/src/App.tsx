@@ -12,6 +12,7 @@ import ReadOnlyBanner from './components/ReadOnlyBanner'
 import NotificationsPage from './pages/NotificationsPage'
 import LeadDuplicatesPage from './pages/tenant/LeadDuplicatesPage'
 import RecordDetailPage from './pages/tenant/RecordDetailPage'
+import ReportsPage from './pages/tenant/ReportsPage'
 
 // Platform pages
 import PlatformDashboardPage from './pages/platform/PlatformDashboardPage'
@@ -135,6 +136,7 @@ function AppRoutes() {
           <Route path="/tenant/leads/duplicates" element={<LeadDuplicatesPage />} />
           <Route path="/tenant/leads/:id"    element={<RecordDetailPage type="LEAD" />} />
           <Route path="/tenant/clients/:id"  element={<RecordDetailPage type="CLIENT" />} />
+          <Route path="/tenant/reports"      element={<ReportsPage />} />
           <Route path="/tenant/properties/:id" element={<RecordDetailPage type="PROPERTY" />} />
           <Route path="/tenant/clients"      element={<TenantClientsPage />} />
           <Route path="/tenant/properties"   element={<TenantPropertiesPage />} />
