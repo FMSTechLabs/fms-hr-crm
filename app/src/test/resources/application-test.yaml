@@ -14,6 +14,9 @@ voice:
   calling:
     worker-enabled: false   # tests run the job worker by hand
     lead-cooldown-seconds: 0
+  compliance:
+    default-window-start: "00:00"   # tests run at any hour; the calling-hours rules have their own tests
+    default-window-end: "00:00"
 
 # Test-only credential values resolved by EnvironmentCredentialResolver
 VOICE_TEST_API_KEY: test-api-key-value-should-never-be-returned

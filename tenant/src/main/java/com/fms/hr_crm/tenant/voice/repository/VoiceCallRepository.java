@@ -40,4 +40,6 @@ public interface VoiceCallRepository extends JpaRepository<VoiceCall, UUID>, Jpa
             "select coalesce(sum(c.durationSec), 0) from VoiceCall c where c.tenantId = :tenantId and c.queuedAt >= :since")
     long sumDurationSecSince(@org.springframework.data.repository.query.Param("tenantId") UUID tenantId,
                              @org.springframework.data.repository.query.Param("since") Instant since);
+
+    List<VoiceCall> findAllByTenantIdAndEndedAtBeforeAndRecordingUrlIsNotNull(UUID tenantId, Instant cutoff);
 }

@@ -94,7 +94,7 @@ export default function CallDetailsPage() {
           )}
           <h3 style={s.cardTitle}>Recording</h3>
           {playable ? <audio controls src={detail.recordingUrl} style={{ width: '100%' }} />
-            : <p style={s.body}>{detail.recordingUrl ? 'Sandbox calls have no real audio.' : 'No recording yet.'}</p>}
+            : <p style={s.body}>{!detail.transcriptAllowed ? 'Not available for your role.' : detail.recordingUrl ? 'Sandbox calls have no real audio.' : 'No recording yet.'}</p>}
           <h3 style={s.cardTitle}>Timeline</h3>
           <ul style={s.timeline}>
             {detail.events.map((e, i) => (
@@ -109,7 +109,8 @@ export default function CallDetailsPage() {
 
         <section style={s.card}>
           <h3 style={s.cardTitle}>Transcript</h3>
-          {detail.transcript.length === 0 ? <p style={s.body}>{active ? 'Available after the call ends.' : 'No transcript.'}</p> : (
+          {!detail.transcriptAllowed ? <p style={s.body}>Your role does not include transcripts and recordings.</p>
+            : detail.transcript.length === 0 ? <p style={s.body}>{active ? 'Available after the call ends.' : 'No transcript.'}</p> : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {detail.transcript.map((t, i) => (
                 <div key={i} style={t.speaker === 'AGENT' ? s.agentLine : s.customerLine}>

@@ -81,6 +81,7 @@ public class VoiceCallService {
     private final Clock clock;
     private final RecordAccess recordAccess;
     private final com.fms.hr_crm.tenant.billing.PlanGuard planGuard;
+    private final com.fms.hr_crm.tenant.voice.compliance.ComplianceService compliance;
 
     /** Queues an AI call to a lead. The same Idempotency-Key always returns the same call. */
     @Transactional
@@ -112,6 +113,9 @@ public class VoiceCallService {
 
         var phone = phoneNormalizer.toE164(lead.getPhone())
                 .orElseThrow(() -> new IllegalArgumentException("This lead has no valid phone number to call"));
+        compliance.blockReason(tenantId, phone, clock.instant()).ifPresent(reason -> {
+            throw new VoiceCallConflictException(reason);
+        });
         if (callRepository.existsByTenantIdAndLeadIdAndStatusIn(tenantId, lead.getId(), VoiceCallStatus.ACTIVE)) {
             throw new VoiceCallConflictException("An AI call to this lead is already in progress");
         }
@@ -178,9 +182,12 @@ public class VoiceCallService {
         var call = findAccessible(user, callId);
         var events = eventRepository.findAllByCallIdOrderByOccurredAtAscCreatedAtAsc(call.getId()).stream()
                 .map(VoiceCallEventResponse::from).toList();
-        var transcript = transcriptRepository.findByCallId(call.getId()).map(t -> readTranscript(t.getSegmentsJson())).orElse(List.of());
-        return new VoiceCallDetailResponse(toResponse(call), call.getBillableSec(), call.getRecordingUrl(), call.getSummary(),
-                call.getErrorDetail(), call.getLanguage(), events, transcript, readAnalysis(call.getAnalysisJson()));
+        boolean mayHear = user.can(com.fms.hr_crm.common.security.Permission.AI_TRANSCRIPTS_VIEW);
+        var transcript = !mayHear ? List.<TranscriptSegment>of()
+                : transcriptRepository.findByCallId(call.getId()).map(t -> readTranscript(t.getSegmentsJson())).orElse(List.of());
+        return new VoiceCallDetailResponse(toResponse(call), call.getBillableSec(), mayHear ? call.getRecordingUrl() : null,
+                call.getSummary(), call.getErrorDetail(), call.getLanguage(), events, transcript,
+                readAnalysis(call.getAnalysisJson()), mayHear);
     }
 
     private java.util.Map<String, String> readAnalysis(String json) {

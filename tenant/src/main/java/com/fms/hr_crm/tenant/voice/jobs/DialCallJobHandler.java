@@ -41,6 +41,8 @@ public class DialCallJobHandler implements VoiceJobHandler {
     private final LeadRepository leadRepository;
     private final SandboxWebhookPlanner sandboxPlanner;
     private final VoiceCallingProperties properties;
+    private final com.fms.hr_crm.tenant.voice.compliance.ComplianceService compliance;
+    private final java.time.Clock clock;
 
     @Override
     public VoiceJobType type() {
@@ -56,6 +58,11 @@ public class DialCallJobHandler implements VoiceJobHandler {
         var config = configRepository.findByIdAndTenantId(call.getProviderConfigId(), call.getTenantId()).orElse(null);
         if (config == null || !config.isEnabled()) {
             stateService.finish(call.getId(), VoiceCallStatus.FAILED, "PROVIDER_DISABLED", "The provider configuration was removed or disabled");
+            return JobOutcome.done();
+        }
+        var blocked = compliance.blockReason(call.getTenantId(), call.getPhoneE164(), clock.instant());
+        if (blocked.isPresent()) {
+            stateService.finish(call.getId(), VoiceCallStatus.CANCELLED, "COMPLIANCE", blocked.get());
             return JobOutcome.done();
         }
         var adapter = registry.getForCalling(call.getProviderType()); // CALLING_BLOCKED → onGiveUp marks the call failed

@@ -15,5 +15,7 @@ public record VoiceCallDetailResponse(
         List<VoiceCallEventResponse> events,
         List<TranscriptSegment> transcript,
         /** The provider's analysis (classification, budget, location, ...); empty when there is none. */
-        java.util.Map<String, String> analysis
+        java.util.Map<String, String> analysis,
+        /** False when the person may see the call but not its transcript and recording (AI_TRANSCRIPTS_VIEW). */
+        boolean transcriptAllowed
 ) {}

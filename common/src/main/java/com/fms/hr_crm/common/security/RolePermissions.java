@@ -20,7 +20,7 @@ public final class RolePermissions {
                 TASKS_VIEW, REPORTS_VIEW, COMPANY_SETTINGS_VIEW);
         var salesWork = EnumSet.copyOf(viewTenantData);
         salesWork.addAll(EnumSet.of(LEADS_CREATE, LEADS_UPDATE, CLIENTS_MANAGE, PROPERTIES_MANAGE,
-                APPOINTMENTS_MANAGE, DEALS_MANAGE, TASKS_MANAGE, AI_CALLS_CREATE, AI_CALLS_VIEW));
+                APPOINTMENTS_MANAGE, DEALS_MANAGE, TASKS_MANAGE, AI_CALLS_CREATE, AI_CALLS_VIEW, AI_TRANSCRIPTS_VIEW));
         var manager = EnumSet.copyOf(salesWork);
         manager.addAll(EnumSet.of(LEADS_ASSIGN, LEADS_DELETE, USERS_VIEW, REPORTS_EXPORT));
         var admin = EnumSet.copyOf(Permission.TENANT);

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 6.2: numbers never to call, calling hours and how long recordings and transcripts are kept. -->
+    <changeSet id="021-voice-suppression-list" author="system">
+        <createTable tableName="voice_suppression_list">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="phone_e164" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="source_call_id" type="UUID"/>
+            <column name="added_by" type="UUID"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="voice_suppression_list" columnNames="tenant_id, phone_e164"
+                             constraintName="uk_voice_suppression_tenant_phone"/>
+    </changeSet>
+
+    <changeSet id="021-voice-calling-rules" author="system">
+        <createTable tableName="voice_calling_rules">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_voice_calling_rules_tenant"/>
+            </column>
+            <column name="window_start" type="VARCHAR(5)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="window_end" type="VARCHAR(5)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="calling_days" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="recording_retention_days" type="INT"/>
+            <column name="transcript_retention_days" type="INT"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+</databaseChangeLog>

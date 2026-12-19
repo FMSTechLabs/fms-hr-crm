@@ -154,6 +154,12 @@ voice:
   sandbox-enabled: true
   live-calls-authorized: false
   public-webhook-base-url: http://localhost:8080
+  # Phase 6.2: calling hours used until an agency saves its own (in the agency's time zone).
+  # India's telemarketing rules allow 9 AM to 9 PM. Equal start and end means all day.
+  compliance:
+    default-window-start: "09:00"
+    default-window-end: "21:00"
+    retention-cron: "0 30 2 * * *"   # daily purge of old recordings and transcripts, UTC
 
 management:
   health:

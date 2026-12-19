@@ -45,6 +45,7 @@ public class CallOutcomeService {
     private final TaskRepository tasks;
     private final VoiceLeadActionRepository actions;
     private final TenantNotifier notifier;
+    private final com.fms.hr_crm.tenant.voice.compliance.ComplianceService compliance;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -75,6 +76,10 @@ public class CallOutcomeService {
                 || call.getStatus() == VoiceCallStatus.INVALID_NUMBER) {
             once(call, DO_NOT_CALL, () -> {
                 lead.setDoNotCall(true);
+                compliance.suppress(call.getTenantId(), call.getPhoneE164(), outcome.optedOut()
+                                ? com.fms.hr_crm.tenant.voice.compliance.SuppressionReason.OPT_OUT
+                                : com.fms.hr_crm.tenant.voice.compliance.SuppressionReason.INVALID_NUMBER,
+                        call.getId(), null, "Learned on an AI call");
                 log.info("Lead {} marked do-not-call after call {}", lead.getId(), call.getId());
                 return null;
             });
