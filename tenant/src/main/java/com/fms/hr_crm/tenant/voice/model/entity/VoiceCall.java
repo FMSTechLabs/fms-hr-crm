@@ -95,6 +95,10 @@ public class VoiceCall extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String summary;
 
+    /** What the provider's analysis said (classification, budget, location, ...), as a JSON object. */
+    @Column(name = "analysis_json", columnDefinition = "TEXT")
+    private String analysisJson;
+
     @Column(name = "interest_level")
     private String interestLevel;
 

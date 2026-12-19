@@ -81,6 +81,10 @@ public class LeadService {
         if (request.source() != null) lead.setSource(request.source());
         if (request.status() != null) lead.setStatus(request.status());
         if (request.notes() != null) lead.setNotes(request.notes());
+        if (request.doNotCall() != null && request.doNotCall() != lead.isDoNotCall()) {
+            lead.setDoNotCall(request.doNotCall());
+            log.info("Lead {} do-not-call set to {}", leadId, request.doNotCall());
+        }
         return LeadResponse.from(leadRepository.save(lead));
     }
 

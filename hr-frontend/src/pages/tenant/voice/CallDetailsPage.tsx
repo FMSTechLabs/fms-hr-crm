@@ -79,6 +79,19 @@ export default function CallDetailsPage() {
         <section style={s.card}>
           <h3 style={s.cardTitle}>Summary</h3>
           <p style={s.body}>{detail.summary ?? 'No summary yet.'}</p>
+          {Object.keys(detail.analysis ?? {}).length > 0 && (
+            <>
+              <h3 style={s.cardTitle}>What the call found out</h3>
+              <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 13 }}>
+                {Object.entries(detail.analysis).filter(([k]) => k !== 'reasoning').map(([k, v]) => (
+                  <div key={k} style={{ display: 'contents' }}>
+                    <dt style={{ color: '#64748b' }}>{k.replace(/_/g, ' ')}</dt>
+                    <dd style={{ margin: 0 }}>{v.replace(/_/g, ' ')}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
           <h3 style={s.cardTitle}>Recording</h3>
           {playable ? <audio controls src={detail.recordingUrl} style={{ width: '100%' }} />
             : <p style={s.body}>{detail.recordingUrl ? 'Sandbox calls have no real audio.' : 'No recording yet.'}</p>}

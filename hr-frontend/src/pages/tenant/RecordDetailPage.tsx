@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiError } from '../../api/accountApi'
-import { getClient, getLead, getProperty, getUsers, type RecordType, type UserResponse } from '../../api/tenantApi'
+import { getClient, getLead, getProperty, getUsers, updateLead, type RecordType, type UserResponse } from '../../api/tenantApi'
 import { useAccess } from '../../auth/AccessContext'
 import { useAuth } from '../../context/AuthContext'
 import ActivityPanel from '../../components/records/ActivityPanel'
@@ -13,7 +13,10 @@ const BACK: Record<RecordType, { to: string; label: string }> = {
   PROPERTY: { to: '/tenant/properties', label: 'Properties' },
 }
 
-interface Shown { title: string; fields: [string, string | number | undefined | null][]; links: { to: string; label: string }[] }
+interface Shown {
+  title: string; fields: [string, string | number | undefined | null][]; links: { to: string; label: string }[]
+  action?: { label: string; run: () => Promise<unknown> }
+}
 
 /** One lead, client or property: its details and everything that happened to it. */
 export default function RecordDetailPage({ type }: { type: RecordType }) {
@@ -24,6 +27,7 @@ export default function RecordDetailPage({ type }: { type: RecordType }) {
   const [shown, setShown] = useState<Shown | null>(null)
   const [users, setUsers] = useState<UserResponse[]>([])
   const [error, setError] = useState('')
+  const [reload, setReload] = useState(0)
 
   useEffect(() => { if (can('USERS_VIEW')) getUsers().then(setUsers).catch(() => {}) }, [can])
 
@@ -42,8 +46,13 @@ export default function RecordDetailPage({ type }: { type: RecordType }) {
         return {
           title: `${l.firstName} ${l.lastName ?? ''}`.trim(),
           fields: [['Status', l.status.replace('_', ' ')], ['Email', l.email], ['Phone', l.phone], ['Source', l.source],
-            ['Assigned to', agent(l.assignedAgentId)], ['Added', new Date(l.createdAt).toLocaleDateString()], ['Notes', l.notes]],
-          links: [],
+            ['Assigned to', agent(l.assignedAgentId)], ['Added', new Date(l.createdAt).toLocaleDateString()],
+            ['Interest', l.interestLevel ? l.interestLevel.replace('_', ' ').toLowerCase() : null],
+            ['AI calls', l.aiCallCount ? `${l.aiCallCount}${l.aiLastCallAt ? `, last ${new Date(l.aiLastCallAt).toLocaleDateString()}` : ''}` : null],
+            ['Do not call', l.doNotCall ? 'Yes, AI calls are blocked' : null], ['Notes', l.notes]],
+          links: l.aiCallCount ? [{ to: `/tenant/voice/calls?leadId=${l.id}`, label: 'See AI calls to this lead' }] : [],
+          action: l.doNotCall && can('LEADS_UPDATE')
+            ? { label: 'Allow AI calls again', run: () => updateLead(l.id, { doNotCall: false }) } : undefined,
         }
       }
       if (type === 'CLIENT') {
@@ -65,7 +74,7 @@ export default function RecordDetailPage({ type }: { type: RecordType }) {
       }
     }
     load().then(setShown).catch(e => setError(apiError(e, 'This record could not be found.')))
-  }, [type, id, role, users, user?.id])
+  }, [type, id, role, users, user?.id, can, reload])
 
   const back = BACK[type]
   return (
@@ -85,6 +94,12 @@ export default function RecordDetailPage({ type }: { type: RecordType }) {
               ))}
             </dl>
             {shown.links.map(l => <Link key={l.to} to={l.to} style={{ fontSize: 13, color: '#3b82f6' }}>{l.label}</Link>)}
+            {shown.action && (
+              <button style={{ justifySelf: 'start', padding: '6px 12px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: 13, cursor: 'pointer' }}
+                      onClick={() => shown.action!.run().then(() => setReload(r => r + 1)).catch(e => setError(apiError(e, 'Could not save.')))}>
+                {shown.action.label}
+              </button>
+            )}
           </section>
           <DocumentsPanel type={type} id={id} />
           <ActivityPanel type={type} id={id} />

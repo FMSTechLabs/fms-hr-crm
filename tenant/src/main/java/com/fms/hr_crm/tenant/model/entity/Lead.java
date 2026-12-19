@@ -47,4 +47,20 @@ public class Lead extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    /** HOT, WARM, COLD or NOT_INTERESTED, from the latest AI call that judged it. */
+    @Column(name = "interest_level", length = 30)
+    private String interestLevel;
+
+    @Column(name = "ai_last_call_at")
+    private java.time.Instant aiLastCallAt;
+
+    @Column(name = "ai_call_count", nullable = false)
+    @Builder.Default
+    private int aiCallCount = 0;
+
+    /** Set when the person opts out or the number is invalid; AI calls are refused while it is set. */
+    @Column(name = "do_not_call", nullable = false)
+    @Builder.Default
+    private boolean doNotCall = false;
 }

@@ -107,7 +107,7 @@ class LeadServiceTest {
         assertThatThrownBy(() -> leadService.getVisibleLead(agent, other.getId()))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> leadService.updateVisibleLead(agent, other.getId(),
-                new UpdateLeadRequest(null, null, null, null, null, LeadStatus.QUALIFIED, null)))
+                new UpdateLeadRequest(null, null, null, null, null, LeadStatus.QUALIFIED, null, null)))
                 .isInstanceOf(ResourceNotFoundException.class);
 
         leadService.listVisibleLeads(agent);

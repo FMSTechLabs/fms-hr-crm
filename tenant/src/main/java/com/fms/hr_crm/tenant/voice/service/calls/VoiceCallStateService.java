@@ -45,6 +45,7 @@ public class VoiceCallStateService {
     private final VoiceCostCalculator costCalculator;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final com.fms.hr_crm.tenant.voice.outcome.CallOutcomeService outcomes;
 
     /** Merges what the provider reports into the call. Returns true when anything changed. */
     @Transactional
@@ -98,6 +99,13 @@ public class VoiceCallStateService {
             call.setSummary(snapshot.summary());
             changed = true;
         }
+        if (!snapshot.analysis().isEmpty()) {
+            var json = toJson(snapshot.analysis());
+            if (json != null && !json.equals(call.getAnalysisJson())) {
+                call.setAnalysisJson(json);
+                changed = true;
+            }
+        }
         var classification = snapshot.analysis().get("classification");
         if (classification != null && !classification.equals(call.getOutcome())) {
             call.setOutcome(truncate(classification, 50));
@@ -113,6 +121,7 @@ public class VoiceCallStateService {
         }
         if (changed) {
             callRepository.save(call);
+            outcomes.process(call);
         }
         return changed;
     }
@@ -146,6 +155,7 @@ public class VoiceCallStateService {
         call.setErrorDetail(truncate(detail, 1000));
         addEvent(call, EVENT_STATUS, status, VoiceCallEventSource.CRM, clock.instant(), truncate(detail, 500));
         callRepository.save(call);
+        outcomes.process(call);
         log.info("Call {} finished by CRM as {} ({})", callId, status, errorCode);
         return true;
     }
@@ -196,6 +206,15 @@ public class VoiceCallStateService {
                 .occurredAt(at)
                 .detail(truncate(detail, 500))
                 .build());
+    }
+
+    private String toJson(java.util.Map<String, String> analysis) {
+        try {
+            return objectMapper.writeValueAsString(new java.util.TreeMap<>(analysis));
+        } catch (JsonProcessingException e) {
+            log.warn("Could not store call analysis: {}", e.getMessage());
+            return null;
+        }
     }
 
     private VoiceCall find(UUID callId) {

@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 5 complete). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 6, step 6.1). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -124,6 +124,7 @@ Last updated: 2026-12-19 (Phase 5 complete). Full run: see the step 2.1 commit (
 | 5.6 | Report downloads as CSV (formula-safe) and Excel .xlsx (REPORTS_EXPORT); the .xlsx is written without a new dependency (`export/XlsxWriter`); Reports page | TESTED | `XlsxWriterTest`, `CsvTest`, `ReportsIntegrationTest`; checked in the browser |
 | 5.7 | Document storage behind `DocumentStorage`: local folder (development) and Supabase private bucket (Feign, service key from `SUPABASE_SERVICE_KEY`, signed links); keys prefixed by tenant id and checked against path tricks | TESTED | `LocalDocumentStorageTest`, `SupabaseDocumentStorageTest` (no live Supabase call: no credentials yet) |
 | 5.7 | Files on leads, clients and properties (`/api/tenant/documents`): record visibility and change permissions, type checked by extension and content, size limit, plan storage limit (`PlanGuard.assertCanStore`, `STORAGE_MB` usage meter), no orphan files on rollback; Files panel on detail pages | TESTED | `FileTypesTest`, `DocumentServiceTest`, `PlanGuardTest`, `DocumentsIntegrationTest`; checked in the browser |
+| 6.1 | AI call outcomes flow into the CRM inside the call's own transaction (`voice/outcome/CallOutcomeService`): call count and last call on the lead, interest level (HOT/WARM/COLD/NOT_INTERESTED), NEW → CONTACTED when answered (never backwards), do-not-call on opt-out or invalid number (calls then refused, `doNotCall` can be cleared), follow-up task for callbacks and hot leads, `AI_CALL_RESULT` notice to the lead's agent; each one-off effect recorded in `voice_lead_actions` so replays never repeat it; analysis stored on the call and shown on Call details | TESTED | `CallOutcomeServiceTest`, `VoiceCallStateServiceTest`, `CallOutcomeIntegrationTest` |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases
@@ -134,7 +135,7 @@ Last updated: 2026-12-19 (Phase 5 complete). Full run: see the step 2.1 commit (
 | 3 | Public registration, onboarding, customer account area | NOT_STARTED |
 | 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | DONE (4.1–4.6) |
 | 5 | Notification module and outbox, CRM enhancements, Supabase file storage | DONE |
-| 6 | AI Calling Centre phases 3–5 and compliance | NOT_STARTED |
+| 6 | AI Calling Centre phases 3–5 and compliance | IN_PROGRESS (6.1 done) |
 | 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |
 
 ## Known gaps still open

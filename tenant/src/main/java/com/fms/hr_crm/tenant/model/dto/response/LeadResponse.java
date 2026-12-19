@@ -18,11 +18,16 @@ public record LeadResponse(
         UUID assignedAgentId,
         String notes,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String interestLevel,
+        int aiCallCount,
+        java.time.Instant aiLastCallAt,
+        boolean doNotCall
 ) {
     public static LeadResponse from(Lead l) {
         return new LeadResponse(l.getId(), l.getTenantId(), l.getFirstName(), l.getLastName(),
                 l.getEmail(), l.getPhone(), l.getSource(), l.getStatus(),
-                l.getAssignedAgentId(), l.getNotes(), l.getCreatedAt(), l.getUpdatedAt());
+                l.getAssignedAgentId(), l.getNotes(), l.getCreatedAt(), l.getUpdatedAt(),
+                l.getInterestLevel(), l.getAiCallCount(), l.getAiLastCallAt(), l.isDoNotCall());
     }
 }

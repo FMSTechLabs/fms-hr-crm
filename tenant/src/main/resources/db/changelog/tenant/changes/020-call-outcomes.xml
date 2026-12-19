@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 6.1: what AI calls learn flows back into the lead, once per call. -->
+    <changeSet id="020-lead-ai-fields" author="system">
+        <addColumn tableName="leads">
+            <column name="interest_level" type="VARCHAR(30)"/>
+            <column name="ai_last_call_at" type="TIMESTAMP"/>
+            <column name="ai_call_count" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="do_not_call" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="voice_calls">
+            <column name="analysis_json" type="TEXT"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="020-voice-lead-actions" author="system">
+        <createTable tableName="voice_lead_actions">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="call_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="action_type" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_id" type="UUID"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="voice_lead_actions" columnNames="call_id, action_type"
+                             constraintName="uk_voice_lead_actions_call_action"/>
+    </changeSet>
+</databaseChangeLog>

@@ -13,5 +13,7 @@ public record VoiceCallDetailResponse(
         String errorDetail,
         String language,
         List<VoiceCallEventResponse> events,
-        List<TranscriptSegment> transcript
+        List<TranscriptSegment> transcript,
+        /** The provider's analysis (classification, budget, location, ...); empty when there is none. */
+        java.util.Map<String, String> analysis
 ) {}

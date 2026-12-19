@@ -97,6 +97,9 @@ public class VoiceCallService {
         var lead = leadRepository.findByIdAndTenantId(request.leadId(), tenantId)
                 .orElseThrow(() -> new VoiceResourceNotFoundException("Lead", request.leadId()));
         assertCanCall(user, lead);
+        if (lead.isDoNotCall()) {
+            throw new VoiceCallConflictException("This lead is marked do not call");
+        }
         planGuard.assertCanStartAiCall(tenantId);
 
         var config = chooseConfig(tenantId, request.providerConfigId());
@@ -177,7 +180,19 @@ public class VoiceCallService {
                 .map(VoiceCallEventResponse::from).toList();
         var transcript = transcriptRepository.findByCallId(call.getId()).map(t -> readTranscript(t.getSegmentsJson())).orElse(List.of());
         return new VoiceCallDetailResponse(toResponse(call), call.getBillableSec(), call.getRecordingUrl(), call.getSummary(),
-                call.getErrorDetail(), call.getLanguage(), events, transcript);
+                call.getErrorDetail(), call.getLanguage(), events, transcript, readAnalysis(call.getAnalysisJson()));
+    }
+
+    private java.util.Map<String, String> readAnalysis(String json) {
+        if (json == null || json.isBlank()) {
+            return java.util.Map.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<java.util.LinkedHashMap<String, String>>() {});
+        } catch (Exception e) {
+            log.warn("Unreadable call analysis: {}", e.getMessage());
+            return java.util.Map.of();
+        }
     }
 
     /** Stops a call. A call the provider has not received yet is simply cancelled. */

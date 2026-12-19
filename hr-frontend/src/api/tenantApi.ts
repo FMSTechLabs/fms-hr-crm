@@ -60,6 +60,10 @@ export interface LeadResponse {
   notes?: string
   createdAt: string
   updatedAt?: string
+  interestLevel?: string | null
+  aiCallCount: number
+  aiLastCallAt?: string | null
+  doNotCall: boolean
 }
 
 export interface ClientResponse {
@@ -209,6 +213,7 @@ export const createLead = async (request: {
 
 export const updateLead = async (id: string, request: Partial<{
   firstName: string; lastName: string; email: string; phone: string; source: string; status: LeadStatus; notes: string
+  doNotCall: boolean
 }>): Promise<LeadResponse> => {
   const { data } = await api.put<LeadResponse>(`/api/tenant/agent/leads/${id}`, request)
   return data

@@ -8,6 +8,7 @@ public enum NotificationCategory {
     LEAD_ASSIGNED("A lead is assigned to me", true, false),
     TASK_REMINDER("Task reminders", true, true),
     APPOINTMENT_REMINDER("Appointment reminders", true, true),
+    AI_CALL_RESULT("AI call results on my leads", true, false),
     BILLING("Billing and subscription", true, true),
     GENERAL("Other updates", true, false);
 

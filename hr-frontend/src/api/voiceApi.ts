@@ -177,6 +177,7 @@ export interface VoiceCallDetail {
   language?: string
   events: VoiceCallEvent[]
   transcript: TranscriptSegment[]
+  analysis: Record<string, string>
 }
 
 export interface Page<T> {

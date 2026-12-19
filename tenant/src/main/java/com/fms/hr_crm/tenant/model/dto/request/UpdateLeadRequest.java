@@ -9,5 +9,7 @@ public record UpdateLeadRequest(
         String phone,
         String source,
         LeadStatus status,
-        String notes
+        String notes,
+        /** Clears or sets the do-not-call flag; an opt-out learned on a call sets it automatically. */
+        Boolean doNotCall
 ) {}

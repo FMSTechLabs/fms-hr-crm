@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   apiErrorMessage, listVoiceCalls, VOICE_CALL_STATUSES,
   type Page, type ProviderType, type VoiceCall, type VoiceCallFilters, type VoiceCallStatus,
@@ -13,7 +13,8 @@ const PAGE_SIZE = 20
 /** AI Calling Centre → Call History. Admins see every call; agents see calls to their own leads. */
 export default function CallHistoryPage() {
   const navigate = useNavigate()
-  const [filters, setFilters] = useState<VoiceCallFilters>({ status: '', providerType: '', from: '', to: '', page: 0, size: PAGE_SIZE })
+  const [params] = useSearchParams()
+  const [filters, setFilters] = useState<VoiceCallFilters>({ status: '', providerType: '', from: '', to: '', page: 0, size: PAGE_SIZE, leadId: params.get('leadId') ?? undefined })
   const [data, setData] = useState<Page<VoiceCall> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

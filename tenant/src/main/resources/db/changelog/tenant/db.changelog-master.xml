@@ -26,5 +26,6 @@
     <include file="db/changelog/tenant/changes/017-create-notification-settings.xml"/>
     <include file="db/changelog/tenant/changes/018-reminders.xml"/>
     <include file="db/changelog/tenant/changes/019-documents.xml"/>
+    <include file="db/changelog/tenant/changes/020-call-outcomes.xml"/>
 
 </databaseChangeLog>
