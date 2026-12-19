@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateTeamRequest;
 import com.fms.hr_crm.tenant.model.dto.response.TeamResponse;
 import com.fms.hr_crm.tenant.model.entity.Team;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class TeamService {
 
     private final TeamRepository teamRepository;
+    private final com.fms.hr_crm.tenant.billing.PlanGuard planGuard;
 
     public List<TeamResponse> listTeams(UUID tenantId) {
         log.info("Listing teams for tenant {}", tenantId);
@@ -33,6 +35,7 @@ public class TeamService {
     @Transactional
     public TeamResponse createTeam(UUID tenantId, CreateTeamRequest request) {
         log.info("Creating team {} for tenant {}", request.name(), tenantId);
+        planGuard.assertCanAddTeam(tenantId);
         var team = Team.builder()
                 .tenantId(tenantId)
                 .name(request.name())
@@ -61,6 +64,6 @@ public class TeamService {
 
     private Team findOrThrow(UUID tenantId, UUID teamId) {
         return teamRepository.findByIdAndTenantId(teamId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Team not found: " + teamId));
+                .orElseThrow(() -> new ResourceNotFoundException("Team", teamId));
     }
 }

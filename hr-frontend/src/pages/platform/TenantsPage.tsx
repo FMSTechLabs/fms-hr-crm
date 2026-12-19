@@ -1,25 +1,25 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import {
   getTenants, createTenant, suspendTenant, activateTenant,
   type TenantResponse, type TenantStatus, type TenantPlan, type CreateTenantRequest,
 } from '../../api/platformApi'
+import ProvisioningPanel from './ProvisioningPanel'
+import { usePlans, planColor } from '../../api/plansApi'
 
-const STATUS_FILTERS: Array<TenantStatus | ''> = ['', 'ACTIVE', 'TRIAL', 'SUSPENDED', 'INACTIVE']
+const STATUS_FILTERS: Array<TenantStatus | ''> = ['', 'ACTIVE', 'TRIAL', 'SUSPENDED', 'INACTIVE', 'PROVISIONING_FAILED']
 
 const STATUS_COLOR: Record<TenantStatus, string> = {
   ACTIVE:    '#22c55e',
   SUSPENDED: '#ef4444',
   TRIAL:     '#f59e0b',
   INACTIVE:  '#64748b',
+  PROVISIONING:        '#3b82f6',
+  PROVISIONING_FAILED: '#dc2626',
 }
 
-const PLAN_COLOR: Record<TenantPlan, string> = {
-  STARTER:      '#64748b',
-  PROFESSIONAL: '#3b82f6',
-  ENTERPRISE:   '#7c3aed',
-}
+const isProvisioning = (s: TenantStatus) => s === 'PROVISIONING' || s === 'PROVISIONING_FAILED'
 
-const PLANS: TenantPlan[] = ['STARTER', 'PROFESSIONAL', 'ENTERPRISE']
+
 
 const EMPTY_FORM: CreateTenantRequest = {
   name: '',
@@ -27,10 +27,10 @@ const EMPTY_FORM: CreateTenantRequest = {
   adminEmail: '',
   adminFirstName: '',
   adminLastName: '',
-  adminPassword: '',
 }
 
 export default function TenantsPage() {
+  const plans = usePlans()
   const [tenants,    setTenants]    = useState<TenantResponse[]>([])
   const [total,      setTotal]      = useState(0)
   const [page,       setPage]       = useState(0)
@@ -42,6 +42,7 @@ export default function TenantsPage() {
   const [error,      setError]      = useState('')
   const [success,    setSuccess]    = useState('')
   const [form,       setForm]       = useState<CreateTenantRequest>(EMPTY_FORM)
+  const [setupOpen,  setSetupOpen]  = useState<string | null>(null)
 
   const load = (p: number, s: TenantStatus | '', q: string) => {
     setLoading(true)
@@ -65,11 +66,16 @@ export default function TenantsPage() {
     setSubmitting(true)
     setError('')
     try {
-      await createTenant(form)
+      const created = await createTenant(form)
       setForm(EMPTY_FORM)
       setShowForm(false)
-      setSuccess(`Tenant "${form.name}" created successfully.`)
-      setTimeout(() => setSuccess(''), 4000)
+      if (created.status === 'PROVISIONING_FAILED') {
+        setError(`Tenant "${created.name}" was created, but its setup failed. See why and retry below.`)
+        setSetupOpen(created.id)
+      } else {
+        setSuccess(`Tenant "${form.name}" created successfully.`)
+        setTimeout(() => setSuccess(''), 4000)
+      }
       load(0, filter, search)
     } catch {
       setError('Failed to create tenant.')
@@ -140,8 +146,8 @@ export default function TenantsPage() {
                   value={form.plan}
                   onChange={(e) => setForm((f) => ({ ...f, plan: e.target.value as TenantPlan }))}
                 >
-                  {PLANS.map((p) => (
-                    <option key={p} value={p}>{p}</option>
+                  {plans.map((p) => (
+                    <option key={p.code} value={p.code}>{p.name}{p.active ? '' : ' (not offered)'}</option>
                   ))}
                 </select>
               </div>
@@ -151,7 +157,7 @@ export default function TenantsPage() {
               {field('adminFirstName', 'First Name')}
               {field('adminLastName',  'Last Name')}
               {field('adminEmail',     'Email', { type: 'email', placeholder: 'admin@company.com' })}
-              {field('adminPassword',  'Temporary Password', { type: 'password' })}
+              <p style={styles.hint}>The admin gets an email invitation to choose their own password.</p>
             </div>
           </div>
           <div style={{ marginTop: 8 }}>
@@ -206,13 +212,14 @@ export default function TenantsPage() {
             </thead>
             <tbody>
               {tenants.map((t) => (
-                <tr key={t.id}>
+                <Fragment key={t.id}>
+                <tr>
                   <td style={styles.td}>
                     <div style={{ fontWeight: 600, color: '#1e293b' }}>{t.name}</div>
                     <div style={{ fontSize: 12, color: '#94a3b8' }}>#{t.id}</div>
                   </td>
                   <td style={styles.td}>
-                    <span style={{ ...styles.planBadge, color: PLAN_COLOR[t.plan], borderColor: PLAN_COLOR[t.plan] }}>
+                    <span style={{ ...styles.planBadge, color: planColor(t.plan), borderColor: planColor(t.plan) }}>
                       {t.plan}
                     </span>
                   </td>
@@ -230,7 +237,11 @@ export default function TenantsPage() {
                   <td style={styles.td}>{t.userCount}</td>
                   <td style={styles.td}>{new Date(t.createdAt).toLocaleDateString()}</td>
                   <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>
-                    {t.status === 'SUSPENDED' ? (
+                    {isProvisioning(t.status) ? (
+                      <button style={styles.setupBtn} onClick={() => setSetupOpen(setupOpen === t.id ? null : t.id)}>
+                        {setupOpen === t.id ? 'Hide setup' : 'Setup'}
+                      </button>
+                    ) : t.status === 'SUSPENDED' ? (
                       <button style={styles.activateBtn} onClick={() => handleActivate(t)}>
                         Activate
                       </button>
@@ -241,6 +252,14 @@ export default function TenantsPage() {
                     )}
                   </td>
                 </tr>
+                {setupOpen === t.id && (
+                  <tr>
+                    <td colSpan={7} style={styles.td}>
+                      <ProvisioningPanel tenantId={t.id} onChanged={() => load(page, filter, search)} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -263,6 +282,7 @@ export default function TenantsPage() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
+  hint: { fontSize: 12, color: '#64748b', margin: '4px 0 0' },
   page:          { padding: '32px 40px' },
   header:        { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   heading:       { margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' },
@@ -279,6 +299,7 @@ const styles: Record<string, React.CSSProperties> = {
   input:         { width: '100%', padding: '9px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' },
   primaryBtn:    { padding: '10px 20px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 600, cursor: 'pointer' },
   suspendBtn:    { padding: '5px 12px', background: 'none', border: '1px solid #ef4444', color: '#ef4444', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
+  setupBtn:      { padding: '5px 12px', background: 'none', border: '1px solid #3b82f6', color: '#3b82f6', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
   activateBtn:   { padding: '5px 12px', background: 'none', border: '1px solid #22c55e', color: '#22c55e', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
   table:         { width: '100%', borderCollapse: 'collapse', background: '#fff', borderRadius: 10, overflow: 'hidden', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' },
   th:            { textAlign: 'left', padding: '10px 16px', background: '#f8fafc', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5 },

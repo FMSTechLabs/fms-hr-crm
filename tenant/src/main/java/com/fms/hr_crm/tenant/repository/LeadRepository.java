@@ -12,6 +12,7 @@ public interface LeadRepository extends JpaRepository<Lead, UUID> {
     List<Lead> findAllByTenantId(UUID tenantId);
     Optional<Lead> findByIdAndTenantId(UUID id, UUID tenantId);
     List<Lead> findAllByTenantIdAndAssignedAgentId(UUID tenantId, UUID agentId);
+    List<Lead> findAllByTenantIdAndAssignedAgentIdIn(UUID tenantId, java.util.Collection<UUID> agentIds);
     List<Lead> findAllByTenantIdAndStatus(UUID tenantId, LeadStatus status);
     long countByTenantId(UUID tenantId);
 }

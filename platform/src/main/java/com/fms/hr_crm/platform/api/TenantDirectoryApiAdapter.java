@@ -8,6 +8,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import com.fms.hr_crm.platform.model.entity.TenantStatus;
+import com.fms.hr_crm.platform.repository.TenantRepository;
+
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -23,12 +27,13 @@ import java.util.UUID;
 public class TenantDirectoryApiAdapter implements TenantDirectoryApi {
 
     private final TenantHelper tenantHelper;
+    private final TenantRepository tenantRepository;
 
     @Override
     public TenantStatusResponse getTenantStatus(UUID tenantId) {
         log.debug("Module call: status of tenant {}", tenantId);
         var tenant = tenantHelper.findOrThrow(tenantId);
-        return new TenantStatusResponse(tenant.getId(), tenant.getStatus().name());
+        return new TenantStatusResponse(tenant.getId(), tenant.getStatus().name(), tenant.getName());
     }
 
     @Override
@@ -36,5 +41,15 @@ public class TenantDirectoryApiAdapter implements TenantDirectoryApi {
         log.debug("Module call: licence of tenant {}", tenantId);
         var tenant = tenantHelper.findOrThrow(tenantId);
         return new TenantLicenseResponse(tenant.getId(), tenant.getMaxRecruiters(), tenant.getMaxViewers());
+    }
+
+    @Override
+    public List<UUID> listTenantIds() {
+        return tenantRepository.findAllIds();
+    }
+
+    @Override
+    public List<UUID> listActiveTenantIds() {
+        return tenantRepository.findIdsByStatusIn(List.of(TenantStatus.ACTIVE, TenantStatus.TRIAL));
     }
 }

@@ -7,5 +7,13 @@
 
     <include file="db/changelog/auth/changes/001-create-users-table.xml"/>
     <include file="db/changelog/auth/changes/002-create-refresh-tokens-table.xml"/>
+    <include file="db/changelog/auth/changes/003-add-identity-columns-to-users.xml"/>
+    <include file="db/changelog/auth/changes/004-create-tenant-memberships-table.xml"/>
+    <include file="db/changelog/auth/changes/005-create-user-sessions-table.xml"/>
+    <include file="db/changelog/auth/changes/006-create-user-invitations-table.xml"/>
+    <include file="db/changelog/auth/changes/007-create-account-tokens-and-password-history.xml"/>
+    <include file="db/changelog/auth/changes/008-account-states.xml"/>
+    <include file="db/changelog/auth/changes/009-sessions-and-login-protection.xml"/>
+    <include file="db/changelog/auth/changes/010-new-role-names.xml"/>
 
 </databaseChangeLog>

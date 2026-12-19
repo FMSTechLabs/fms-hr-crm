@@ -2,14 +2,17 @@ package com.fms.hr_crm.platform.service;
 
 import com.fms.hr_crm.platform.mapper.TenantMapper;
 import com.fms.hr_crm.platform.model.dto.CreateTenantRequest;
+import com.fms.hr_crm.platform.model.dto.ProvisioningStatusResponse;
 import com.fms.hr_crm.platform.model.entity.Tenant;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
+import com.fms.hr_crm.platform.plan.TestPlans;
+import com.fms.hr_crm.platform.billing.SubscriptionLifecycle;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
 import com.fms.hr_crm.platform.validator.TenantValidator;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -17,27 +20,31 @@ import static org.mockito.Mockito.*;
 
 class TenantServiceCreateTest {
 
-    private final TenantRepository repo = mock(TenantRepository.class);
+    private final TenantHelper helper = mock(TenantHelper.class);
     private final TenantMapper mapper = mock(TenantMapper.class);
-    private final AuthProvisionService auth = mock(AuthProvisionService.class);
-    private final TenantUserProvisionService profiles = mock(TenantUserProvisionService.class);
-    private final TenantService service = new TenantService(repo, mock(TenantHelper.class), mock(TenantValidator.class),
-            mapper, auth, profiles, mock(ApplicationEventPublisher.class));
+    private final TenantValidator validator = mock(TenantValidator.class);
+    private final TenantProvisioningService provisioning = mock(TenantProvisioningService.class);
+    private final TenantService service = new TenantService(mock(TenantRepository.class), helper, validator,
+            mapper, provisioning, TestPlans.catalogue(TestPlans.starter()), mock(SubscriptionLifecycle.class),
+            mock(ApplicationEventPublisher.class));
 
     @Test
-    void createTenantProvisionsLoginAndTenantProfileForFirstAdmin() {
-        var request = new CreateTenantRequest("Acme", TenantPlan.STARTER, "admin@acme.local", "Asha", "A", "Password1!");
+    void createTenantRegistersThenProvisionsWithTheAdminPassword() {
+        var request = new CreateTenantRequest("Acme", "STARTER", "admin@acme.local", "Asha", "A");
         var tenant = new Tenant();
         tenant.setId(UUID.randomUUID());
         tenant.setName("Acme");
-        tenant.setPlan(TenantPlan.STARTER);
-        var adminId = UUID.randomUUID();
-        when(mapper.toTenant(request)).thenReturn(tenant);
-        when(repo.save(any(Tenant.class))).thenReturn(tenant);
-        when(auth.createFirstAdmin(tenant.getId(), request)).thenReturn(adminId);
+        when(provisioning.register(eq(request), argThat(d -> "owner@x.local".equals(d.createdBy())))).thenReturn(tenant);
+        when(provisioning.provision(tenant.getId())).thenReturn(new ProvisioningStatusResponse(
+                tenant.getId(), "SUCCEEDED", "TRIAL", 1, null, null, "admin@acme.local", null, null, List.of()));
+        when(helper.findOrThrow(tenant.getId())).thenReturn(tenant);
 
         service.createTenant(request, "owner@x.local");
 
-        verify(profiles).provisionAdminProfile(tenant.getId(), adminId, "admin@acme.local", "Asha", "A");
+        var order = inOrder(validator, provisioning, mapper);
+        order.verify(validator).validateUniqueName("Acme");
+        order.verify(provisioning).register(eq(request), any(NewTenantDetails.class));
+        order.verify(provisioning).provision(tenant.getId());
+        order.verify(mapper).toResponse(any(Tenant.class));
     }
 }

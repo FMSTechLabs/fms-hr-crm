@@ -34,6 +34,15 @@ public class TenantValidator {
      * Fine-grained allowed-transition rules can be added here if needed.
      */
     public void validateStatusTransition(TenantStatus current, TenantStatus target) {
+        if (current == TenantStatus.PROVISIONING) {
+            throw new IllegalStateException("Tenant is still being provisioned");
+        }
+        if (current == TenantStatus.PROVISIONING_FAILED && target != TenantStatus.INACTIVE) {
+            throw new IllegalStateException("Tenant provisioning failed: retry it, or deactivate the tenant");
+        }
+        if (target == TenantStatus.PROVISIONING || target == TenantStatus.PROVISIONING_FAILED) {
+            throw new IllegalStateException("Provisioning states are set by provisioning only");
+        }
         if (current == target) {
             throw new IllegalStateException(
                     "Tenant status is already " + target.name().toLowerCase());

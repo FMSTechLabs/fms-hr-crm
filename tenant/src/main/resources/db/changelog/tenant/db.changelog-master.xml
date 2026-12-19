@@ -21,5 +21,14 @@
     <include file="db/changelog/tenant/changes/012-create-voice-provider-configs-table.xml"/>
     <include file="db/changelog/tenant/changes/013-create-voice-cost-configurations-table.xml"/>
     <include file="db/changelog/tenant/changes/014-create-voice-call-tables.xml"/>
+    <include file="db/changelog/tenant/changes/015-account-states.xml"/>
+    <include file="db/changelog/tenant/changes/016-create-custom-roles.xml"/>
+    <include file="db/changelog/tenant/changes/017-create-notification-settings.xml"/>
+    <include file="db/changelog/tenant/changes/018-reminders.xml"/>
+    <include file="db/changelog/tenant/changes/019-documents.xml"/>
+    <include file="db/changelog/tenant/changes/020-call-outcomes.xml"/>
+    <include file="db/changelog/tenant/changes/021-voice-compliance.xml"/>
+    <include file="db/changelog/tenant/changes/022-voice-campaigns.xml"/>
+    <include file="db/changelog/tenant/changes/023-lead-ai-insight.xml"/>
 
 </databaseChangeLog>

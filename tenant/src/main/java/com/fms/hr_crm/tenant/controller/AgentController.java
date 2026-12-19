@@ -24,6 +24,7 @@ import java.util.UUID;
 public class AgentController {
 
     private final LeadService leadService;
+    private final com.fms.hr_crm.tenant.timeline.RecordVisibility visibility;
     private final ClientService clientService;
     private final PropertyService propertyService;
     private final AppointmentService appointmentService;
@@ -35,13 +36,13 @@ public class AgentController {
 
     @GetMapping("/leads")
     public List<LeadResponse> listLeads(@AuthenticationPrincipal TenantUser currentTenantUser) {
-        return leadService.listMyLeads(currentTenantUser.getTenantId(), currentTenantUser.getUserId());
+        return leadService.listVisibleLeads(currentTenantUser);
     }
 
     @GetMapping("/leads/{leadId}")
     public LeadResponse getLead(@AuthenticationPrincipal TenantUser currentTenantUser,
                                 @PathVariable UUID leadId) {
-        return leadService.getLead(currentTenantUser.getTenantId(), leadId);
+        return leadService.getVisibleLead(currentTenantUser, leadId);
     }
 
     @PostMapping("/leads")
@@ -55,7 +56,7 @@ public class AgentController {
     public LeadResponse updateLead(@AuthenticationPrincipal TenantUser currentTenantUser,
                                    @PathVariable UUID leadId,
                                    @RequestBody UpdateLeadRequest request) {
-        return leadService.updateLead(currentTenantUser.getTenantId(), leadId, request);
+        return leadService.updateVisibleLead(currentTenantUser, leadId, request);
     }
 
     // ── Clients ────────────────────────────────────────────────────────────────
@@ -68,6 +69,7 @@ public class AgentController {
     @GetMapping("/clients/{clientId}")
     public ClientResponse getClient(@AuthenticationPrincipal TenantUser currentTenantUser,
                                     @PathVariable UUID clientId) {
+        visibility.require(currentTenantUser, com.fms.hr_crm.tenant.timeline.RecordType.CLIENT, clientId);
         return clientService.getClient(currentTenantUser.getTenantId(), clientId);
     }
 
@@ -88,6 +90,7 @@ public class AgentController {
     @GetMapping("/properties/{propertyId}")
     public PropertyResponse getProperty(@AuthenticationPrincipal TenantUser currentTenantUser,
                                         @PathVariable UUID propertyId) {
+        visibility.require(currentTenantUser, com.fms.hr_crm.tenant.timeline.RecordType.PROPERTY, propertyId);
         return propertyService.getProperty(currentTenantUser.getTenantId(), propertyId);
     }
 
@@ -132,21 +135,21 @@ public class AgentController {
     public List<NoteResponse> listNotes(@AuthenticationPrincipal TenantUser currentTenantUser,
                                         @RequestParam String entityType,
                                         @RequestParam UUID entityId) {
-        return noteService.listNotes(currentTenantUser.getTenantId(), entityType, entityId);
+        return noteService.listNotes(currentTenantUser, entityType, entityId);
     }
 
     @PostMapping("/notes")
     public ResponseEntity<NoteResponse> createNote(@AuthenticationPrincipal TenantUser currentTenantUser,
                                                    @Valid @RequestBody CreateNoteRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(noteService.createNote(currentTenantUser.getTenantId(), currentTenantUser.getUserId(), request));
+                .body(noteService.createNote(currentTenantUser, request));
     }
 
     @DeleteMapping("/notes/{noteId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteNote(@AuthenticationPrincipal TenantUser currentTenantUser,
                            @PathVariable UUID noteId) {
-        noteService.deleteNote(currentTenantUser.getTenantId(), noteId);
+        noteService.deleteNote(currentTenantUser, noteId);
     }
 
     // ── Tasks ──────────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fms.hr_crm.tenant.model.entity.Lead;
 import com.fms.hr_crm.tenant.repository.LeadRepository;
+import com.fms.hr_crm.tenant.security.RecordAccess;
 import com.fms.hr_crm.tenant.security.TenantUser;
 import com.fms.hr_crm.tenant.voice.config.VoiceCallingProperties;
 import com.fms.hr_crm.tenant.voice.exception.VoiceCallConflictException;
@@ -78,6 +79,9 @@ public class VoiceCallService {
     private final VoiceCallingProperties properties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final RecordAccess recordAccess;
+    private final com.fms.hr_crm.tenant.billing.PlanGuard planGuard;
+    private final com.fms.hr_crm.tenant.voice.compliance.ComplianceService compliance;
 
     /** Queues an AI call to a lead. The same Idempotency-Key always returns the same call. */
     @Transactional
@@ -94,6 +98,10 @@ public class VoiceCallService {
         var lead = leadRepository.findByIdAndTenantId(request.leadId(), tenantId)
                 .orElseThrow(() -> new VoiceResourceNotFoundException("Lead", request.leadId()));
         assertCanCall(user, lead);
+        if (lead.isDoNotCall()) {
+            throw new VoiceCallConflictException("This lead is marked do not call");
+        }
+        planGuard.assertCanStartAiCall(tenantId);
 
         var config = chooseConfig(tenantId, request.providerConfigId());
         var readiness = configService.checkReadiness(tenantId, config.getId());
@@ -105,6 +113,9 @@ public class VoiceCallService {
 
         var phone = phoneNormalizer.toE164(lead.getPhone())
                 .orElseThrow(() -> new IllegalArgumentException("This lead has no valid phone number to call"));
+        compliance.blockReason(tenantId, phone, clock.instant()).ifPresent(reason -> {
+            throw new VoiceCallConflictException(reason);
+        });
         if (callRepository.existsByTenantIdAndLeadIdAndStatusIn(tenantId, lead.getId(), VoiceCallStatus.ACTIVE)) {
             throw new VoiceCallConflictException("An AI call to this lead is already in progress");
         }
@@ -140,6 +151,47 @@ public class VoiceCallService {
         return toResponse(call, lead, config);
     }
 
+    /**
+     * Queues one call of a campaign. The campaign runner has already checked the plan, compliance and the lead;
+     * this checks the provider and that no call to the lead is active. The key makes a retried tick harmless.
+     */
+    @Transactional
+    public VoiceCall queueCampaignCall(UUID tenantId, UUID campaignId, Lead lead, String phoneE164, UUID providerConfigId,
+                                       UUID initiatedBy, String idempotencyKey) {
+        var existing = callRepository.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        var config = chooseConfig(tenantId, providerConfigId);
+        var readiness = configService.checkReadiness(tenantId, config.getId());
+        if (!readiness.ready()) {
+            throw new VoiceCallConflictException("Provider '" + config.getName() + "' is not ready: "
+                    + String.join("; ", readiness.issues()));
+        }
+        registry.getForCalling(config.getProviderType());
+        if (callRepository.existsByTenantIdAndLeadIdAndStatusIn(tenantId, lead.getId(), VoiceCallStatus.ACTIVE)) {
+            throw new VoiceCallConflictException("An AI call to this lead is already in progress");
+        }
+        var call = callRepository.saveAndFlush(VoiceCall.builder()
+                .tenantId(tenantId)
+                .leadId(lead.getId())
+                .campaignId(campaignId)
+                .providerConfigId(config.getId())
+                .providerType(config.getProviderType())
+                .phoneE164(phoneE164)
+                .status(VoiceCallStatus.QUEUED)
+                .initiatedByUserId(initiatedBy)
+                .leadAgentId(lead.getAssignedAgentId())
+                .idempotencyKey(idempotencyKey)
+                .queuedAt(clock.instant())
+                .build());
+        stateService.recordEvent(call, VoiceCallStateService.EVENT_STATUS, VoiceCallStatus.QUEUED,
+                VoiceCallEventSource.CRM, "Started by a campaign");
+        jobQueue.enqueue(tenantId, VoiceJobType.DIAL_CALL, call.getId(), null, Duration.ZERO);
+        log.info("Campaign {} queued call {} to lead {}", campaignId, call.getId(), lead.getId());
+        return call;
+    }
+
     /** Calls visible to the user, newest first, with optional filters. */
     @Transactional(readOnly = true)
     public Page<VoiceCallResponse> listCalls(TenantUser user, UUID leadId, VoiceCallStatus status, ProviderType providerType,
@@ -148,10 +200,8 @@ public class VoiceCallService {
         Specification<VoiceCall> spec = (root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
             predicates.add(cb.equal(root.get("tenantId"), tenantId));
-            if (user.isAgent()) {
-                predicates.add(cb.or(cb.equal(root.get("leadAgentId"), user.getUserId()),
-                        cb.equal(root.get("initiatedByUserId"), user.getUserId())));
-            }
+            recordAccess.visibleAssignees(user).ifPresent(ids -> predicates.add(cb.or(
+                    root.get("leadAgentId").in(ids), cb.equal(root.get("initiatedByUserId"), user.getUserId()))));
             if (leadId != null) predicates.add(cb.equal(root.get("leadId"), leadId));
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (providerType != null) predicates.add(cb.equal(root.get("providerType"), providerType));
@@ -173,9 +223,24 @@ public class VoiceCallService {
         var call = findAccessible(user, callId);
         var events = eventRepository.findAllByCallIdOrderByOccurredAtAscCreatedAtAsc(call.getId()).stream()
                 .map(VoiceCallEventResponse::from).toList();
-        var transcript = transcriptRepository.findByCallId(call.getId()).map(t -> readTranscript(t.getSegmentsJson())).orElse(List.of());
-        return new VoiceCallDetailResponse(toResponse(call), call.getBillableSec(), call.getRecordingUrl(), call.getSummary(),
-                call.getErrorDetail(), call.getLanguage(), events, transcript);
+        boolean mayHear = user.can(com.fms.hr_crm.common.security.Permission.AI_TRANSCRIPTS_VIEW);
+        var transcript = !mayHear ? List.<TranscriptSegment>of()
+                : transcriptRepository.findByCallId(call.getId()).map(t -> readTranscript(t.getSegmentsJson())).orElse(List.of());
+        return new VoiceCallDetailResponse(toResponse(call), call.getBillableSec(), mayHear ? call.getRecordingUrl() : null,
+                call.getSummary(), call.getErrorDetail(), call.getLanguage(), events, transcript,
+                readAnalysis(call.getAnalysisJson()), mayHear);
+    }
+
+    private java.util.Map<String, String> readAnalysis(String json) {
+        if (json == null || json.isBlank()) {
+            return java.util.Map.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<java.util.LinkedHashMap<String, String>>() {});
+        } catch (Exception e) {
+            log.warn("Unreadable call analysis: {}", e.getMessage());
+            return java.util.Map.of();
+        }
     }
 
     /** Stops a call. A call the provider has not received yet is simply cancelled. */
@@ -202,19 +267,15 @@ public class VoiceCallService {
     }
 
     private void assertCanCall(TenantUser user, Lead lead) {
-        if (user.isTenantAdmin()) {
-            return;
+        if (!recordAccess.canSee(user, lead.getAssignedAgentId())) {
+            throw new AccessDeniedException("You can only call leads you are allowed to see");
         }
-        if (user.isAgent() && user.getUserId() != null && user.getUserId().equals(lead.getAssignedAgentId())) {
-            return;
-        }
-        throw new AccessDeniedException("You can only call leads assigned to you");
     }
 
     private VoiceCall findAccessible(TenantUser user, UUID callId) {
         var call = callRepository.findByIdAndTenantId(callId, user.getTenantId())
                 .orElseThrow(() -> new VoiceResourceNotFoundException("Voice call", callId));
-        if (user.isAgent() && !(user.getUserId().equals(call.getLeadAgentId()) || user.getUserId().equals(call.getInitiatedByUserId()))) {
+        if (!recordAccess.canSee(user, call.getLeadAgentId()) && !user.getUserId().equals(call.getInitiatedByUserId())) {
             throw new VoiceResourceNotFoundException("Voice call", callId); // don't reveal other agents' calls
         }
         return call;

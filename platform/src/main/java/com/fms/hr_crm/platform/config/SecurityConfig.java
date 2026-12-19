@@ -32,14 +32,25 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Platform back office: any platform role may read, only PLATFORM_ADMIN may change things
-                .requestMatchers(HttpMethod.GET, "/api/platform/**")
-                    .hasAnyRole("PLATFORM_ADMIN", "PLATFORM_AGENT", "PLATFORM_VIEWER")
-                .anyRequest().hasRole("PLATFORM_ADMIN")
+                // Platform back office, by permission (see RolePermissions)
+                .requestMatchers(HttpMethod.GET, "/api/platform/audit").hasAuthority("AUDIT_VIEW")
+                .requestMatchers(HttpMethod.GET, "/api/platform/dashboard", "/api/platform/stats")
+                    .hasAuthority("PLATFORM_REPORTS_VIEW")
+                .requestMatchers("/api/platform/account-requests", "/api/platform/account-requests/**")
+                    .hasAuthority("SUPPORT_ACTIONS")
+                .requestMatchers("/api/platform/billing/**").hasAuthority("SUBSCRIPTIONS_MANAGE")
+                .requestMatchers("/api/platform/notifications/**").hasAuthority("SUPPORT_ACTIONS")
+                .requestMatchers(HttpMethod.GET, "/api/platform/**").hasAuthority("TENANTS_VIEW")
+                .requestMatchers("/api/platform/reset-password", "/api/platform/unlock-user").hasAuthority("SUPPORT_ACTIONS")
+                .requestMatchers("/api/platform/plans", "/api/platform/plans/**").hasAuthority("SUBSCRIPTIONS_MANAGE")
+                .requestMatchers("/api/platform/tenants/*/subscription/**", "/api/platform/tenants/*/subscription",
+                        "/api/platform/tenants/*/license").hasAuthority("SUBSCRIPTIONS_MANAGE")
+                .anyRequest().hasAuthority("TENANTS_MANAGE")
             )
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+        com.fms.hr_crm.common.security.SecurityHeaders.apply(http);
         return http.build();
     }
 

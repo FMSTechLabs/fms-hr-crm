@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateDealRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateDealRequest;
 import com.fms.hr_crm.tenant.model.dto.response.DealResponse;
@@ -76,6 +77,6 @@ public class DealService {
 
     private Deal findOrThrow(UUID tenantId, UUID dealId) {
         return dealRepository.findByIdAndTenantId(dealId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Deal not found: " + dealId));
+                .orElseThrow(() -> new ResourceNotFoundException("Deal", dealId));
     }
 }

@@ -1,10 +1,12 @@
 package com.fms.hr_crm;
 
+import com.fms.hr_crm.support.InvitationInbox;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,7 +29,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("h2")
+@Import(InvitationInbox.class)
 class ModuleWiringIntegrationTest {
+
+    @Autowired InvitationInbox inbox;
 
     // Test-only seed credentials from DataInitializer (h2 profile)
     private static final String OWNER_EMAIL = "owner@hrcrm.local";
@@ -48,11 +53,12 @@ class ModuleWiringIntegrationTest {
         var created = mockMvc.perform(post("/api/platform/tenants").header("Authorization", ownerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("name", "Wiring " + suffix, "plan", "STARTER", "adminEmail", adminEmail,
-                                "adminFirstName", "Ada", "adminLastName", "Admin", "adminPassword", "Admin123!"))))
+                                "adminFirstName", "Ada", "adminLastName", "Admin"))))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         var tenantId = objectMapper.readTree(created).get("id").asText();
 
+        inbox.accept(adminEmail, "Admin123!");
         var adminToken = token(login(adminEmail, "Admin123!").andExpect(status().isOk()));
         mockMvc.perform(get("/api/tenant/admin/users").header("Authorization", adminToken))
                 .andExpect(status().isOk())
@@ -62,8 +68,10 @@ class ModuleWiringIntegrationTest {
         mockMvc.perform(post("/api/tenant/admin/users").header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("firstName", "Ravi", "lastName", "Agent", "email", agentEmail,
-                                "password", "Agent123!", "role", "AGENT"))))
+                                "role", "AGENT"))))
                 .andExpect(status().isCreated());
+        login(agentEmail, "Agent123!").andExpect(status().is4xxClientError());   // not accepted yet
+        inbox.accept(agentEmail, "Agent123!");
         login(agentEmail, "Agent123!").andExpect(status().isOk());
 
         // auth asks platform for the tenant's status at sign-in

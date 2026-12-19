@@ -6,6 +6,7 @@ public enum AuditAction {
     TENANT_CREATED,
     TENANT_UPDATED,
     TENANT_DELETED,
+    TENANT_PROVISIONING_RETRIED,
 
     // Status transitions
     TENANT_ACTIVATED,
@@ -28,5 +29,20 @@ public enum AuditAction {
 
     // Support
     PASSWORD_RESET,
-    USER_UNLOCKED
+    USER_UNLOCKED,
+    // Customer requests (support, data export, cancellation)
+    ACCOUNT_REQUEST_CREATED,
+    ACCOUNT_REQUEST_UPDATED,
+    // Plans
+    PLAN_CREATED,
+    PLAN_UPDATED,
+    // Billing
+    SUBSCRIPTION_STATUS_CHANGED,
+    INVOICE_ISSUED,
+    INVOICE_UPDATED,
+    PAYMENT_SUBMITTED,
+    PAYMENT_CONFIRMED,
+    PAYMENT_REJECTED,
+    PAYMENT_REFUNDED,
+    BILLING_SETTINGS_UPDATED
 }

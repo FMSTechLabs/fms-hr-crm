@@ -1,205 +1,95 @@
-# HR CRM — Feature Inventory
+# HR CRM: what the product does
 
-_Module table updated 2026-12-13 for the modular monolith. Feature review: 2026-12-12, against `master` @ `45ca15b`. Everything below was checked in the code, and the key flows were run locally on the `local` (H2) profile._
+_Rewritten 2026-12-19 at the end of the SaaS build (phases 1 to 7, branch `feature/saas-phase7`). The step-by-step
+history with the tests behind each line is in `SAAS_IMPLEMENTATION_STATUS.md`; the test numbers in `TEST_REPORT.md`._
 
-This file lists what the code does **today**. Each feature is marked:
+HR CRM is a multi-tenant SaaS CRM for real estate agencies (India first, Singapore next), with an AI calling centre.
+One Spring Boot app (modular monolith) and a React web app.
 
-- ✅ **Working**: in the code, and checked locally or clearly wired end to end
-- ⚠️ **Partial**: in the code, but with a gap or bug (described inline)
-- 📄 **Docs only**: described in `CLAUDE.md` / `MODULE_STRUCTURE.md`, but there is no module or code for it
+## 1. Modules
 
----
+| Module | What it owns |
+|---|---|
+| `app` | The Spring Boot main, configuration per environment, CORS, fallback security, probes, metrics, API docs, all `@SpringBootTest` tests |
+| `common` | Roles and permissions, the interfaces modules call each other through (`common.api`), tenant context, Liquibase factory, observability helpers |
+| `auth` | Accounts, sign-in, sessions, invitations, password reset, memberships in several agencies (`/auth/**`) |
+| `platform` | Our back office: agencies, provisioning, plans, subscriptions, invoices, UPI payments, usage, support (`/api/platform/**`, `/api/public/**`) |
+| `tenant` | The agency CRM and the AI calling centre (`/api/tenant/**`), one database schema per agency |
+| `notification` | Email outbox with retries, in-app notifications and preferences (`/api/notifications/**`) |
+| `ai` | The only code that calls Claude (lead scoring) |
+| `hr-frontend` | Public website, platform screens and agency screens |
 
-## 1. System at a glance
+Not built: WhatsApp, Twilio calling, HR operations (payroll, leave). They are planned as modules.
 
-| Module | Port | Status | What it does |
-|---|---|---|---|
-| `app` | 8080 | ✅ | The one Spring Boot app. Assembles every module, holds the config, CORS and the fallback security chain, and the integration tests |
-| `auth` | — | ✅ | Login, JWT and refresh tokens, register, change password; reset/unlock for the platform's support tools (called in process) |
-| `platform` | — | ✅ | SaaS back office: tenants, status, subscriptions, licences, audit, support |
-| `tenant` | — | ✅ | The CRM each tenant uses: leads, clients, properties, appointments, deals, tasks, notes, users, teams, settings, AI Calling Centre |
-| `lead` | — | ✅ | Recruitment leads and recruiters with a status pipeline (`/api/leads`, `/api/recruiters`, `/api/dashboard`) |
-| `common` | — | ✅ | Shared `UserRole`/`UserType`, the interfaces modules call each other through (`common.api`), the schema-aware Liquibase factory |
-| `hr-frontend` | 5173 | ✅ | React 19 + Vite SPA, with separate menus for platform users and tenant users |
-| calling | — | 📄 | No module. The frontend pages for it exist |
-| AI (Claude) | — | 📄 | Docs only (Claude lead scoring, call summaries, resume parsing) |
-| notification / WhatsApp | — | 📄 | Docs only |
-| ops | — | 📄 | Docs only (employees, payslips, leave) |
+## 2. Public website and sign-up
 
-> **Since 2026-12-13 the backend is a modular monolith** (like FundDash): one Spring Boot app on port 8080 built from Maven modules. The registry and gateway are gone, and modules call each other through Java interfaces instead of Feign/HTTP. Sections below that mention services, ports 8081–8088 or the gateway describe the old layout; the module of the same name now holds that code.
+- Landing, features and pricing pages (plans and prices come from the database), terms and privacy (draft wording).
+- Self sign-up: company, country, currency, time zone, plan; 14-day trial; activation email; the agency's schema and
+  defaults are created by a recorded, retryable provisioning run. Bots are filtered (honeypot, rate limit).
 
-> **Domain note:** `hr-tenant-service` is modelled as a **real-estate CRM** (properties with bedrooms and sq ft, deals with sale price and commission, viewing appointments). The **recruitment** model (candidates, recruiters, position required) lives in `hr-lead-service`, and the current UI does not use it.
+## 3. Accounts and security
 
----
+- Invitations instead of typed passwords; accept page sets the password. Forgot and reset password, email
+  verification, password rules and history.
+- Sessions per device, list and end them, login history, lockout after 5 wrong passwords, rate limits.
+- One person can work for several agencies and switch between them.
+- Roles: platform admin, support, finance, viewer; agency owner, admin, sales manager, sales agent, finance, viewer.
+  Every endpoint checks a permission; agents see their own records, managers their team, others all.
+  Agencies can make custom roles that narrow a built-in role.
+- Access is re-checked on every request (session, account, membership, agency status), so removal works at once.
 
-## 2. Users, roles and login
+## 4. Agency CRM
 
-### Roles actually in the code (`hr-common` `UserRole`)
-`PLATFORM_ADMIN`, `PLATFORM_AGENT`, `PLATFORM_VIEWER`, `TENANT_ADMIN`, `TENANT_AGENT`, `TENANT_VIEWER`
+- Leads, clients, properties, appointments (calendar), deals with commission, tasks, notes, teams, offices.
+- Lead CSV import with preview, export, bulk assign, duplicate detection and merge.
+- Record pages with an activity timeline and documents (local folder or Supabase storage, plan storage limit).
+- Reminders for appointments and due tasks; in-app and email notifications with per-person preferences.
+- Reports: pipeline, sources and conversion, deals and commission per agent, agent activity, AI call results;
+  download as CSV or Excel.
+- Account page: subscription and usage, notification settings, requests to our team, audit history.
 
-> 📄 The roles listed in `CLAUDE.md` (`PLATFORM_OWNER`, `SUPPORT_ADMIN`, `RECRUITER`, `HR_LEAD`, `VIEWER`) are **not** the live enum. The old enum in `hr-auth-service/.../entity/UserRole.java` is fully commented out.
+## 5. AI calling centre
 
-The tenant service maps its own roles `ADMIN / AGENT / VIEWER` to `TENANT_ADMIN / TENANT_AGENT / TENANT_VIEWER` when it provisions logins.
+- Providers per agency: built-in sandbox and Bolna (built from Bolna's docs; never run against a live account).
+  Live calls stay off until `voice.live-calls-authorized` is set and the agency's provider is configured.
+- One-off AI calls from a lead, and campaigns: preview, calling hours, concurrency, retries, pause, resume, stop.
+- Call results update the lead: interest level, contacted, follow-up task, notice to the agent, do-not-call on opt-out.
+- Compliance: do-not-call list, calling hours and days in the agency's time zone, transcript permission, retention.
+- Dashboard: calls, answer rate, talk minutes, outcomes, per agent and per day; call history with filters.
+- AI lead scoring (Claude): score 0 to 100, reason, suggested next step and follow-up date, turned into a task in one
+  click; rescored after each answered call. Off until `app.ai.enabled` and `ANTHROPIC_API_KEY` are set; no name,
+  phone number or email is sent.
 
-### Seeded dev users (`DataInitializer`, only when the users table is empty)
-| Email | Password | Role |
-|---|---|---|
-| `owner@hrcrm.local` | `Owner123!` | PLATFORM_ADMIN |
-| `admin@demo.local` | `Admin123!` | TENANT_ADMIN |
-| `recruiter@demo.local` | `Admin123!` | TENANT_AGENT |
+## 6. Billing (our side)
 
-⚠️ The two seeded tenant users get a **random `tenantId`** that matches no tenant in platform-service, so their data is not linked to any real tenant. To test the CRM, create a tenant as the owner and log in as its admin.
+- Plans as data with prices, trial days, limits and features; limits enforced on the server (users, seats, teams,
+  custom roles, AI calling minutes and calls, storage).
+- Subscriptions with trial, active, past due, grace, suspended, cancelled, expired; suspended and expired agencies
+  are read-only.
+- Invoices with GST by country, PDF; manual UPI payment with UTR verification by our finance staff; daily billing run.
+- Usage snapshots per agency per day.
 
-### Auth features (`hr-auth-service`, `/auth/**`)
-| Feature | Endpoint | Status |
-|---|---|---|
-| Login with email + password (the JSON field is `username`) → access token (15 min) + refresh token (7 days) | `POST /auth/login` | ✅ |
-| JWT claims: `sub`(email), `userId`, `role`, `tenantId`, `userType` | — | ✅ |
-| Blocks login for SUSPENDED or INACTIVE users | — | ✅ |
-| Blocks tenant users when their tenant is SUSPENDED or INACTIVE (calls platform-service; lets the login through if platform-service is down) | — | ✅ |
-| Refresh-token rotation (the old token is revoked) | `POST /auth/refresh` | ✅ |
-| Logout (revokes the refresh token) | `POST /auth/logout` | ✅ |
-| Validate a token | `GET /auth/validate?token=` | ✅ |
-| Register a user (used service-to-service) | `POST /auth/register` | ✅ (⚠️ open to anyone, no auth) |
-| Change own password (revokes all sessions, clears `mustChangePassword`) | `POST /auth/change-password` | ✅ API · ⚠️ there is no UI page |
-| Admin reset password (sets `mustChangePassword`) | `POST /auth/admin/reset-password` | ✅ |
-| Admin unlock user | `POST /auth/admin/unlock-user` | ✅ |
-| H2 console (h2 profile) | `/h2-console` on 8080 | ✅ |
+## 7. Platform back office
 
-### Frontend auth
-- ✅ Login page. The access token is kept in memory and the refresh token in `localStorage`. The session is restored on reload.
-- ✅ Axios interceptor: on a 401 it refreshes once and retries, then sends the user to `/login`.
-- ⚠️ When `mustChangePassword` is true, the app goes to `/change-password`, but that route does not exist, so it falls back to the dashboard. All seeded users have this flag.
-- ⚠️ The Vite proxy forwards `/login` to the gateway, so a **hard reload on `/login` returns 401**. Open `http://localhost:5173/` instead.
+Dashboard, agencies (create, status, provisioning steps and retry), subscriptions, plans, payments to verify,
+billing settings and tax rules, customer requests, support tools, email delivery (send a failed email again), audit.
 
----
+## 8. Running in production
 
-## 3. Platform staff (userType = PLATFORM)
+Health probes, graceful shutdown, security headers, JSON logs with request ids, business metrics behind a token,
+error reporting hook, OpenAPI docs (off in prod). See `RUNBOOK.md`, and `COMPLIANCE.md` for telemarketing and data
+protection controls and what still needs legal review.
 
-UI menu: **Dashboard · Tenants · Subscriptions · Audit Logs · Support**
+## 9. Waiting on vinay
 
-| Feature | Backend endpoint (`/api/platform/...`) | UI | Status |
-|---|---|---|---|
-| Dashboard counters: total, active, trial, suspended and inactive tenants, total users, new this month | `GET /dashboard`, `GET /stats` | Platform Home | ✅ |
-| List tenants, filter by status, search by name, paged | `GET /tenants?status&search&page&size` | Platform Home, Tenants | ✅ |
-| View one tenant | `GET /tenants/{id}` | — | ✅ |
-| **Create tenant** (name, plan, first admin's name, email and password). Saves the tenant as `TRIAL`, provisions the `TENANT_ADMIN` login in auth-service, and writes an audit entry | `POST /tenants` | "+ New Tenant" | ✅ checked |
-| Edit tenant name and plan | `PUT /tenants/{id}` | Tenants | ✅ |
-| Activate, suspend or deactivate a tenant (suspend sets `suspendedAt`) | `PUT /tenants/{id}/activate\|suspend\|deactivate` | Row actions | ✅ |
-| Delete a tenant (only allowed when it is INACTIVE) | `DELETE /tenants/{id}` | Row action | ✅ |
-| Add another tenant admin | `POST /tenants/{id}/admin` | — | ✅ API only |
-| Plans: `STARTER`, `PROFESSIONAL`, `ENTERPRISE` | — | — | ✅ |
-| List subscriptions | `GET /subscriptions` (paged) | Subscriptions | ⚠️ the UI expects a plain array but the API returns a page |
-| Set plan and expiry date | `PUT /tenants/{id}/subscription` | Edit Plan | ✅ |
-| Renew by N months / cancel | `PUT /tenants/{id}/subscription/renew?months=`, `/cancel` | Renew / Cancel buttons | ⚠️ the UI calls `POST /subscriptions/{id}/renew\|cancel`, which does not exist |
-| Upgrade / downgrade (checks the direction) | `PUT /tenants/{id}/subscription/upgrade\|downgrade?plan=` | — | ✅ API only |
-| Licence limits: max recruiters, max viewers, storage MB, resume upload limit | `PUT /tenants/{id}/license` | API client exists | ⚠️ limits are saved, but nothing enforces them (`validateRecruiterLimit` and `validateViewerLimit` are never called) |
-| Audit log: every tenant, subscription, licence and support action, filtered by tenant and action, paged | `GET /audit` | Audit Logs | ✅ checked |
-| Support: reset a user's password | `POST /reset-password` | Support | ⚠️ the UI calls `/support/reset-password` (wrong path) |
-| Support: unlock a user | `POST /unlock-user` | Support | ⚠️ the UI calls `/support/unlock-user` (wrong path) |
-| Internal tenant status check, used by auth-service at login | `GET /internal/tenants/{id}/status` | — | ✅ |
+- Bolna API key and go-ahead for a live test call.
+- Supabase project URL, bucket and service key per environment (until then documents use the local folder).
+- Sender email address and SMTP login per environment.
+- Final plan prices, seller name, address and GSTIN (Billing settings screen), `VITE_SALES_EMAIL`.
+- Anthropic API key, if AI scoring should be on.
+- Lawyer review of terms, privacy and `COMPLIANCE.md`.
 
-⚠️ **There is no role check** on platform endpoints. Any logged-in user, tenant users included, can call `/api/platform/**`. I checked this: a TENANT_ADMIN token could list all tenants.
-
----
-
-## 4. Tenant users (userType = TENANT), `hr-tenant-service`
-
-All data is scoped by the `tenantId` in the JWT, which follows the CLAUDE.md rule. The API is split into three areas: `/api/tenant/admin`, `/api/tenant/agent` and `/api/tenant/viewer`.
-
-⚠️ **The role areas are not enforced.** Any tenant user can call any of the three areas. I checked this: an AGENT token could list the admin's users.
-
-### 4.1 Tenant Admin (`TENANT_ADMIN`)
-UI menu: Dashboard · Leads · Clients · Properties · Appointments · Deals · Tasks · **Admin:** Users · Teams · Settings
-
-| Feature | Endpoint (`/api/tenant/admin/...`) | Status |
-|---|---|---|
-| Dashboard: leads, clients, properties, total, open and closed-won deals, users | `GET /dashboard` | ✅ |
-| Users: list, view, create (also provisions the login in auth-service), update (name, role, status, team), delete | `/users`, `/users/{id}` | ✅ create checked. ⚠️ deleting a user does not remove or disable their login in auth-service |
-| Teams: list, create, update, delete (name, description, lead agent) | `/teams`, `/teams/{id}` | ✅ |
-| Assign a lead to an agent | `PATCH /leads/{id}/assign` | ✅ |
-| Company settings: name, logo URL, timezone, currency, lead sources | `GET/PUT /settings` | ✅ |
-| Office locations: list, add, delete (with an HQ flag) | `/settings/offices` | ✅ |
-
-### 4.2 Agent (`TENANT_AGENT`)
-UI menu: Dashboard · My Leads · My Clients · My Properties · Appointments · My Deals · My Tasks
-
-| Feature | Endpoint (`/api/tenant/agent/...`) | Status |
-|---|---|---|
-| My leads: list (assigned to me), view, create (assigned to me), update | `/leads` | ⚠️ creating a lead **without a `status` returns 500** (`NULL not allowed for column STATUS`). It works when `status` is sent |
-| Lead statuses: NEW → CONTACTED → QUALIFIED → PROPOSAL → NEGOTIATION → CLOSED_WON / CLOSED_LOST (any change is allowed) | — | ✅ |
-| My clients: list, view, create (optionally linked to a lead) | `/clients` | ✅ checked |
-| My properties: list, view, create, update (category RESIDENTIAL / COMMERCIAL / LAND / INDUSTRIAL; status AVAILABLE / SOLD / RENTED / UNDER_OFFER / OFF_MARKET; price, address, beds, baths, sq ft, owner) | `/properties` | ✅ |
-| Appointments: list mine, schedule (client + property + time), set status COMPLETED / CANCELLED / NO_SHOW | `/appointments`, `PATCH /appointments/{id}/status` | ✅ |
-| Deals: list mine, view, create (property + client + price + commission, all required), update status OPEN / UNDER_CONTRACT / CLOSED_WON / CLOSED_LOST (closing sets `closedAt`) | `/deals` | ✅ |
-| Tasks: list mine, view, create (title, description, assignee, due date, optional linked record), update status TODO / IN_PROGRESS / DONE / CANCELLED | `/tasks` | ✅ checked |
-| Notes on any record (entityType + entityId): list, add, delete | `/notes` | ✅ API · no dedicated UI |
-| Dashboard | uses `/api/tenant/viewer/dashboard` | ✅ |
-
-### 4.3 Viewer (`TENANT_VIEWER`)
-Read-only API: dashboard, leads, clients, properties, appointments, deals, settings, offices (`/api/tenant/viewer/...`). ✅
-
-⚠️ The frontend sidebar checks for `role === 'VIEWER'`, but the token carries `TENANT_VIEWER`, so **viewers get the agent menu**.
-
-⚠️ There is a mismatch in `TenantUser` (the security principal): `isAgent()` / `isViewer()` check `RECRUITER` / `AGENT` / `VIEWER`, which are not the real role names. These helpers are not used yet.
-
----
-
-## 5. Recruitment leads (`hr-lead-service`), present in the backend but not in the UI
-
-This is the original recruitment-agency feature set. The gateway routes `/api/leads`, `/api/recruiters` and `/api/dashboard` here.
-
-| Feature | Endpoint | Status |
-|---|---|---|
-| Candidate leads: name, phone, email, company, position required, source (REFERRAL / PORTAL / WALK_IN / COLD_CALL / SOCIAL_MEDIA / OTHER) | `POST/GET /api/leads`, `GET /api/leads/{id}` | ⚠️ see §6 |
-| Duplicate check by phone or email within a tenant | — | ✅ in code |
-| **Round-robin auto-assignment** to the active recruiter with the fewest leads | — | ✅ in code |
-| Status pipeline with enforced transitions: NEW → CONTACTED → INTERESTED / NOT_INTERESTED → CONVERTED → CLOSED. Moving to CONTACTED stamps `lastContactedAt` | `POST /api/leads/{id}/transition` | ✅ in code. ⚠️ the `note` field is accepted but thrown away |
-| Reassign the recruiter | `POST /api/leads/{id}/assign?recruiterId=` | ✅ in code |
-| Soft delete (`deletedAt`) | `DELETE /api/leads/{id}` | ✅ in code |
-| Pipeline counts by status | `GET /api/leads/pipeline/stats` | ✅ in code |
-| Recruiter dashboard (pipeline + top 5 recruiters) | `GET /api/dashboard/stats` | ✅ runs |
-| Recruiters: list (with count of leads assigned), onboard, deactivate, search by name | `/api/recruiters` | ✅ runs |
-| Onboarding a recruiter also tries to create a login in calling-service | — | ⚠️ calling-service does not exist, so this fails quietly with a warning |
-| CSV lead import (name, phone, email, company, position, source, recruiter_id), with per-row errors | `CsvImportService` | ⚠️ the service exists but **no endpoint exposes it** |
-| AI score / label (HOT / WARM / COLD) fields | — | 📄 the fields exist, but no AI service fills them |
-| Internal endpoints for calling-service: campaign queue, status update, recruiter's leads, lead phone (protected by the `X-Internal-Service` header) | `/api/leads/internal/**` | ✅ in code |
-| Thymeleaf pages (`templates/dashboard.html`, `leads/`, `recruiters/`, `login.html`) | — | ⚠️ the templates exist, but no MVC controller serves them |
-
-The frontend has `LeadsPage`, `LeadDetailPage`, `RecruitersPage`, `DashboardPage`, `CallsPage`, `CallDetailPage` and `CampaignsPage` with API clients, but **none of these pages are routed in `App.tsx`**, so they cannot be reached.
-
----
-
-## 6. Known gaps and bugs found during this review
-
-> **Status (branch `fix/review-bugs`):** all 11 items below are fixed, with unit and integration tests. Other fixes on that branch: tenant ids are now handled as UUID strings in the frontend; agent and viewer roles are checked by their real names (`TENANT_AGENT`, `TENANT_VIEWER`); new tasks default to the creator; the admin can see and assign every lead, client, deal and task; Clients, Deals, Appointments, Tasks, Teams and Users use dropdowns instead of typing ids; a wrong role now gets 403 instead of 401.
->
-> **Still open:** deleting a tenant user does not disable their login; the lead-service status transition note is discarded; the CSV lead import has no endpoint.
-
-1. **Maven build fails on a clean checkout.** `hr-auth-service/.../entity/UserRole.java` is fully commented out, and `DataInitializer` imports `entity.*`, so javac reports "file does not contain class UserRole". I deleted that empty file in a scratch copy to build for this review. The repository is unchanged. The fix is to delete the file.
-2. **lead-service ignores the JWT.** It has no JWT filter, so `@AuthenticationPrincipal UserPrincipal` is always null. `/api/leads` therefore errors (403 through the gateway), while `/api/recruiters` and `/api/dashboard` fall back to a hard-coded tenant `00000000-...-0001`. All `/api/**` paths are also `permitAll()`.
-3. Platform and tenant APIs have no role checks (§3, §4).
-4. Frontend ↔ backend path mismatches: subscription renew/cancel, support reset/unlock, and the shape of the subscriptions list (§3).
-5. Creating a tenant lead without a `status` returns 500. Lombok `@Builder` overrides the field default with null.
-6. Licence limits are saved but never enforced.
-7. The viewer sidebar role check is wrong (`VIEWER` instead of `TENANT_VIEWER`).
-8. There is no `/change-password` page, although login sends users there.
-9. A hard reload on `/login` returns 401 because of the Vite proxy rule.
-10. `/auth/register` is public, so anyone can create a user with any role.
-11. The first tenant admin (created by platform-service) gets a login but no `tenant_users` row, so that admin does not appear in their own Users list or in the dashboard user count.
-
----
-
-## 7. Docs-only features (no code yet) 📄
-
-- **AI service (8082):** Claude lead scoring, call summaries, resume parsing (WireMock tests are planned in CLAUDE.md)
-- **Calling service (8083):** Twilio calls, number masking, campaigns, Twilio voice token. The frontend pages and gateway routes exist, the service does not
-- **WhatsApp / notification service (8084):** Meta WhatsApp API
-- **Ops service (8085):** employees, payslips, leave
-
----
-
-## 8. Running it locally
+## 10. Running it locally
 
 ```bash
 sh ./mvnw clean package -DskipTests
@@ -207,4 +97,5 @@ cp .env.local.example .env.local         # fill in the Neon dev branch details
 sh scripts/run/start.sh local            # or: preprod | prod | h2 (in-memory, no env file)
 ```
 
-Open `http://localhost:5173/`. Environments, Neon and email setup: see `docs/ENVIRONMENTS.md`.
+Open `http://localhost:5173/`. Demo logins on `local` and `h2`: admin@demo.local / Admin123!.
+API docs: `http://localhost:8080/swagger-ui.html`. Environments: `ENVIRONMENTS.md`.

@@ -38,3 +38,6 @@ build/
 /.env.*
 !/.env.*.example
 hr-frontend/.env*.local
+
+# local document storage (development)
+data/

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 2.5: TENANT_AGENT is now SALES_AGENT and PLATFORM_AGENT is PLATFORM_SUPPORT -->
+    <changeSet id="10" author="hr-crm">
+        <update tableName="users">
+            <column name="role" value="SALES_AGENT"/>
+            <where>role = 'TENANT_AGENT'</where>
+        </update>
+        <update tableName="users">
+            <column name="role" value="PLATFORM_SUPPORT"/>
+            <where>role = 'PLATFORM_AGENT'</where>
+        </update>
+        <update tableName="tenant_memberships">
+            <column name="role" value="SALES_AGENT"/>
+            <where>role = 'TENANT_AGENT'</where>
+        </update>
+        <update tableName="tenant_memberships">
+            <column name="role" value="PLATFORM_SUPPORT"/>
+            <where>role = 'PLATFORM_AGENT'</where>
+        </update>
+        <update tableName="user_invitations">
+            <column name="role" value="SALES_AGENT"/>
+            <where>role = 'TENANT_AGENT'</where>
+        </update>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,11 +1,18 @@
 package com.fms.hr_crm.auth.api;
 
+import com.fms.hr_crm.auth.invitation.InvitationService;
+import com.fms.hr_crm.auth.password.PasswordChangeService;
+import com.fms.hr_crm.common.api.auth.InviteUserRequest;
+import com.fms.hr_crm.common.api.auth.InviteUserResponse;
+import com.fms.hr_crm.auth.repository.UserRepository;
 import com.fms.hr_crm.auth.dto.RegisterRequest;
+import com.fms.hr_crm.auth.entity.UserStatus;
 import com.fms.hr_crm.auth.entity.UserType;
 import com.fms.hr_crm.auth.service.AuthService;
 import com.fms.hr_crm.common.api.auth.RegisterUserRequest;
 import com.fms.hr_crm.common.api.auth.RegisterUserResponse;
 import com.fms.hr_crm.common.api.auth.ResetPasswordRequest;
+import com.fms.hr_crm.common.api.auth.SetUserStatusRequest;
 import com.fms.hr_crm.common.api.auth.UnlockUserRequest;
 import com.fms.hr_crm.common.api.auth.UserAccountApi;
 import com.fms.hr_crm.common.model.UserRole;
@@ -32,7 +39,15 @@ import java.util.stream.Collectors;
 public class UserAccountApiAdapter implements UserAccountApi {
 
     private final AuthService authService;
+    private final InvitationService invitationService;
+    private final PasswordChangeService passwordChangeService;
+    private final UserRepository userRepository;
     private final Validator validator;
+
+    @Override
+    public java.util.Optional<java.util.UUID> findUserIdByEmail(String email) {
+        return userRepository.findByEmail(email).map(com.fms.hr_crm.auth.entity.User::getId);
+    }
 
     @Override
     public RegisterUserResponse registerUser(RegisterUserRequest request) {
@@ -41,7 +56,7 @@ public class UserAccountApiAdapter implements UserAccountApi {
                 request.password(),
                 request.firstName(),
                 request.lastName(),
-                request.role() != null ? UserRole.valueOf(request.role()) : null,
+                request.role() != null ? UserRole.parse(request.role()) : null,
                 request.userType() != null ? UserType.valueOf(request.userType()) : null,
                 request.tenantId(),
                 request.tenantName());
@@ -52,15 +67,65 @@ public class UserAccountApiAdapter implements UserAccountApi {
     }
 
     @Override
+    public InviteUserResponse inviteUser(InviteUserRequest request) {
+        validate(request);
+        var caller = currentCallerEmail();
+        log.debug("Module call: invite {} as {} (by {})", request.email(), request.role(), caller);
+        return invitationService.invite(request, caller);
+    }
+
+    @Override
+    public InviteUserResponse inviteFirstOwner(java.util.UUID tenantId, String email, String firstName,
+                                               String lastName, String createdBy) {
+        return invitationService.inviteFirstOwner(tenantId, email, firstName, lastName, createdBy);
+    }
+
+    @Override
+    public boolean mayOwnNewTenant(String email) {
+        return invitationService.mayOwnNewTenant(email);
+    }
+
+    @Override
+    public InviteUserResponse resendInvitation(java.util.UUID userId) {
+        return invitationService.resend(userId, currentCallerEmail());
+    }
+
+    @Override
+    public void acceptInvitationForSeed(java.util.UUID userId, String password) {
+        invitationService.acceptForSeed(userId, password);
+    }
+
+    @Override
+    public void revokeInvitation(java.util.UUID userId) {
+        invitationService.revoke(userId, currentCallerEmail());
+    }
+
+    @Override
+    public void setUserRole(java.util.UUID userId, String role) {
+        authService.setUserRole(userId, UserRole.parse(role), currentCallerEmail());
+    }
+
+    @Override
+    public void deleteUser(java.util.UUID userId) {
+        authService.deleteUser(userId, currentCallerEmail());
+    }
+
+    @Override
     public void adminResetPassword(ResetPasswordRequest request) {
         validate(request);
-        authService.adminResetPassword(request.email(), request.newPassword());
+        passwordChangeService.adminReset(request.email(), request.newPassword());
     }
 
     @Override
     public void unlockUser(UnlockUserRequest request) {
         validate(request);
         authService.unlockUser(request.email());
+    }
+
+    @Override
+    public void setUserStatus(SetUserStatusRequest request) {
+        validate(request);
+        authService.setUserStatus(request.userId(), UserStatus.parse(request.status()), currentCallerEmail());
     }
 
     private String currentCallerEmail() {

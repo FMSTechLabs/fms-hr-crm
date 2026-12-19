@@ -1,6 +1,7 @@
 package com.fms.hr_crm.auth.config;
 
 import com.fms.hr_crm.common.security.SecurityChainOrder;
+import com.fms.hr_crm.auth.ratelimit.AuthRateLimitFilter;
 import com.fms.hr_crm.auth.security.JwtAuthFilter;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,21 +32,26 @@ public class SecurityConfig {
 
     @Bean
     @Order(SecurityChainOrder.AUTH)
-    public SecurityFilterChain authSecurityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
+    public SecurityFilterChain authSecurityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter,
+                                                       AuthRateLimitFilter rateLimitFilter) throws Exception {
         http
             .securityMatcher("/auth/**")
             .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/auth/login", "/auth/refresh", "/auth/validate", "/auth/logout").permitAll()
-                // Only admins may create users; AuthService also checks tenant admins stay inside their tenant
-                .requestMatchers("/auth/register").hasAnyRole("PLATFORM_ADMIN", "TENANT_ADMIN")
+                .requestMatchers("/auth/login", "/auth/refresh", "/auth/validate", "/auth/logout",
+                        "/auth/invitations/preview", "/auth/invitations/accept",
+                        "/auth/password/forgot", "/auth/password/reset", "/auth/email/verify").permitAll()
+                // Only admins may create users; UserAdministrationPolicy also keeps tenant admins inside their tenant
+                .requestMatchers("/auth/register").hasAnyAuthority("PLATFORM_USERS_MANAGE", "USERS_CREATE")
                 .anyRequest().authenticated()
             )
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(jwtAuthFilter, AuthRateLimitFilter.class);
+        com.fms.hr_crm.common.security.SecurityHeaders.apply(http);
         return http.build();
     }
 

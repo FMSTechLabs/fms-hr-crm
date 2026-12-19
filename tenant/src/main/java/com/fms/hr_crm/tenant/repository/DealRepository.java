@@ -13,5 +13,7 @@ public interface DealRepository extends JpaRepository<Deal, UUID> {
     Optional<Deal> findByIdAndTenantId(UUID id, UUID tenantId);
     List<Deal> findAllByTenantIdAndAgentId(UUID tenantId, UUID agentId);
     List<Deal> findAllByTenantIdAndStatus(UUID tenantId, DealStatus status);
+    List<Deal> findAllByTenantIdAndClientId(UUID tenantId, UUID clientId);
+    List<Deal> findAllByTenantIdAndPropertyId(UUID tenantId, UUID propertyId);
     long countByTenantIdAndStatus(UUID tenantId, DealStatus status);
 }

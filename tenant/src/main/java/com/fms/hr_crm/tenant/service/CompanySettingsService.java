@@ -1,5 +1,7 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.account.TenantAuditRecorder;
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateOfficeLocationRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateCompanySettingsRequest;
 import com.fms.hr_crm.tenant.model.dto.response.CompanySettingsResponse;
@@ -23,6 +25,7 @@ public class CompanySettingsService {
 
     private final CompanySettingsRepository settingsRepository;
     private final OfficeLocationRepository officeLocationRepository;
+    private final TenantAuditRecorder audit;
 
     public CompanySettingsResponse getSettings(UUID tenantId) {
         log.debug("Getting company settings for tenant {}", tenantId);
@@ -41,7 +44,26 @@ public class CompanySettingsService {
         if (request.timezone() != null) settings.setTimezone(request.timezone());
         if (request.currency() != null) settings.setCurrency(request.currency());
         if (request.leadSources() != null) settings.setLeadSources(request.leadSources());
-        return CompanySettingsResponse.from(settingsRepository.save(settings));
+        var saved = settingsRepository.save(settings);
+        audit.record(tenantId, "COMPANY_SETTINGS_UPDATED", "Company settings updated");
+        return CompanySettingsResponse.from(saved);
+    }
+
+    /**
+     * Creates the company settings of a new tenant from what its customer entered at registration. Does nothing when
+     * settings exist already, so a retried provisioning step never overwrites the owner's changes.
+     */
+    @Transactional
+    public void applyDefaults(UUID tenantId, String companyName, String timezone, String currency) {
+        if (settingsRepository.findByTenantId(tenantId).isPresent()) {
+            log.debug("Company settings of tenant {} exist already", tenantId);
+            return;
+        }
+        var settings = CompanySettings.builder().tenantId(tenantId).companyName(companyName).build();
+        if (timezone != null && !timezone.isBlank()) settings.setTimezone(timezone);
+        if (currency != null && !currency.isBlank()) settings.setCurrency(currency);
+        settingsRepository.save(settings);
+        log.info("Company settings of tenant {} created ({}, {})", tenantId, settings.getTimezone(), settings.getCurrency());
     }
 
     public List<OfficeLocationResponse> listOffices(UUID tenantId) {
@@ -61,14 +83,17 @@ public class CompanySettingsService {
                 .phone(request.phone())
                 .isHeadquarters(request.isHeadquarters())
                 .build();
-        return OfficeLocationResponse.from(officeLocationRepository.save(office));
+        var saved = officeLocationRepository.save(office);
+        audit.record(tenantId, "OFFICE_ADDED", "Office '" + request.name() + "' added");
+        return OfficeLocationResponse.from(saved);
     }
 
     @Transactional
     public void deleteOffice(UUID tenantId, UUID officeId) {
         log.info("Deleting office {} for tenant {}", officeId, tenantId);
         var office = officeLocationRepository.findByIdAndTenantId(officeId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Office location not found: " + officeId));
+                .orElseThrow(() -> new ResourceNotFoundException("Office location", officeId));
         officeLocationRepository.delete(office);
+        audit.record(tenantId, "OFFICE_DELETED", "Office '" + office.getName() + "' deleted");
     }
 }

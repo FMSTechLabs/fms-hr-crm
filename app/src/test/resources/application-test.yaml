@@ -14,7 +14,16 @@ voice:
   calling:
     worker-enabled: false   # tests run the job worker by hand
     lead-cooldown-seconds: 0
+  campaigns:
+    scheduler-enabled: false   # tests run the campaign sweep by hand
+  compliance:
+    default-window-start: "00:00"   # tests run at any hour; the calling-hours rules have their own tests
+    default-window-end: "00:00"
 
 # Test-only credential values resolved by EnvironmentCredentialResolver
 VOICE_TEST_API_KEY: test-api-key-value-should-never-be-returned
 VOICE_TEST_WEBHOOK_SECRET: test-webhook-secret-value
+
+app:
+  rate-limit:
+    enabled: false         # tests sign in many times from one address

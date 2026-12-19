@@ -1,9 +1,50 @@
-# prod environment. Env values: .env.prod or the host's environment (see .env.prod.example).
+# prod environment. Secrets (DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD,
+# BOOTSTRAP_ADMIN_PASSWORD, VOICE_SANDBOX_WEBHOOK_SECRET): the host's environment (Render dashboard) or .env.prod.
+spring:
+  datasource:
+    # Neon, DIRECT host (no "-pooler"): each request sets the tenant's schema on its connection, which Neon's
+    # pooler (PgBouncer, transaction mode) would not keep, and Liquibase needs a real session too.
+    url: jdbc:postgresql://ep-proud-queen-biu1dthn.c-5.ap-southeast-1.aws.neon.tech/hr-crm?sslmode=require
+    username: neondb_owner
+    hikari:
+      minimum-idle: 1
+  mail:
+    host: smtp-relay.brevo.com
+
 app:
+  cors:
+    allowed-origins: https://hr-crm-web.onrender.com
+  mail:
+    enabled: false          # switch to true once MAIL_USERNAME and MAIL_PASSWORD are set
+    from: no-reply@CHANGE-ME.example.com
+    from-name: HR CRM
+    login-url: https://hr-crm-web.onrender.com
   seed:
-    demo-users: false       # only BOOTSTRAP_ADMIN_EMAIL is created on an empty database
+    demo-users: false       # only the bootstrap admin is created on an empty database
+  bootstrap:
+    admin-email:            # CHANGE ME: first platform admin (used only on an empty database)
+
+springdoc:                  # no public API documentation in prod
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+voice:
+  sandbox-enabled: false
+  live-calls-authorized: false
+  public-webhook-base-url: https://hr-crm-api.onrender.com
 
 logging:
+  # One JSON object per line (Elastic Common Schema), with the request id from the logging context,
+  # so Render's log search and any log service can filter by request, level or logger.
+  structured:
+    format:
+      console: ecs
+    ecs:
+      service:
+        name: hr-crm
+        environment: prod
   level:
     root: INFO
     com.fms.hr_crm: INFO

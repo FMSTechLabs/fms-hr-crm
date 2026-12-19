@@ -12,7 +12,6 @@ public record CreateUserRequest(
         @NotBlank String firstName,
         @NotBlank String lastName,
         @NotBlank @Email String email,
-        @NotBlank String password,
         @NotNull TenantUserRole role,
         UUID teamId
 ) {}

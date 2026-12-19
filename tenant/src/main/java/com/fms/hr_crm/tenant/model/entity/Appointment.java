@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.enums.AppointmentStatus;
 import jakarta.persistence.*;
@@ -11,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(schema = TenantSchema.NAME, name = "appointments")
+@Table(name = "appointments")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -46,4 +45,8 @@ public class Appointment extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    /** When the reminder went to the agent; null until then. */
+    @Column(name = "reminder_sent_at")
+    private LocalDateTime reminderSentAt;
 }

@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.enums.TenantUserRole;
 import com.fms.hr_crm.tenant.model.enums.UserStatus;
@@ -11,7 +10,7 @@ import org.hibernate.annotations.UuidGenerator;
 import java.util.UUID;
 
 @Entity
-@Table(schema = TenantSchema.NAME, name = "tenant_users")
+@Table(name = "tenant_users")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -50,4 +49,8 @@ public class TenantUser extends BaseEntity {
 
     @Column(name = "team_id")
     private UUID teamId;
+
+    /** Optional custom role that narrows {@link #role}; see {@link CustomRole}. */
+    @Column(name = "custom_role_id")
+    private UUID customRoleId;
 }

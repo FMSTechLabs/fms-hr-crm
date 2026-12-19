@@ -11,4 +11,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    Optional<User> findByNormalizedEmail(String normalizedEmail);
+
+    boolean existsByNormalizedEmail(String normalizedEmail);
+
+    java.util.List<User> findAllByNormalizedEmailIsNull();
+
+    java.util.List<User> findAllByUserTypeAndTenantIdIsNotNull(com.fms.hr_crm.auth.entity.UserType userType);
 }

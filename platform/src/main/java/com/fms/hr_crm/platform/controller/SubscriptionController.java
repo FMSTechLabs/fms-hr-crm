@@ -2,7 +2,6 @@ package com.fms.hr_crm.platform.controller;
 
 import com.fms.hr_crm.platform.model.dto.TenantResponse;
 import com.fms.hr_crm.platform.model.dto.UpdateSubscriptionRequest;
-import com.fms.hr_crm.platform.model.entity.TenantPlan;
 import com.fms.hr_crm.platform.security.ContextUser;
 import com.fms.hr_crm.platform.service.SubscriptionService;
 import jakarta.validation.Valid;
@@ -54,7 +53,7 @@ public class SubscriptionController {
     @PutMapping("/tenants/{id}/subscription/upgrade")
     public ResponseEntity<TenantResponse> upgrade(
             @PathVariable UUID id,
-            @RequestParam TenantPlan plan,
+            @RequestParam String plan,
             @AuthenticationPrincipal ContextUser currentUser) {
         return ResponseEntity.ok(subscriptionService.upgrade(id, plan, currentUser.getEmail()));
     }
@@ -62,7 +61,7 @@ public class SubscriptionController {
     @PutMapping("/tenants/{id}/subscription/downgrade")
     public ResponseEntity<TenantResponse> downgrade(
             @PathVariable UUID id,
-            @RequestParam TenantPlan plan,
+            @RequestParam String plan,
             @AuthenticationPrincipal ContextUser currentUser) {
         return ResponseEntity.ok(subscriptionService.downgrade(id, plan, currentUser.getEmail()));
     }

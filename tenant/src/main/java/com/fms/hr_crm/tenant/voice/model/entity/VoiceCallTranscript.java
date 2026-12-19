@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.voice.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.entity.BaseEntity;
 import jakarta.persistence.*;
@@ -11,7 +10,7 @@ import java.util.UUID;
 
 /** A call's transcript, stored once per call as JSON segments. Only returned on the call details screen. */
 @Entity
-@Table(schema = TenantSchema.NAME, name = "voice_call_transcripts")
+@Table(name = "voice_call_transcripts")
 @Getter
 @Setter
 @NoArgsConstructor

@@ -4,9 +4,13 @@ import java.util.UUID;
 
 /**
  * Minimal tenant status payload returned by {@link TenantDirectoryApi}.
- * Only carries what the auth module needs to decide whether to allow login.
+ * Carries what the auth module needs to decide whether to allow login, and the tenant's name for emails.
  */
-public record TenantStatusResponse(UUID tenantId, String status) {
+public record TenantStatusResponse(UUID tenantId, String status, String name) {
+
+    public TenantStatusResponse(UUID tenantId, String status) {
+        this(tenantId, status, null);
+    }
 
     public boolean isSuspended() {
         return "SUSPENDED".equals(status);

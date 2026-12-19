@@ -1,5 +1,11 @@
-# HR CRM: one Spring Boot app built from the auth, platform, tenant and lead modules.
-# Profiles: h2 (in-memory, nothing to set up), local / preprod / prod (Neon Postgres, values from .env.<profile>).
+# HR CRM: one Spring Boot app built from the auth, platform, tenant modules.
+# Profiles: h2 (in-memory, nothing to set up), local / preprod / prod (Neon Postgres).
+#
+# Configuration rule: plain settings (URLs, ports, flags, names) live in these application files, per environment in
+# application-<profile>.yaml. Only secrets come from environment variables (.env.<profile> locally, the host's
+# dashboard in the cloud): DB_PASS, JWT_SECRET, MAIL_USERNAME, MAIL_PASSWORD, BOOTSTRAP_ADMIN_PASSWORD and
+# the VOICE_*_SECRET / VOICE_*_API_KEY values. Any setting can still be overridden by Spring's usual environment
+# variable names (e.g. APP_MAIL_ENABLED) in an emergency, but do not rely on that.
 spring:
   profiles:
     group:
@@ -9,6 +15,19 @@ spring:
       prod: postgres
   application:
     name: hr-crm
+  # Graceful shutdown: on a deploy or restart, stop taking requests, let running ones and scheduled jobs finish.
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
+  task:
+    scheduling:
+      shutdown:
+        await-termination: true
+        await-termination-period: 20s
+  servlet:
+    multipart:
+      # lead imports are capped at 2 MB in the service; documents get their own limit from the plan
+      max-file-size: 10MB
+      max-request-size: 11MB
   jpa:
     hibernate:
       ddl-auto: none
@@ -21,22 +40,26 @@ spring:
       - org.springframework.boot.autoconfigure.security.reactive.ReactiveUserDetailsServiceAutoConfiguration
   # SMTP connection. Any provider works (Brevo, Resend, Amazon SES, Gmail app password).
   mail:
-    host: ${MAIL_HOST:localhost}
-    port: ${MAIL_PORT:587}
+    host: localhost
+    port: 587
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
-          auth: ${MAIL_SMTP_AUTH:true}
+          auth: true
           starttls:
-            enable: ${MAIL_STARTTLS:true}
+            enable: true
+            required: true     # never send the login over an unencrypted connection
           connectiontimeout: 10000
           timeout: 10000
           writetimeout: 10000
 
 server:
   port: ${PORT:8080}
+  shutdown: graceful
+  # Behind Render's proxy: take the client address from X-Forwarded-For (only trusted from private-network proxies)
+  forward-headers-strategy: native
 
 # JWT_SECRET: Base64-encoded 256-bit HMAC key. The auth module signs with it, the other modules verify.
 jwt:
@@ -45,46 +68,161 @@ jwt:
 auth:
   jwt:
     secret: ${jwt.secret}
-    expiration-ms: ${JWT_EXPIRATION_MS:900000}       # 15 minutes
+    expiration-ms: 900000       # 15 minutes
   refresh-token:
-    expiration-days: ${REFRESH_TOKEN_DAYS:7}
+    expiration-days: 7
+    reuse-grace: 30s           # a replaced token arriving later than this ends the session (stolen token)
   users:
     # New users created by an admin must set their own password on first login.
-    force-password-change: ${AUTH_FORCE_PASSWORD_CHANGE:true}
+    force-password-change: true
 
 app:
+  # Scrapers read /actuator/prometheus with "Authorization: Bearer <METRICS_TOKEN>"; unset means no access.
+  metrics:
+    token: ${METRICS_TOKEN:}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+    allowed-origins: http://localhost:5173,http://localhost:3000
   mail:
     # false: emails are only logged (recipient + subject), nothing is sent.
-    enabled: ${MAIL_ENABLED:false}
-    from: ${MAIL_FROM:no-reply@hrcrm.local}
-    from-name: ${MAIL_FROM_NAME:HR CRM}
-    login-url: ${APP_BASE_URL:http://localhost:5173}
+    enabled: false
+    from: no-reply@hrcrm.local
+    from-name: HR CRM
+    reply-to:                # optional: where replies go (empty = the from address)
+    redirect-to:             # local/test only: every email goes here instead; ALWAYS empty in production
+    login-url: http://localhost:5173      # public URL of the web app, used in emails
+  # Email outbox (Phase 5.1): emails are stored with the change that caused them and sent by a worker
+  notification:
+    outbox:
+      enabled: true            # false stops the sending worker (emails still queue)
+      poll-delay: 5s           # how often due emails are looked for
+      batch-size: 20           # most emails sent in one pass
+      retry-delays: 1m,5m,30m,2h,6h   # waits after each failed attempt; then the email is kept as dead
+      stuck-after: 10m         # an email left "sending" this long (app stopped mid-send) is queued again
+  # Document storage (Phase 5.7). "local" keeps files on this server (development); "supabase" uses a private
+  # bucket. Per environment set provider, supabase.url and supabase.bucket in application-<profile>.yaml; the
+  # service key comes only from the SUPABASE_SERVICE_KEY environment variable.
+  storage:
+    provider: local
+    max-file-size: 10MB
+    link-ttl: 5m
+    local:
+      root: ./data/documents
+    supabase:
+      # url: https://<project-ref>.supabase.co   (set per environment; left out here so the client gets a placeholder)
+      # bucket: hrcrm-documents-<environment>
+      service-key: ${SUPABASE_SERVICE_KEY:}
+  # AI lead scoring and next-step suggestions with Claude (Phase 6.5). Off until enabled: true is set for an
+  # environment in application-<profile>.yaml AND the key is in ANTHROPIC_API_KEY. Runs in the background only.
+  ai:
+    enabled: false
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: claude-opus-5-5
+    effort: low            # scoring is a classification task
+    max-tokens: 8000
+    timeout: 90s
+    fallbacks: true        # a refused request is retried by the API on another model
+    lead-scoring:
+      after-calls: true    # rescore a lead after each answered AI call
+      threads: 2
+  # Appointment and task reminders (Phase 5.5); times are in each agency's time zone (company settings)
+  reminders:
+    enabled: true
+    poll-delay: 1m           # how often due reminders are looked for
+    appointment-lead: 1h     # how long before an appointment its agent is reminded
+    task-hour: 8             # tasks due today are reminded from this hour
+  # Invitation links (Phase 2.1)
+  invitations:
+    expiry: 48h                # how long a link works
+    resend-cooldown: 1m        # least time between two sends of one invitation
+    max-sends: 5               # sends allowed for one invitation, the first included
+  # Passwords and emailed account links (Phase 2.2)
+  account-security:
+    password-min-length: 8
+    password-history: 5        # earlier passwords that may not be reused
+    reset-link-expiry: 1h
+    verify-link-expiry: 24h
+    links-per-hour: 3          # most reset or verification emails per user per hour
+  # Lockout after failed sign-ins (Phase 2.4)
+  login-protection:
+    max-failures: 5
+    lock-duration: 15m
+  # Requests per client address to the public auth endpoints (Phase 2.4, in memory)
+  # Starting values of the billing settings; platform staff change them on the Billing settings screen.
+  # The UPI id is where customers pay (not a secret). Seller details print on invoices.
+  billing:
+    upi-id: vinay.panwar95@icici
+    payee-name: HR CRM
+    seller-name: HR CRM
+    seller-address:
+    seller-tax-id:
+    grace-days: 7
+    expire-after-days: 30
+    renewal-notice-days: 7
+    trial-notice-days: 3
+    invoice-prefix: INV
+    jobs:
+      enabled: true
+      cron: "0 15 1 * * *"   # daily, UTC
+  rate-limit:
+    enabled: true
+    login:       { requests: 10, period: 1m }
+    refresh:     { requests: 30, period: 1m }
+    email-links: { requests: 5,  period: 15m }   # forgot password, send verification
+    link-tokens: { requests: 20, period: 15m }   # reset, verify, invitation preview and accept
+    registration: { requests: 5, period: 1h }    # public sign-up of a new agency
   seed:
     demo-users: false
   bootstrap:
     # First platform admin, created only when the users table is empty (preprod / prod).
-    admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    admin-email:                          # set per environment in application-<profile>.yaml
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
 
 # AI Calling Centre. Real providers can only dial when sandbox is off AND live calls are explicitly authorized.
 voice:
-  sandbox-enabled: ${VOICE_SANDBOX_ENABLED:true}
-  live-calls-authorized: ${VOICE_LIVE_CALLS_AUTHORIZED:false}
-  public-webhook-base-url: ${VOICE_PUBLIC_WEBHOOK_BASE_URL:http://localhost:8080}
+  sandbox-enabled: true
+  live-calls-authorized: false
+  public-webhook-base-url: http://localhost:8080
+  # Phase 6.2: calling hours used until an agency saves its own (in the agency's time zone).
+  # India's telemarketing rules allow 9 AM to 9 PM. Equal start and end means all day.
+  compliance:
+    default-window-start: "09:00"
+    default-window-end: "21:00"
+    retention-cron: "0 30 2 * * *"   # daily purge of old recordings and transcripts, UTC
+
+# API documentation (springdoc): /swagger-ui.html, one group per area. Switched off in application-prod.yaml.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    persist-authorization: true
+  show-actuator: false
 
 management:
   health:
     mail:
-      enabled: ${MAIL_ENABLED:false}
+      enabled: ${app.mail.enabled}
+  endpoint:
+    health:
+      probes:
+        enabled: true                 # /actuator/health/liveness and /actuator/health/readiness
+      group:
+        readiness:
+          include: readinessState,db  # not ready while the database is unreachable
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus   # metrics and prometheus need METRICS_TOKEN (FallbackSecurityConfig)
+  metrics:
+    tags:
+      application: hr-crm
 
 logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"   # each line shows the request id (X-Request-Id header of the response)
   level:
     root: INFO
     com.fms.hr_crm: DEBUG
+    # The voice worker checks every tenant for due calls each second; its per-tenant line is noise at DEBUG
+    com.fms.hr_crm.common.tenant.TenantExecutor: INFO
     liquibase: INFO

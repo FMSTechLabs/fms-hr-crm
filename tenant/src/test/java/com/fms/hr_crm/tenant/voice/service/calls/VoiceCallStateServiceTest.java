@@ -39,15 +39,18 @@ class VoiceCallStateServiceTest {
     private VoiceCallStateService service;
     private VoiceCall call;
 
+    private com.fms.hr_crm.tenant.voice.outcome.CallOutcomeService outcomes;
+
     @BeforeEach
     void setUp() {
         callRepository = mock(VoiceCallRepository.class);
         eventRepository = mock(VoiceCallEventRepository.class);
+        outcomes = mock(com.fms.hr_crm.tenant.voice.outcome.CallOutcomeService.class);
         transcriptRepository = mock(VoiceCallTranscriptRepository.class);
         var costs = mock(VoiceCostConfigurationService.class);
         when(costs.findEffective(any(), any(), any())).thenReturn(Optional.empty());
         service = new VoiceCallStateService(callRepository, eventRepository, transcriptRepository, costs,
-                new VoiceCostCalculator(), new ObjectMapper(), clock);
+                new VoiceCostCalculator(), new ObjectMapper(), clock, outcomes);
         call = VoiceCall.builder().id(UUID.randomUUID()).tenantId(UUID.randomUUID()).providerConfigId(UUID.randomUUID())
                 .providerType(ProviderType.MOCK).status(VoiceCallStatus.DIALING).build();
         when(callRepository.findById(call.getId())).thenReturn(Optional.of(call));
@@ -102,5 +105,18 @@ class VoiceCallStateServiceTest {
     void recordEventSavesTimelineEntry() {
         service.recordEvent(call, "STATUS_CHANGED", VoiceCallStatus.QUEUED, VoiceCallEventSource.CRM, "x");
         verify(eventRepository).save(any());
+    }
+
+    @Test
+    void analysisIsStoredAndFinishedCallsAreHandedToTheOutcomes() {
+        var snapshot = new com.fms.hr_crm.tenant.voice.provider.model.ProviderCallSnapshot("p1",
+                com.fms.hr_crm.tenant.voice.provider.model.NormalizedCallStatus.COMPLETED, null, null, null, null, null,
+                null, null, java.util.Map.of("classification", "WARM", "budget", "8000000"), null, null);
+        service.applySnapshot(call.getId(), snapshot, VoiceCallEventSource.WEBHOOK);
+        org.assertj.core.api.Assertions.assertThat(call.getAnalysisJson()).isEqualTo("{\"budget\":\"8000000\",\"classification\":\"WARM\"}");
+        org.mockito.Mockito.verify(outcomes).process(call);
+        org.mockito.Mockito.clearInvocations(outcomes);
+        service.applySnapshot(call.getId(), snapshot, VoiceCallEventSource.WEBHOOK);
+        org.mockito.Mockito.verifyNoInteractions(outcomes); // nothing new
     }
 }

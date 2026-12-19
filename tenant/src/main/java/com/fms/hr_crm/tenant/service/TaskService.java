@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateTaskRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdateTaskRequest;
 import com.fms.hr_crm.tenant.model.dto.response.TaskResponse;
@@ -64,7 +65,10 @@ public class TaskService {
         if (request.description() != null) task.setDescription(request.description());
         if (request.status() != null) task.setStatus(request.status());
         if (request.assignedToId() != null) task.setAssignedToId(request.assignedToId());
-        if (request.dueDate() != null) task.setDueDate(request.dueDate());
+        if (request.dueDate() != null && !request.dueDate().equals(task.getDueDate())) {
+            task.setDueDate(request.dueDate());
+            task.setReminderSentAt(null); // a new date gets its own reminder
+        }
         return TaskResponse.from(taskRepository.save(task));
     }
 
@@ -76,6 +80,6 @@ public class TaskService {
 
     private Task findOrThrow(UUID tenantId, UUID taskId) {
         return taskRepository.findByIdAndTenantId(taskId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Task not found: " + taskId));
+                .orElseThrow(() -> new ResourceNotFoundException("Task", taskId));
     }
 }

@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreateAppointmentRequest;
 import com.fms.hr_crm.tenant.model.dto.response.AppointmentResponse;
 import com.fms.hr_crm.tenant.model.entity.Appointment;
@@ -67,6 +68,6 @@ public class AppointmentService {
 
     private Appointment findOrThrow(UUID tenantId, UUID appointmentId) {
         return appointmentRepository.findByIdAndTenantId(appointmentId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Appointment not found: " + appointmentId));
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
     }
 }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Voice webhooks arrive without a login, so the URL carries an unguessable route key that says which tenant
+         and provider configuration the call event belongs to. -->
+    <changeSet id="shared-001-create-voice-webhook-routes-table" author="system">
+        <createTable tableName="voice_webhook_routes">
+            <column name="route_key" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="config_id" type="UUID">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_voice_webhook_routes_config"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+</databaseChangeLog>

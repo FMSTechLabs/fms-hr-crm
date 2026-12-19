@@ -18,9 +18,10 @@
 	<modules>
 		<module>common</module>
 		<module>auth</module>
+		<module>notification</module>
 		<module>platform</module>
 		<module>tenant</module>
-		<module>lead</module>
+		<module>ai</module>
 		<module>app</module>
 	</modules>
 
@@ -42,6 +43,18 @@
 		<java.version>17</java.version>
 		<spring-cloud.version>2025.0.0</spring-cloud.version>
 		<jjwt.version>0.12.6</jjwt.version>
+		<!-- invoice PDFs; not in the Spring Boot BOM -->
+		<openpdf.version>2.0.3</openpdf.version>
+		<!-- not in the Spring Boot BOM; no transitive dependencies -->
+		<bucket4j.version>8.23.0</bucket4j.version>
+		<archunit.version>1.4.1</archunit.version>
+		<!-- official Anthropic SDK; not in the Spring Boot BOM. Brings okhttp 4.12 (unmanaged); its Jackson 2.19 and Kotlin 1.9 match the BOM -->
+		<anthropic-java.version>3.19.0</anthropic-java.version>
+		<!-- springdoc 2.8.x is the line built on Spring Boot 3.5 (2.8.17 uses Boot 3.5.13); 3.x targets Boot 4 -->
+		<springdoc.version>2.8.17</springdoc.version>
+		<jacoco.version>0.8.13</jacoco.version>
+		<!-- 1.21.4 talks to Docker Engine 29 (1.21.3 from the Spring Boot BOM uses an API version Docker 29 refuses) -->
+		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
 
 	<dependencyManagement>
@@ -56,13 +69,21 @@
 			<!-- Internal modules -->
 			<dependency><groupId>com.fms</groupId><artifactId>common</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>auth</artifactId><version>${project.version}</version></dependency>
+			<dependency><groupId>com.fms</groupId><artifactId>notification</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>platform</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>tenant</artifactId><version>${project.version}</version></dependency>
-			<dependency><groupId>com.fms</groupId><artifactId>lead</artifactId><version>${project.version}</version></dependency>
+			<dependency><groupId>com.fms</groupId><artifactId>ai</artifactId><version>${project.version}</version></dependency>
+			<dependency><groupId>com.anthropic</groupId><artifactId>anthropic-java</artifactId><version>${anthropic-java.version}</version></dependency>
+			<dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>${springdoc.version}</version></dependency>
+			<!-- Architecture rules in tests -->
+			<dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit</artifactId><version>${archunit.version}</version><scope>test</scope></dependency>
 			<!-- JWT -->
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-api</artifactId><version>${jjwt.version}</version></dependency>
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-impl</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
 			<dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
+			<!-- Rate limiting of the public auth endpoints (in memory, single instance) -->
+			<dependency><groupId>com.github.librepdf</groupId><artifactId>openpdf</artifactId><version>${openpdf.version}</version></dependency>
+			<dependency><groupId>com.bucket4j</groupId><artifactId>bucket4j_jdk17-core</artifactId><version>${bucket4j.version}</version></dependency>
 		</dependencies>
 	</dependencyManagement>
 
@@ -144,6 +165,23 @@
 			</plugins>
 		</pluginManagement>
 		<plugins>
+			<!-- Test coverage: per-module reports in target/site/jacoco; the merged report is built in app -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco.version}</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals><goal>prepare-agent</goal></goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>test</phase>
+						<goals><goal>report</goal></goals>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>

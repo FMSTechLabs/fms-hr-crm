@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export default function LoginPage() {
@@ -16,10 +16,11 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
     try {
-      const { mustChangePassword, userType } = await login(username, password)
-      console.log("userType : "+ userType);
+      const { mustChangePassword, userType, choosesOrganisation } = await login(username, password)
       if (mustChangePassword) {
         navigate('/change-password')
+      } else if (choosesOrganisation) {
+        navigate('/choose-organisation')
       } else if (userType === 'PLATFORM') {
         navigate('/platform/dashboard')
       } else {
@@ -67,6 +68,9 @@ export default function LoginPage() {
         <a href="/forgot-password" style={styles.link}>
           Forgot password?
         </a>
+        <p style={{ ...styles.link, color: '#64748b' }}>
+          New to HR CRM? <Link to="/register" style={{ color: '#3b82f6', textDecoration: 'none' }}>Register your agency</Link>
+        </p>
       </div>
     </div>
   )

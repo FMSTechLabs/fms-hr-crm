@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 2.5: custom roles. A custom role narrows a built-in role: its permissions are a subset of the
+         base role's, and it can restrict which records its users see. -->
+    <changeSet id="016-create-custom-roles" author="system">
+        <createTable tableName="custom_roles">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(500)"/>
+            <column name="base_role" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="data_scope" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="custom_roles" columnNames="tenant_id, name" constraintName="uk_custom_roles_name"/>
+
+        <createTable tableName="custom_role_permissions">
+            <column name="custom_role_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_custom_role_permissions_role"
+                             references="custom_roles(id)" deleteCascade="true"/>
+            </column>
+            <column name="permission" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="custom_role_permissions" columnNames="custom_role_id, permission"/>
+
+        <addColumn tableName="tenant_users">
+            <column name="custom_role_id" type="UUID">
+                <constraints foreignKeyName="fk_tenant_users_custom_role" references="custom_roles(id)"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

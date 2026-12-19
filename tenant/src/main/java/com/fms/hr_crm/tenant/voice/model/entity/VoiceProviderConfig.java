@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.voice.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.entity.BaseEntity;
 import com.fms.hr_crm.tenant.voice.model.enums.CallerNumberPurpose;
@@ -14,7 +13,7 @@ import java.util.UUID;
 
 /** A tenant's account with one AI voice provider. Holds references to secrets, never the secrets. */
 @Entity
-@Table(schema = TenantSchema.NAME, name = "voice_provider_configs")
+@Table(name = "voice_provider_configs")
 @Getter
 @Setter
 @NoArgsConstructor

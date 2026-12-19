@@ -10,6 +10,9 @@ import com.fms.hr_crm.platform.model.enums.AuditAction;
 import com.fms.hr_crm.platform.repository.TenantRepository;
 import com.fms.hr_crm.platform.util.TenantHelper;
 import com.fms.hr_crm.platform.validator.TenantValidator;
+import com.fms.hr_crm.platform.billing.SubscriptionLifecycle;
+import com.fms.hr_crm.platform.plan.PlanCatalogue;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,8 +41,9 @@ public class TenantService {
     private final TenantHelper             tenantHelper;
     private final TenantValidator          tenantValidator;
     private final TenantMapper             tenantMapper;
-    private final AuthProvisionService     authProvisionService;
-    private final TenantUserProvisionService tenantUserProvisionService;
+    private final TenantProvisioningService tenantProvisioningService;
+    private final PlanCatalogue            planCatalogue;
+    private final SubscriptionLifecycle    subscriptions;
     private final ApplicationEventPublisher publisher;
 
     /** Returns a single tenant by id. */
@@ -58,28 +62,28 @@ public class TenantService {
     }
 
     /**
-     * Creates a new tenant in TRIAL status, provisions its first TENANT_ADMIN in auth-service,
-     * and publishes {@link AuditAction#TENANT_CREATED}.
+     * Creates a tenant and provisions it ({@link TenantProvisioningService}): its schema, first TENANT_ADMIN login and
+     * profile, then TRIAL status. Not one transaction: each step commits on its own, so a failure leaves the tenant in
+     * PROVISIONING_FAILED, visible and retryable, instead of half created. Publishes {@link AuditAction#TENANT_CREATED}.
      */
-    @Transactional
     public TenantResponse createTenant(CreateTenantRequest request, String actor) {
         tenantValidator.validateUniqueName(request.name());
+        var plan = planCatalogue.require(request.plan());
+        var now = LocalDateTime.now();
 
-        var tenant = tenantMapper.toTenant(request);
-        tenant = tenantRepository.save(tenant);
+        var tenant = tenantProvisioningService.register(request,
+                NewTenantDetails.backOffice(actor, t -> planCatalogue.applyTrial(t, plan, now)));
+        subscriptions.startTrial(tenant);
         log.info("Tenant created: id={}, name={}, plan={}", tenant.getId(), tenant.getName(), tenant.getPlan());
-
-        var adminUserId = authProvisionService.createFirstAdmin(tenant.getId(), request);
-        tenantUserProvisionService.provisionAdminProfile(tenant.getId(), adminUserId,
-                request.adminEmail(), request.adminFirstName(), request.adminLastName());
-        tenant.setUserCount(1);
-        tenantRepository.save(tenant);
-
         publisher.publishEvent(new PlatformAuditEvent(this, tenant.getId(), actor,
                 AuditAction.TENANT_CREATED,
                 "Tenant '" + tenant.getName() + "' created (plan=" + tenant.getPlan() + ")"));
 
-        return tenantMapper.toResponse(tenant);
+        var provisioning = tenantProvisioningService.provision(tenant.getId());
+        if (provisioning.failedStep() != null) {
+            log.warn("Tenant {} created but provisioning failed at {}", tenant.getId(), provisioning.failedStep());
+        }
+        return tenantMapper.toResponse(tenantHelper.findOrThrow(tenant.getId()));
     }
 
     /** Updates the tenant name and plan. */
@@ -93,7 +97,9 @@ public class TenantService {
         }
 
         tenant.setName(request.name());
-        tenant.setPlan(request.plan());
+        if (!tenant.getPlan().equals(request.plan())) {
+            subscriptions.changePlan(id, request.plan(), actor);
+        }
         tenantRepository.save(tenant);
         log.info("Tenant {} updated: name='{}' plan={}", id, request.name(), request.plan());
 
@@ -118,6 +124,7 @@ public class TenantService {
                 "Tenant '" + tenant.getName() + "' permanently deleted"));
 
         tenantRepository.delete(tenant);
+        publisher.publishEvent(new com.fms.hr_crm.common.event.TenantStatusChangedEvent(id, "DELETED"));
         log.info("Tenant {} ('{}') permanently deleted", id, tenant.getName());
     }
 }

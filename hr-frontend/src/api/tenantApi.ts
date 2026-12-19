@@ -1,4 +1,5 @@
 import api from './axios'
+import { isReadOnly, managesTenant } from '../auth/roles'
 
 // ── Enums ─────────────────────────────────────────────────────────────────────
 
@@ -8,8 +9,8 @@ export type PropertyStatus     = 'AVAILABLE' | 'SOLD' | 'RENTED' | 'UNDER_OFFER'
 export type AppointmentStatus  = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW'
 export type DealStatus         = 'OPEN' | 'UNDER_CONTRACT' | 'CLOSED_WON' | 'CLOSED_LOST'
 export type TaskStatus         = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED'
-export type TenantUserRole     = 'ADMIN' | 'AGENT' | 'VIEWER'
-export type UserStatus         = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+export type TenantUserRole     = 'OWNER' | 'ADMIN' | 'MANAGER' | 'AGENT' | 'FINANCE' | 'VIEWER'
+export type UserStatus         = 'INVITED' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'
 
 // ── Response Types ─────────────────────────────────────────────────────────────
 
@@ -34,6 +35,7 @@ export interface UserResponse {
   status: UserStatus
   teamId?: string
   createdAt: string
+  customRoleId?: string | null
 }
 
 export interface TeamResponse {
@@ -58,6 +60,17 @@ export interface LeadResponse {
   notes?: string
   createdAt: string
   updatedAt?: string
+  interestLevel?: string | null
+  aiCallCount: number
+  aiLastCallAt?: string | null
+  doNotCall: boolean
+  aiInsight?: LeadAiInsight | null
+}
+
+export interface LeadAiInsight {
+  status: 'QUEUED' | 'DONE' | 'FAILED'
+  score: number | null; label: 'HOT' | 'WARM' | 'COLD' | null; reason: string | null; nextAction: string | null
+  followUpOn: string | null; scoredAt: string | null
 }
 
 export interface ClientResponse {
@@ -166,19 +179,20 @@ export interface OfficeLocationResponse {
 // ── Role-aware URL prefixes ───────────────────────────────────────────────────
 
 // Lists: admins see every record in the tenant, agents only their own, viewers read-only.
+// Managers and agents use the agent API, which shows their team's or their own records.
 const listPrefix = (role: string) =>
-  role === 'TENANT_ADMIN' ? '/api/tenant/admin'
-    : role === 'TENANT_VIEWER' ? '/api/tenant/viewer'
+  managesTenant(role) ? '/api/tenant/admin'
+    : isReadOnly(role) ? '/api/tenant/viewer'
     : '/api/tenant/agent'
 
 // Single records: viewers use the read-only API, admins and agents the agent API.
 const detailPrefix = (role: string) =>
-  role === 'TENANT_VIEWER' ? '/api/tenant/viewer' : '/api/tenant/agent'
+  isReadOnly(role) ? '/api/tenant/viewer' : '/api/tenant/agent'
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 
 export const getDashboard = async (role: string): Promise<DashboardResponse> => {
-  const prefix = role === 'TENANT_ADMIN' ? '/api/tenant/admin' : '/api/tenant/viewer'
+  const prefix = managesTenant(role) ? '/api/tenant/admin' : '/api/tenant/viewer'
   const { data } = await api.get<DashboardResponse>(`${prefix}/dashboard`)
   return data
 }
@@ -206,6 +220,7 @@ export const createLead = async (request: {
 
 export const updateLead = async (id: string, request: Partial<{
   firstName: string; lastName: string; email: string; phone: string; source: string; status: LeadStatus; notes: string
+  doNotCall: boolean
 }>): Promise<LeadResponse> => {
   const { data } = await api.put<LeadResponse>(`/api/tenant/agent/leads/${id}`, request)
   return data
@@ -290,8 +305,24 @@ export const updateAppointmentStatus = async (id: string, status: AppointmentSta
 
 // ── Notes ─────────────────────────────────────────────────────────────────────
 
-export const getNotes = async (entityType: string, entityId: string): Promise<NoteResponse[]> => {
-  const { data } = await api.get<NoteResponse[]>(`/api/tenant/agent/notes?entityType=${entityType}&entityId=${entityId}`)
+export type RecordType = 'LEAD' | 'CLIENT' | 'PROPERTY'
+
+export const getNotes = async (entityType: string, entityId: string, role = ''): Promise<NoteResponse[]> => {
+  const { data } = await api.get<NoteResponse[]>(`${detailPrefix(role)}/notes`, { params: { entityType, entityId } })
+  return data
+}
+
+export interface TimelineEntry {
+  kind: 'CREATED' | 'NOTE' | 'TASK' | 'APPOINTMENT' | 'DEAL' | 'CALL' | 'CLIENT'
+  at: string | null
+  title: string
+  detail: string | null
+  refId: string
+}
+
+/** Everything that happened to a lead, client or property, newest first. */
+export const getTimeline = async (entityType: RecordType, entityId: string, role: string): Promise<TimelineEntry[]> => {
+  const { data } = await api.get<TimelineEntry[]>(`${detailPrefix(role)}/timeline`, { params: { entityType, entityId } })
   return data
 }
 
@@ -307,7 +338,7 @@ export const deleteNote = async (id: string): Promise<void> => {
 // ── Tasks ─────────────────────────────────────────────────────────────────────
 
 export const getTasks = async (role = ''): Promise<TaskResponse[]> => {
-  const prefix = role === 'TENANT_ADMIN' ? '/api/tenant/admin' : '/api/tenant/agent'
+  const prefix = managesTenant(role) ? '/api/tenant/admin' : '/api/tenant/agent'
   const { data } = await api.get<TaskResponse[]>(`${prefix}/tasks`)
   return data
 }
@@ -356,7 +387,7 @@ export const getUsers = async (): Promise<UserResponse[]> => {
 }
 
 export const createUser = async (request: {
-  firstName: string; lastName: string; email: string; password: string; role: TenantUserRole; teamId?: string
+  firstName: string; lastName: string; email: string; role: TenantUserRole; teamId?: string
 }): Promise<UserResponse> => {
   const { data } = await api.post<UserResponse>('/api/tenant/admin/users', request)
   return data
@@ -371,6 +402,16 @@ export const updateUser = async (id: string, request: Partial<{
 
 export const deleteUser = async (id: string): Promise<void> => {
   await api.delete(`/api/tenant/admin/users/${id}`)
+}
+
+/** Emails a new invitation link to a user who has not accepted yet; the old link stops working. */
+export const resendInvitation = async (id: string): Promise<void> => {
+  await api.post(`/api/tenant/admin/users/${id}/invitation/resend`)
+}
+
+/** Withdraws the invitation of a user who has not accepted yet, and removes them. */
+export const revokeInvitation = async (id: string): Promise<void> => {
+  await api.delete(`/api/tenant/admin/users/${id}/invitation`)
 }
 
 // ── Admin: Teams ──────────────────────────────────────────────────────────────
@@ -419,4 +460,70 @@ export const createOffice = async (request: {
 
 export const deleteOffice = async (id: string): Promise<void> => {
   await api.delete(`/api/tenant/admin/settings/offices/${id}`)
+}
+
+// ── Roles and permissions ─────────────────────────────────────────────────────
+
+export type DataScope = 'ALL' | 'TEAM' | 'OWN'
+
+/** What the signed-in user may do; drives which menus and buttons show. The server checks again on every call. */
+export interface MyAccess {
+  role: string
+  permissions: string[]
+  dataScope: DataScope
+  customRoleId: string | null
+}
+
+export const getMyAccess = async (): Promise<MyAccess> => {
+  const { data } = await api.get<MyAccess>('/api/tenant/me/access')
+  return data
+}
+
+export interface BuiltInRole { role: TenantUserRole; loginRole: string; permissions: string[]; dataScope: DataScope }
+export interface RoleCatalogue { permissions: string[]; roles: BuiltInRole[] }
+
+export interface CustomRole {
+  id: string
+  name: string
+  description: string | null
+  baseRole: TenantUserRole
+  permissions: string[]
+  dataScope: DataScope
+}
+
+export interface CustomRoleRequest {
+  name: string
+  description?: string
+  baseRole: TenantUserRole
+  permissions: string[]
+  dataScope?: DataScope
+}
+
+export const getRoleCatalogue = async (): Promise<RoleCatalogue> => {
+  const { data } = await api.get<RoleCatalogue>('/api/tenant/admin/permissions')
+  return data
+}
+
+export const getCustomRoles = async (): Promise<CustomRole[]> => {
+  const { data } = await api.get<CustomRole[]>('/api/tenant/admin/roles')
+  return data
+}
+
+export const createCustomRole = async (request: CustomRoleRequest): Promise<CustomRole> => {
+  const { data } = await api.post<CustomRole>('/api/tenant/admin/roles', request)
+  return data
+}
+
+export const updateCustomRole = async (id: string, request: CustomRoleRequest): Promise<CustomRole> => {
+  const { data } = await api.put<CustomRole>(`/api/tenant/admin/roles/${id}`, request)
+  return data
+}
+
+export const deleteCustomRole = async (id: string): Promise<void> => {
+  await api.delete(`/api/tenant/admin/roles/${id}`)
+}
+
+export const assignCustomRole = async (userId: string, customRoleId: string | null): Promise<UserResponse> => {
+  const { data } = await api.put<UserResponse>(`/api/tenant/admin/users/${userId}/custom-role`, { customRoleId })
+  return data
 }

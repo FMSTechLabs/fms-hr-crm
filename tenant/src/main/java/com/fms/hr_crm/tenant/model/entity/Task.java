@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import com.fms.hr_crm.tenant.model.enums.TaskStatus;
 import jakarta.persistence.*;
@@ -11,7 +10,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
-@Table(schema = TenantSchema.NAME, name = "tasks")
+@Table(name = "tasks")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -43,6 +42,10 @@ public class Task extends BaseEntity {
 
     @Column(name = "due_date")
     private LocalDate dueDate;
+
+    /** When the due reminder went to the assignee; cleared when the due date changes. */
+    @Column(name = "reminder_sent_at")
+    private java.time.LocalDateTime reminderSentAt;
 
     @Column(name = "entity_type")
     private String entityType;

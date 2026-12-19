@@ -1,56 +1,68 @@
 import { NavLink, Link } from 'react-router-dom'
+import { useUnreadCount } from '../api/inboxApi'
 import { useAuth } from '../context/AuthContext'
+import { useAccess } from '../auth/AccessContext'
+import { readableRole } from '../auth/roles'
 
-const PLATFORM_LINKS = [
-  { to: '/platform/dashboard',     label: 'Dashboard' },
-  { to: '/platform/tenants',       label: 'Tenants' },
-  { to: '/platform/subscriptions', label: 'Subscriptions' },
-  { to: '/platform/audit',         label: 'Audit Logs' },
-  { to: '/platform/support',       label: 'Support' },
+interface NavItem { to: string; label: string; section: string | null; permission?: string; anyOf?: string[] }
+
+/** Platform screens by staff role (the server checks permissions on every call). */
+const PLATFORM_LINKS: (NavItem & { roles?: string[] })[] = [
+  { to: '/platform/dashboard',     label: 'Dashboard',     section: null },
+  { to: '/platform/tenants',       label: 'Tenants',       section: null },
+  { to: '/platform/subscriptions', label: 'Subscriptions', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
+  { to: '/platform/plans',         label: 'Plans',         section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
+  { to: '/platform/billing',       label: 'Billing',       section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
+  { to: '/platform/billing/settings', label: 'Billing settings', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_FINANCE'] },
+  { to: '/platform/audit',         label: 'Audit Logs',    section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
+  { to: '/platform/support',       label: 'Support',       section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
+  { to: '/platform/requests',      label: 'Customer requests', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
+  { to: '/platform/emails',        label: 'Email delivery', section: null, roles: ['PLATFORM_ADMIN', 'PLATFORM_SUPPORT'] },
 ]
 
-const TENANT_ADMIN_LINKS = [
-  { to: '/tenant/dashboard',       label: 'Dashboard',    section: null },
-  { to: '/tenant/leads',           label: 'Leads',        section: null },
-  { to: '/tenant/clients',         label: 'Clients',      section: null },
-  { to: '/tenant/properties',      label: 'Properties',   section: null },
-  { to: '/tenant/appointments',    label: 'Appointments', section: null },
-  { to: '/tenant/deals',           label: 'Deals',        section: null },
-  { to: '/tenant/tasks',           label: 'Tasks',        section: null },
-  { to: '/tenant/voice/calls',     label: 'Call History', section: 'AI Calling Centre' },
-  { to: '/tenant/voice/providers', label: 'Providers & Pricing', section: 'AI Calling Centre' },
-  { to: '/tenant/admin/users',     label: 'Users',        section: 'Admin' },
-  { to: '/tenant/admin/teams',     label: 'Teams',        section: 'Admin' },
-  { to: '/tenant/admin/settings',  label: 'Settings',     section: 'Admin' },
+/** Tenant screens, each shown only with the permission its page needs. */
+const TENANT_LINKS: NavItem[] = [
+  { to: '/tenant/dashboard',       label: 'Dashboard',           section: null },
+  { to: '/tenant/leads',           label: 'Leads',               section: null, permission: 'LEADS_VIEW' },
+  { to: '/tenant/clients',         label: 'Clients',             section: null, permission: 'CLIENTS_VIEW' },
+  { to: '/tenant/properties',      label: 'Properties',          section: null, permission: 'PROPERTIES_VIEW' },
+  { to: '/tenant/appointments',    label: 'Appointments',        section: null, permission: 'APPOINTMENTS_VIEW' },
+  { to: '/tenant/deals',           label: 'Deals',               section: null, permission: 'DEALS_VIEW' },
+  { to: '/tenant/tasks',           label: 'Tasks',               section: null, permission: 'TASKS_VIEW' },
+  { to: '/tenant/reports',         label: 'Reports',             section: null, permission: 'REPORTS_VIEW' },
+  { to: '/tenant/voice/dashboard', label: 'AI Dashboard',        section: 'AI Calling Centre', permission: 'AI_CALLS_VIEW' },
+  { to: '/tenant/voice/calls',     label: 'Call History',        section: 'AI Calling Centre', permission: 'AI_CALLS_VIEW' },
+  { to: '/tenant/voice/campaigns', label: 'Campaigns',          section: 'AI Calling Centre', permission: 'AI_SETTINGS_MANAGE' },
+  { to: '/tenant/voice/providers', label: 'Providers & Pricing', section: 'AI Calling Centre', permission: 'AI_SETTINGS_MANAGE' },
+  { to: '/tenant/voice/compliance', label: 'Calling rules',      section: 'AI Calling Centre', permission: 'AI_SETTINGS_MANAGE' },
+  { to: '/tenant/admin/users',     label: 'Users',               section: 'Admin', permission: 'USERS_VIEW' },
+  { to: '/tenant/admin/teams',     label: 'Teams',               section: 'Admin', permission: 'TEAMS_MANAGE' },
+  { to: '/tenant/admin/roles',     label: 'Roles',               section: 'Admin', permission: 'ROLES_MANAGE' },
+  { to: '/tenant/admin/settings',  label: 'Settings',            section: 'Admin', permission: 'COMPANY_SETTINGS_MANAGE' },
+  { to: '/tenant/account',         label: 'Account',             section: 'Admin',
+    anyOf: ['BILLING_VIEW', 'COMPANY_SETTINGS_MANAGE'] },
+  { to: '/tenant/billing',         label: 'Billing',             section: 'Admin', permission: 'BILLING_VIEW' },
 ]
 
-const TENANT_AGENT_LINKS = [
-  { to: '/tenant/dashboard',    label: 'Dashboard',    section: null },
-  { to: '/tenant/leads',        label: 'My Leads',     section: null },
-  { to: '/tenant/clients',      label: 'My Clients',   section: null },
-  { to: '/tenant/properties',   label: 'My Properties',section: null },
-  { to: '/tenant/appointments', label: 'Appointments', section: null },
-  { to: '/tenant/deals',        label: 'My Deals',     section: null },
-  { to: '/tenant/tasks',        label: 'My Tasks',     section: null },
-  { to: '/tenant/voice/calls',  label: 'My AI Calls',  section: 'AI Calling Centre' },
-]
+/** "My Leads" for someone who sees only their own records, "Team Leads" for a team's. */
+const scoped = (label: string, scope?: string) =>
+  scope === 'OWN' ? `My ${label}` : scope === 'TEAM' ? `Team ${label}` : label
 
-const TENANT_VIEWER_LINKS = [
-  { to: '/tenant/dashboard',   label: 'Dashboard',  section: null },
-  { to: '/tenant/leads',       label: 'Leads',      section: null },
-  { to: '/tenant/clients',     label: 'Clients',    section: null },
-  { to: '/tenant/properties',  label: 'Properties', section: null },
-  { to: '/tenant/deals',       label: 'Deals',      section: null },
-]
+const SCOPED = new Set(['Leads', 'Clients', 'Properties', 'Deals', 'Tasks'])
 
 export default function Sidebar() {
-  const { user, logout } = useAuth()
+  const { user, memberships, logout } = useAuth()
+  const unread = useUnreadCount()
+  const { access, can } = useAccess()
 
-  const links = (() => {
-    if (user?.userType === 'PLATFORM') return PLATFORM_LINKS.map((l) => ({ ...l, section: null }))
-    if (user?.role === 'TENANT_ADMIN') return TENANT_ADMIN_LINKS
-    if (user?.role === 'TENANT_VIEWER') return TENANT_VIEWER_LINKS
-    return TENANT_AGENT_LINKS
+  const links: NavItem[] = (() => {
+    if (user?.userType === 'PLATFORM') {
+      return PLATFORM_LINKS.filter((l) => !l.roles || l.roles.includes(user.role))
+    }
+    if (!access) return TENANT_LINKS.filter((l) => !l.permission && !l.anyOf)
+    return TENANT_LINKS
+      .filter((l) => (!l.permission || can(l.permission)) && (!l.anyOf || l.anyOf.some(can)))
+      .map((l) => (SCOPED.has(l.label) ? { ...l, label: scoped(l.label, access.dataScope) } : l))
   })()
 
   let lastSection: string | null | undefined = undefined
@@ -67,6 +79,13 @@ export default function Sidebar() {
       {user?.userType === 'TENANT' && user.tenantName && (
         <div style={styles.tenantName}>{user.tenantName}</div>
       )}
+      {memberships.length > 1 && (
+        <Link to="/choose-organisation" style={styles.changePwd}>Switch organisation</Link>
+      )}
+      <Link to="/notifications" style={{ ...styles.link, color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }} aria-label={`Notifications, ${unread} unread`}>
+        Notifications
+        {unread > 0 && <span style={{ background: '#ef4444', color: '#fff', borderRadius: 10, padding: '0 7px', fontSize: 11, fontWeight: 700 }}>{unread > 99 ? '99+' : unread}</span>}
+      </Link>
 
       <nav style={styles.nav}>
         {links.map((l) => {
@@ -78,6 +97,7 @@ export default function Sidebar() {
                 <div style={styles.sectionLabel}>{l.section}</div>
               )}
               <NavLink
+                end={links.some(o => o.to.startsWith(l.to + '/'))}
                 to={l.to}
                 style={({ isActive }) => ({
                   ...styles.link,
@@ -96,9 +116,9 @@ export default function Sidebar() {
         <div style={styles.footer}>
           <div style={styles.userInfo}>
             <span style={styles.userName}>{user.name}</span>
-            <span style={styles.userRole}>{user.role.replace(/_/g, ' ')}</span>
+            <span style={styles.userRole}>{readableRole(user.role)}</span>
           </div>
-          <Link to="/change-password" style={styles.changePwd}>Change password</Link>
+          <Link to="/account/security" style={styles.changePwd}>Account security</Link>
           <button style={styles.logoutBtn} onClick={logout}>
             Logout
           </button>

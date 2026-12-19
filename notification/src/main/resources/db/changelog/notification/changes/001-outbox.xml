@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS step 5.1: transactional email outbox with retries and dead letters. -->
+    <changeSet id="001-create-outbox-emails" author="hr-crm">
+        <createTable tableName="outbox_emails">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="recipient" type="VARCHAR(320)"><constraints nullable="false"/></column>
+            <column name="subject" type="VARCHAR(300)"><constraints nullable="false"/></column>
+            <column name="text_body" type="TEXT"/>
+            <column name="html_body" type="TEXT"/>
+            <column name="status" type="VARCHAR(10)"><constraints nullable="false"/></column>
+            <column name="attempts" type="INT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="next_attempt_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="last_error" type="VARCHAR(500)"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="claimed_at" type="TIMESTAMP"/>
+            <column name="sent_at" type="TIMESTAMP"/>
+            <column name="version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="outbox_emails" indexName="idx_outbox_emails_due">
+            <column name="status"/>
+            <column name="next_attempt_at"/>
+        </createIndex>
+        <createIndex tableName="outbox_emails" indexName="idx_outbox_emails_created">
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="001-create-outbox-email-attachments" author="hr-crm">
+        <createTable tableName="outbox_email_attachments">
+            <column name="email_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_outbox_attachments_email"
+                             references="outbox_emails(id)" deleteCascade="true"/>
+            </column>
+            <column name="position" type="INT"><constraints nullable="false"/></column>
+            <column name="file_name" type="VARCHAR(200)"><constraints nullable="false"/></column>
+            <column name="content_type" type="VARCHAR(100)"><constraints nullable="false"/></column>
+            <column name="content" type="BYTEA"><constraints nullable="false"/></column>
+        </createTable>
+        <addPrimaryKey tableName="outbox_email_attachments" columnNames="email_id, position"
+                       constraintName="pk_outbox_email_attachments"/>
+    </changeSet>
+</databaseChangeLog>

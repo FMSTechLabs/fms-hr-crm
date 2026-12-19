@@ -12,5 +12,6 @@ public record UserInfo(
         String email,
         String role,
         UUID tenantId,
-        String userType
+        String userType,
+        boolean emailVerified
 ) {}

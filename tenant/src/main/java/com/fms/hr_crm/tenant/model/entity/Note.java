@@ -1,6 +1,5 @@
 package com.fms.hr_crm.tenant.model.entity;
 
-import com.fms.hr_crm.tenant.TenantSchema;
 
 import jakarta.persistence.*;
 import lombok.*;
@@ -9,7 +8,7 @@ import org.hibernate.annotations.UuidGenerator;
 import java.util.UUID;
 
 @Entity
-@Table(schema = TenantSchema.NAME, name = "notes")
+@Table(name = "notes")
 @Getter
 @Setter
 @NoArgsConstructor

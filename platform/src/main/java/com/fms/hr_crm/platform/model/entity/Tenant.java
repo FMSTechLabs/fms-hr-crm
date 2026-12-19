@@ -26,12 +26,12 @@ public class Tenant {
     @Column(nullable = false, unique = true)
     private String name;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private TenantPlan plan;
+    /** Code of the tenant's {@code Plan}. */
+    @Column(nullable = false, length = 30)
+    private String plan;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 15)
+    @Column(nullable = false, length = 30)
     private TenantStatus status = TenantStatus.TRIAL;
 
     /** Email of the first admin user — denormalized for quick display. */
@@ -71,6 +71,21 @@ public class Tenant {
     /** When the current subscription period ends. Null = no expiry (lifetime/manual). */
     @Column(name = "subscription_expires_at")
     private LocalDateTime subscriptionExpiresAt;
+
+    /** How the tenant was created: by platform staff, or by its customer on the public sign-up page. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "signup_source", nullable = false, length = 20)
+    private SignupSource signupSource = SignupSource.PLATFORM;
+
+    @Column(name = "country", length = 60)
+    private String country;
+
+    @Column(name = "contact_phone", length = 30)
+    private String contactPhone;
+
+    /** When the customer accepted the terms and privacy policy at sign-up. */
+    @Column(name = "terms_accepted_at")
+    private LocalDateTime termsAcceptedAt;
 
     @PreUpdate
     void onUpdate() {

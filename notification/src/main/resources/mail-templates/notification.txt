@@ -1,0 +1,10 @@
+[(${brandName})]
+
+[(${title})]
+[# th:if="${body}"]
+[(${body})]
+[/][# th:if="${url}"]
+Open in HR CRM: [(${url})]
+[/]
+--
+You get this because of your notification settings. Change them under Notifications in the app.

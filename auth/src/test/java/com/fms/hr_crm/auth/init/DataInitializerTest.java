@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 class DataInitializerTest {
@@ -24,9 +25,10 @@ class DataInitializerTest {
     }
 
     @Test
-    void seedsDemoUsersWhenEnabledAndEmpty() {
+    void seedsTheDemoOwnerWhenEnabledAndEmpty() {
+        // the demo tenant and its users come from the platform module's DemoTenantSeeder
         run(true, "", "");
-        verify(userRepository, times(3)).save(any(User.class));
+        verify(userRepository, times(1)).save(argThat(u -> "owner@hrcrm.local".equals(u.getEmail())));
     }
 
     @Test

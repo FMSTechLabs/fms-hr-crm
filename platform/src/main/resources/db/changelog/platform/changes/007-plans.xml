@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS step 4.1: plans become data that platform staff edit, instead of an enum and a config list.
+         A tenant row keeps its own copy of the limits (its plan's at the time, or a negotiated override). -->
+    <changeSet id="007-create-plans" author="hr-crm">
+        <createTable tableName="plans">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="VARCHAR(30)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_plans_code"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(500)"/>
+            <!-- null price: priced by agreement ("contact us") -->
+            <column name="monthly_price" type="DECIMAL(12,2)"/>
+            <column name="annual_price" type="DECIMAL(12,2)"/>
+            <column name="currency" type="VARCHAR(3)" defaultValue="INR">
+                <constraints nullable="false"/>
+            </column>
+            <column name="trial_days" type="INT" defaultValueNumeric="14">
+                <constraints nullable="false"/>
+            </column>
+            <!-- limits; null means unlimited -->
+            <column name="max_users" type="INT"/>
+            <column name="max_recruiters" type="INT"/>
+            <column name="max_viewers" type="INT"/>
+            <column name="max_teams" type="INT"/>
+            <column name="storage_limit_mb" type="BIGINT"/>
+            <column name="ai_minutes_per_month" type="INT"/>
+            <column name="ai_calls_per_month" type="INT"/>
+            <column name="support_level" type="VARCHAR(20)" defaultValue="STANDARD">
+                <constraints nullable="false"/>
+            </column>
+            <column name="self_service" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="highlighted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <!-- an inactive plan is not offered any more; tenants already on it keep it -->
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sort_order" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- what the plan unlocks (feature flags, checked by the server) -->
+        <createTable tableName="plan_features">
+            <column name="plan_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_plan_features_plan" references="plans(id)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="feature" type="VARCHAR(40)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="plan_features" columnNames="plan_id, feature" constraintName="pk_plan_features"/>
+
+        <!-- the selling points listed on the pricing page, in order -->
+        <createTable tableName="plan_highlights">
+            <column name="plan_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_plan_highlights_plan" references="plans(id)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="position" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="text" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="plan_highlights" columnNames="plan_id, position" constraintName="pk_plan_highlights"/>
+
+        <modifyDataType tableName="tenants" columnName="plan" newDataType="VARCHAR(30)"/>
+    </changeSet>
+
+    <!-- The starting plans, as on the pricing page so far. Prices are placeholders until decided. -->
+    <changeSet id="007-seed-plans" author="hr-crm">
+        <insert tableName="plans">
+            <column name="id" value="0193f000-0000-7000-8000-000000000001"/>
+            <column name="code" value="STARTER"/>
+            <column name="name" value="Starter"/>
+            <column name="description" value="For a small team getting started."/>
+            <column name="monthly_price" valueNumeric="999"/>
+            <column name="annual_price" valueNumeric="9990"/>
+            <column name="currency" value="INR"/>
+            <column name="trial_days" valueNumeric="14"/>
+            <column name="max_users" valueNumeric="5"/>
+            <column name="max_recruiters" valueNumeric="3"/>
+            <column name="max_viewers" valueNumeric="2"/>
+            <column name="max_teams" valueNumeric="1"/>
+            <column name="storage_limit_mb" valueNumeric="2048"/>
+            <column name="ai_minutes_per_month" valueNumeric="0"/>
+            <column name="ai_calls_per_month" valueNumeric="0"/>
+            <column name="support_level" value="STANDARD"/>
+            <column name="self_service" valueBoolean="true"/>
+            <column name="highlighted" valueBoolean="false"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="sort_order" valueNumeric="10"/>
+            <column name="created_at" valueDate="2026-12-19T00:00:00"/>
+            <column name="updated_at" valueDate="2026-12-19T00:00:00"/>
+        </insert>
+        <insert tableName="plans">
+            <column name="id" value="0193f000-0000-7000-8000-000000000002"/>
+            <column name="code" value="PROFESSIONAL"/>
+            <column name="name" value="Professional"/>
+            <column name="description" value="For growing agencies with several teams."/>
+            <column name="monthly_price" valueNumeric="2499"/>
+            <column name="annual_price" valueNumeric="24990"/>
+            <column name="currency" value="INR"/>
+            <column name="trial_days" valueNumeric="14"/>
+            <column name="max_users" valueNumeric="25"/>
+            <column name="max_recruiters" valueNumeric="15"/>
+            <column name="max_viewers" valueNumeric="10"/>
+            <column name="max_teams" valueNumeric="10"/>
+            <column name="storage_limit_mb" valueNumeric="20480"/>
+            <column name="ai_minutes_per_month" valueNumeric="300"/>
+            <column name="ai_calls_per_month" valueNumeric="500"/>
+            <column name="support_level" value="PRIORITY"/>
+            <column name="self_service" valueBoolean="true"/>
+            <column name="highlighted" valueBoolean="true"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="sort_order" valueNumeric="20"/>
+            <column name="created_at" valueDate="2026-12-19T00:00:00"/>
+            <column name="updated_at" valueDate="2026-12-19T00:00:00"/>
+        </insert>
+        <insert tableName="plans">
+            <column name="id" value="0193f000-0000-7000-8000-000000000003"/>
+            <column name="code" value="ENTERPRISE"/>
+            <column name="name" value="Enterprise"/>
+            <column name="description" value="For large agencies that need custom limits."/>
+            <column name="currency" value="INR"/>
+            <column name="trial_days" valueNumeric="14"/>
+            <column name="support_level" value="DEDICATED"/>
+            <column name="self_service" valueBoolean="false"/>
+            <column name="highlighted" valueBoolean="false"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="sort_order" valueNumeric="30"/>
+            <column name="created_at" valueDate="2026-12-19T00:00:00"/>
+            <column name="updated_at" valueDate="2026-12-19T00:00:00"/>
+        </insert>
+
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000001"/><column name="feature" value="CRM"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000001"/><column name="feature" value="REPORTS"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="feature" value="CRM"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="feature" value="REPORTS"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="feature" value="CUSTOM_ROLES"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="feature" value="AI_CALLING"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="feature" value="AUDIT_HISTORY"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="feature" value="CRM"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="feature" value="REPORTS"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="feature" value="CUSTOM_ROLES"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="feature" value="AI_CALLING"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="feature" value="AUDIT_HISTORY"/></insert>
+        <insert tableName="plan_features"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="feature" value="API_ACCESS"/></insert>
+
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000001"/><column name="position" valueNumeric="0"/><column name="text" value="Leads, clients and properties"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000001"/><column name="position" valueNumeric="1"/><column name="text" value="Appointments and deals"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000001"/><column name="position" valueNumeric="2"/><column name="text" value="Tasks"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000001"/><column name="position" valueNumeric="3"/><column name="text" value="Email invitations"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="position" valueNumeric="0"/><column name="text" value="Everything in Starter"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="position" valueNumeric="1"/><column name="text" value="Teams and custom roles"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="position" valueNumeric="2"/><column name="text" value="AI calling centre"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000002"/><column name="position" valueNumeric="3"/><column name="text" value="Audit history"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="position" valueNumeric="0"/><column name="text" value="Everything in Professional"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="position" valueNumeric="1"/><column name="text" value="Custom limits"/></insert>
+        <insert tableName="plan_highlights"><column name="plan_id" value="0193f000-0000-7000-8000-000000000003"/><column name="position" valueNumeric="2"/><column name="text" value="Priority support"/></insert>
+    </changeSet>
+</databaseChangeLog>

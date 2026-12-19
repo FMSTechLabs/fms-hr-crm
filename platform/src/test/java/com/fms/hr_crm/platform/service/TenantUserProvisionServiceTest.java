@@ -20,7 +20,15 @@ class TenantUserProvisionServiceTest {
         var tenant = UUID.randomUUID();
         var authId = UUID.randomUUID();
         service.provisionAdminProfile(tenant, authId, "a@x.local", "Asha", "A");
-        verify(client).provisionTenantUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN"));
+        verify(client).provisionTenantUser(new ProvisionTenantUserRequest(tenant, authId, "a@x.local", "Asha", "A", "ADMIN", true));
+    }
+
+    @Test
+    void theFirstAdminBecomesTheOwner() {
+        var tenant = UUID.randomUUID();
+        var authId = UUID.randomUUID();
+        service.createAdminProfile(tenant, authId, "o@x.local", "Olu", "O");
+        verify(client).provisionTenantUser(new ProvisionTenantUserRequest(tenant, authId, "o@x.local", "Olu", "O", "OWNER", true));
     }
 
     @Test
@@ -28,5 +36,13 @@ class TenantUserProvisionServiceTest {
         doThrow(new RuntimeException("down")).when(client).provisionTenantUser(any());
         assertThatCode(() -> service.provisionAdminProfile(UUID.randomUUID(), UUID.randomUUID(), "a@x.local", "A", "B"))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void createAdminProfileReportsFailuresSoProvisioningCanRetry() {
+        doThrow(new RuntimeException("down")).when(client).provisionTenantUser(any());
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> service.createAdminProfile(UUID.randomUUID(), UUID.randomUUID(), "a@x.local", "A", "B"))
+                .hasMessage("down");
     }
 }

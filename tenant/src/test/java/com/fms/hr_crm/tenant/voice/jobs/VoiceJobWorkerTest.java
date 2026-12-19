@@ -1,5 +1,8 @@
 package com.fms.hr_crm.tenant.voice.jobs;
 
+import com.fms.hr_crm.common.api.platform.TenantDirectoryApi;
+import com.fms.hr_crm.common.tenant.TenantContext;
+import com.fms.hr_crm.common.tenant.TenantExecutor;
 import com.fms.hr_crm.tenant.voice.config.VoiceCallingProperties;
 import com.fms.hr_crm.tenant.voice.model.entity.VoiceJob;
 import com.fms.hr_crm.tenant.voice.model.enums.VoiceJobStatus;
@@ -31,6 +34,7 @@ class VoiceJobWorkerTest {
     private final MutableClock clock = new MutableClock(Instant.parse("2026-12-12T10:00:00Z"));
     private final VoiceCallingProperties properties = new VoiceCallingProperties(60, 60, 180, true, 20, 120, 3);
     private VoiceJobRepository repository;
+    private final TenantDirectoryApi tenants = mock(TenantDirectoryApi.class);
     private VoiceJob job;
     private final AtomicReference<Exception> gaveUp = new AtomicReference<>();
 
@@ -42,6 +46,7 @@ class VoiceJobWorkerTest {
         when(repository.findDueJobIds(any(), any())).thenReturn(List.of(job.getId()));
         when(repository.claim(eq(job.getId()), any(), any())).thenReturn(1);
         when(repository.findById(job.getId())).thenReturn(Optional.of(job));
+        when(tenants.listActiveTenantIds()).thenReturn(List.of(job.getTenantId()));
     }
 
     private VoiceJobWorker worker(Function<VoiceJob, JobOutcome> behaviour) {
@@ -50,7 +55,31 @@ class VoiceJobWorkerTest {
             public JobOutcome handle(VoiceJob j) { return behaviour.apply(j); }
             public void onGiveUp(VoiceJob j, Exception cause) { gaveUp.set(cause); }
         };
-        return new VoiceJobWorker(repository, properties, clock, List.of(handler));
+        return new VoiceJobWorker(repository, properties, clock, tenants, new TenantExecutor(), List.of(handler));
+    }
+
+    @Test
+    void jobsRunInsideTheirTenant() {
+        var seen = new AtomicReference<UUID>();
+        worker(j -> {
+            seen.set(TenantContext.currentTenantId().orElse(null));
+            return JobOutcome.done();
+        }).runDueJobs();
+        assertThat(seen.get()).isEqualTo(job.getTenantId());
+        assertThat(TenantContext.current()).isEmpty();
+    }
+
+    @Test
+    void everyActiveTenantIsVisitedAndOneFailingTenantDoesNotStopTheOthers() {
+        var broken = UUID.randomUUID();
+        when(tenants.listActiveTenantIds()).thenReturn(List.of(broken, job.getTenantId()));
+        when(repository.findDueJobIds(any(), any())).thenAnswer(inv -> {
+            if (TenantContext.currentTenantId().orElseThrow().equals(broken)) {
+                throw new IllegalStateException("schema missing");
+            }
+            return List.of(job.getId());
+        });
+        assertThat(worker(j -> JobOutcome.done()).runDueJobs()).isEqualTo(1);
     }
 
     @Test
@@ -106,7 +135,7 @@ class VoiceJobWorkerTest {
     void rejectsDuplicateHandlers() {
         VoiceJobHandler a = mock(VoiceJobHandler.class);
         when(a.type()).thenReturn(VoiceJobType.POLL_CALL);
-        assertThatThrownBy(() -> new VoiceJobWorker(repository, properties, clock, List.of(a, a)))
+        assertThatThrownBy(() -> new VoiceJobWorker(repository, properties, clock, tenants, new TenantExecutor(), List.of(a, a)))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

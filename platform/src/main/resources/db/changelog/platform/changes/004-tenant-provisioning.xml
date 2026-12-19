@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS step 1.6: recorded tenant provisioning. A tenant is PROVISIONING until every step has run, and
+         PROVISIONING_FAILED (retryable) when one fails. -->
+    <changeSet id="004-widen-tenant-status" author="hr-crm">
+        <modifyDataType tableName="tenants" columnName="status" newDataType="VARCHAR(30)"/>
+    </changeSet>
+
+    <changeSet id="004-create-tenant-provisioning-runs" author="hr-crm">
+        <createTable tableName="tenant_provisioning_runs">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="UUID">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_provisioning_runs_tenant"
+                             foreignKeyName="fk_provisioning_runs_tenant" references="tenants(id)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- status the tenant gets once provisioning succeeds (TRIAL today) -->
+            <column name="target_status" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- first admin's details; the password is never stored, a retry that still needs the login asks again -->
+            <column name="admin_email" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="admin_first_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="admin_last_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="admin_user_id" type="UUID"/>
+            <column name="attempts" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="failed_step" type="VARCHAR(30)"/>
+            <column name="last_error" type="VARCHAR(500)"/>
+            <column name="started_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="completed_at" type="TIMESTAMP"/>
+            <column name="version" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createTable tableName="tenant_provisioning_steps">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="run_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_provisioning_steps_run"
+                             references="tenant_provisioning_runs(id)" deleteCascade="true"/>
+            </column>
+            <column name="step" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="completed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="tenant_provisioning_steps" columnNames="run_id, step"
+                             constraintName="uq_provisioning_steps_run_step"/>
+    </changeSet>
+</databaseChangeLog>

@@ -1,6 +1,27 @@
-# Local development against the Neon "dev" branch (Postgres comes from the postgres profile group).
-# Env values: .env.local (see .env.local.example). For a throwaway in-memory DB use the "h2" profile.
+# Local development against the Docker Postgres (container fms-hr-crm-postgres; postgres profile group).
+# Secrets (DB_PASS, JWT_SECRET, MAIL_*): .env.local (see .env.local.example).
+# For a throwaway in-memory DB use the "h2" profile.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/fms_hr_crm      # Docker container fms-hr-crm-postgres
+    username: fms_hr_crm_user
+    hikari:
+      minimum-idle: 0
+  # Real SMTP through Gmail. Only the app password is secret: MAIL_PASSWORD in .env.local and in the IntelliJ run
+  # configuration (16 letters from myaccount.google.com/apppasswords, not the Gmail password).
+  # Gmail sends at most 500 emails a day. Mailpit instead (local inbox, nothing sent): host localhost, port 1025,
+  # and spring.mail.properties.mail.smtp.auth / starttls.enable / starttls.required false.
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}     # your Gmail address; you can also write it here, it is not a secret
+
 app:
+  mail:
+    enabled: true           # false: only log "would have sent", nothing goes out
+    from: ${spring.mail.username}   # Gmail only sends as the signed-in address (or a "Send mail as" alias)
+    from-name: HR CRM (local)
+    redirect-to: ${spring.mail.username}   # every local test email lands in your own inbox, never a real client's
   seed:
     demo-users: true        # owner@hrcrm.local etc., only when the users table is empty
 auth:
@@ -10,3 +31,4 @@ auth:
 logging:
   level:
     com.fms.hr_crm: DEBUG
+    com.fms.hr_crm.common.tenant.TenantExecutor: INFO   # per-tenant line of the 1-second voice worker

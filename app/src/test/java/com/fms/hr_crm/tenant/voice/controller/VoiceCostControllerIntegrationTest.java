@@ -1,7 +1,9 @@
 package com.fms.hr_crm.tenant.voice.controller;
 
 import com.jayway.jsonpath.JsonPath;
-import com.fms.hr_crm.tenant.voice.support.TestJwt;
+import com.fms.hr_crm.support.TestAccess;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -19,13 +21,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(TestAccess.class)
 class VoiceCostControllerIntegrationTest {
 
     @Autowired
     private MockMvc mvc;
 
-    private final UUID tenant = UUID.randomUUID();
-    private final String admin = TestJwt.bearer("TENANT_ADMIN", tenant);
+    @Autowired
+    private TestAccess access;
+
+    private UUID tenant;
+    private String admin;
+
+    @BeforeEach
+    void signIn() {
+        tenant = access.newTenant();
+        admin = access.bearer("TENANT_ADMIN", tenant);
+    }
 
     private String json(String method, String url, String body, int expectedStatus) throws Exception {
         var builder = switch (method) {
@@ -70,7 +82,7 @@ class VoiceCostControllerIntegrationTest {
     @Test
     void rejectsPricingForUnknownProviderAndNonAdmins() throws Exception {
         json("POST", "/api/tenant/voice/costs", pricing(UUID.randomUUID().toString(), "2026-01-01"), 404);
-        mvc.perform(get("/api/tenant/voice/costs").header("Authorization", TestJwt.bearer("TENANT_AGENT", tenant)))
+        mvc.perform(get("/api/tenant/voice/costs").header("Authorization", access.bearer("SALES_AGENT", tenant)))
                 .andExpect(status().isForbidden());
     }
 }

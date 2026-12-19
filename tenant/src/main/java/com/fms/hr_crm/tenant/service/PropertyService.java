@@ -1,5 +1,6 @@
 package com.fms.hr_crm.tenant.service;
 
+import com.fms.hr_crm.tenant.exception.ResourceNotFoundException;
 import com.fms.hr_crm.tenant.model.dto.request.CreatePropertyRequest;
 import com.fms.hr_crm.tenant.model.dto.request.UpdatePropertyRequest;
 import com.fms.hr_crm.tenant.model.dto.response.PropertyResponse;
@@ -84,6 +85,6 @@ public class PropertyService {
 
     private Property findOrThrow(UUID tenantId, UUID propertyId) {
         return propertyRepository.findByIdAndTenantId(propertyId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Property not found: " + propertyId));
+                .orElseThrow(() -> new ResourceNotFoundException("Property", propertyId));
     }
 }
