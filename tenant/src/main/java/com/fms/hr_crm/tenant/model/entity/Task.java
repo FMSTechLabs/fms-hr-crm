@@ -43,6 +43,10 @@ public class Task extends BaseEntity {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    /** When the due reminder went to the assignee; cleared when the due date changes. */
+    @Column(name = "reminder_sent_at")
+    private java.time.LocalDateTime reminderSentAt;
+
     @Column(name = "entity_type")
     private String entityType;
 

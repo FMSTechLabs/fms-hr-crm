@@ -25,7 +25,24 @@ class TenantNotifierTest {
     private final TenantUserRepository users = mock(TenantUserRepository.class);
     private final TenantDirectoryApi directory = mock(TenantDirectoryApi.class);
     private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-    private final TenantNotifier notifier = new TenantNotifier(users, directory, publisher);
+    private final com.fms.hr_crm.tenant.repository.NotificationSettingsRepository settings =
+            mock(com.fms.hr_crm.tenant.repository.NotificationSettingsRepository.class);
+    private final TenantNotifier notifier = new TenantNotifier(users, directory, publisher, settings);
+
+    @Test
+    void anAgencyThatSwitchedAnEmailOffGetsTheNoticeInTheAppOnly() {
+        var auth = UUID.randomUUID();
+        user(auth, UserStatus.ACTIVE);
+        var off = new com.fms.hr_crm.tenant.model.entity.NotificationSettings();
+        off.setTaskDue(false);
+        when(settings.findByTenantId(tenant)).thenReturn(Optional.of(off));
+        notifier.notify(tenant, auth, "TASK_REMINDER", "t", null, null);
+        notifier.notify(tenant, auth, "APPOINTMENT_REMINDER", "t", null, null);
+        verify(publisher).publishEvent(argThat((Object e) -> e instanceof UserNotificationEvent n
+                && n.category().equals("TASK_REMINDER") && n.email() == null));
+        verify(publisher).publishEvent(argThat((Object e) -> e instanceof UserNotificationEvent n
+                && n.category().equals("APPOINTMENT_REMINDER") && "a@x.local".equals(n.email())));
+    }
     private final UUID tenant = UUID.randomUUID();
 
     private TenantUser user(UUID authId, UserStatus status) {
@@ -49,7 +66,7 @@ class TenantNotifierTest {
     void nobodyWithoutAnActiveSignInIsNotified() {
         var invited = user(UUID.randomUUID(), UserStatus.INVITED);
         assertThat(notifier.notify(tenant, invited.getAuthUserId(), "X", "t", null, null)).isFalse();
-                assertThat(notifier.notify(tenant, null, "X", "t", null, null)).isFalse();
+        assertThat(notifier.notify(tenant, null, "X", "t", null, null)).isFalse();
         assertThat(notifier.notify(tenant, UUID.randomUUID(), "X", "t", null, null)).isFalse();
         verify(publisher, never()).publishEvent(any(Object.class));
     }

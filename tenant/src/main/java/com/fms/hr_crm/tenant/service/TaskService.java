@@ -65,7 +65,10 @@ public class TaskService {
         if (request.description() != null) task.setDescription(request.description());
         if (request.status() != null) task.setStatus(request.status());
         if (request.assignedToId() != null) task.setAssignedToId(request.assignedToId());
-        if (request.dueDate() != null) task.setDueDate(request.dueDate());
+        if (request.dueDate() != null && !request.dueDate().equals(task.getDueDate())) {
+            task.setDueDate(request.dueDate());
+            task.setReminderSentAt(null); // a new date gets its own reminder
+        }
         return TaskResponse.from(taskRepository.save(task));
     }
 

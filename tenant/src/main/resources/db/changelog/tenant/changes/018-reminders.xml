@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- SaaS Phase 5.5: when the reminder for an appointment or task was sent, so it goes out once. -->
+    <changeSet id="018-reminders" author="system">
+        <addColumn tableName="appointments">
+            <column name="reminder_sent_at" type="TIMESTAMP"/>
+        </addColumn>
+        <addColumn tableName="tasks">
+            <column name="reminder_sent_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

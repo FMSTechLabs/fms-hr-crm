@@ -1,3 +1,4 @@
+import AppointmentCalendar from '../../components/appointments/AppointmentCalendar'
 import { useAccess } from '../../auth/AccessContext'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
@@ -29,6 +30,7 @@ export default function TenantAppointmentsPage() {
   const [success,      setSuccess]      = useState('')
   const [showForm,     setShowForm]     = useState(false)
   const [filter,       setFilter]       = useState<AppointmentStatus | ''>('')
+  const [view,         setView]         = useState<'list' | 'calendar'>('list')
   const [form, setForm] = useState({ clientId: '', propertyId: '', scheduledAt: '', notes: '' })
 
   const load = () => {
@@ -82,11 +84,21 @@ export default function TenantAppointmentsPage() {
     <div style={s.page}>
       <div style={s.header}>
         <h2 style={s.heading}>Appointments</h2>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', border: '1px solid #d1d5db', borderRadius: 6, overflow: 'hidden' }}>
+            {(['list', 'calendar'] as const).map((v) => (
+              <button key={v} onClick={() => setView(v)}
+                      style={{ padding: '7px 12px', border: 'none', cursor: 'pointer', fontSize: 13, background: view === v ? '#3b82f6' : '#fff', color: view === v ? '#fff' : '#334155' }}>
+                {v === 'list' ? 'List' : 'Calendar'}
+              </button>
+            ))}
+          </div>
         {canWrite && (
           <button style={s.primaryBtn} onClick={() => setShowForm(!showForm)}>
             {showForm ? 'Cancel' : '+ Schedule'}
           </button>
         )}
+        </div>
       </div>
 
       {success && <div style={s.successBanner}>{success}</div>}
@@ -135,7 +147,9 @@ export default function TenantAppointmentsPage() {
         </div>
       </div>
 
-      {loading ? <p style={s.msg}>Loading…</p> : displayed.length === 0 ? (
+      {view === 'calendar' && !loading ? (
+        <AppointmentCalendar appointments={displayed} colors={STATUS_COLOR} label={(a) => clientName(a.clientId)} />
+      ) : loading ? <p style={s.msg}>Loading…</p> : displayed.length === 0 ? (
         <div style={s.empty}>No appointments found.</div>
       ) : (
         <table style={s.table}>

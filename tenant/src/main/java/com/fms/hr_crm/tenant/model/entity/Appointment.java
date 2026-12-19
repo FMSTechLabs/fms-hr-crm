@@ -45,4 +45,8 @@ public class Appointment extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    /** When the reminder went to the agent; null until then. */
+    @Column(name = "reminder_sent_at")
+    private LocalDateTime reminderSentAt;
 }

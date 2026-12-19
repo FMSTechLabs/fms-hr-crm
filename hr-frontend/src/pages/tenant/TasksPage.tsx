@@ -24,6 +24,8 @@ export default function TenantTasksPage() {
   const [success,  setSuccess]  = useState('')
   const [showForm, setShowForm] = useState(false)
   const [filter,   setFilter]   = useState<TaskStatus | ''>('')
+  const [due,      setDue]      = useState<'' | 'OVERDUE' | 'TODAY' | 'WEEK' | 'NONE'>('')
+  const [assignee, setAssignee] = useState('')
   const [form, setForm] = useState({ title: '', description: '', assignedToId: '', dueDate: '' })
 
   const load = () => {
@@ -44,7 +46,30 @@ export default function TenantTasksPage() {
     return u ? `${u.firstName} ${u.lastName}` : id.slice(0, 8)
   }
 
-  const displayed = tasks.filter((t) => !filter || t.status === filter)
+  const localDay = (offset = 0) => {
+    const d = new Date()
+    d.setDate(d.getDate() + offset)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const open = (t: TaskResponse) => t.status === 'TODO' || t.status === 'IN_PROGRESS'
+  const matchesDue = (t: TaskResponse) => {
+    const today = localDay()
+    switch (due) {
+      case 'OVERDUE': return open(t) && !!t.dueDate && t.dueDate < today
+      case 'TODAY':   return t.dueDate === today
+      case 'WEEK':    return !!t.dueDate && t.dueDate >= today && t.dueDate <= localDay(7)
+      case 'NONE':    return !t.dueDate
+      default:        return true
+    }
+  }
+  const displayed = tasks.filter((t) => (!filter || t.status === filter) && matchesDue(t)
+    && (!assignee || t.assignedToId === assignee))
+  const assignees = [...new Set(tasks.map((t) => t.assignedToId).filter((id): id is string => !!id))]
+  const personName = (id: string) => {
+    if (id === user?.id) return 'Me'
+    const u = users.find((x) => x.authUserId === id)
+    return u ? `${u.firstName} ${u.lastName}` : 'A colleague'
+  }
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -129,6 +154,21 @@ export default function TenantTasksPage() {
             </button>
           ))}
         </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <select aria-label="Due" value={due} onChange={(e) => setDue(e.target.value as typeof due)} style={s.filterSelect}>
+            <option value="">Any due date</option>
+            <option value="OVERDUE">Overdue</option>
+            <option value="TODAY">Due today</option>
+            <option value="WEEK">Due in the next 7 days</option>
+            <option value="NONE">No due date</option>
+          </select>
+          {assignees.length > 1 && (
+            <select aria-label="Assigned to" value={assignee} onChange={(e) => setAssignee(e.target.value)} style={s.filterSelect}>
+              <option value="">Anyone</option>
+              {assignees.map((id) => <option key={id} value={id}>{personName(id)}</option>)}
+            </select>
+          )}
+        </div>
       </div>
 
       {loading ? <p style={s.msg}>Loading…</p> : displayed.length === 0 ? (
@@ -172,6 +212,7 @@ const s: Record<string, React.CSSProperties> = {
   header:       { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   heading:      { margin: 0, fontSize: 24, fontWeight: 700, color: '#1e293b' },
   toolbar:      { marginBottom: 16 },
+  filterSelect: { padding: '6px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, background: '#fff' },
   chips:        { display: 'flex', gap: 6 },
   chip:         { padding: '5px 12px', borderRadius: 20, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 500 },
   chipActive:   { background: '#3b82f6', color: '#fff', borderColor: '#3b82f6' },

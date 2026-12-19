@@ -14,4 +14,6 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     List<Task> findAllByTenantIdAndAssignedToId(UUID tenantId, UUID assignedToId);
     List<Task> findAllByTenantIdAndStatus(UUID tenantId, TaskStatus status);
     List<Task> findAllByTenantIdAndEntityTypeAndEntityId(UUID tenantId, String entityType, UUID entityId);
+    List<Task> findAllByTenantIdAndStatusInAndDueDateLessThanEqualAndReminderSentAtIsNull(
+            UUID tenantId, java.util.Collection<TaskStatus> statuses, java.time.LocalDate dueOnOrBefore);
 }

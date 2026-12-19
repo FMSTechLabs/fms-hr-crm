@@ -83,6 +83,12 @@ app:
       batch-size: 20           # most emails sent in one pass
       retry-delays: 1m,5m,30m,2h,6h   # waits after each failed attempt; then the email is kept as dead
       stuck-after: 10m         # an email left "sending" this long (app stopped mid-send) is queued again
+  # Appointment and task reminders (Phase 5.5); times are in each agency's time zone (company settings)
+  reminders:
+    enabled: true
+    poll-delay: 1m           # how often due reminders are looked for
+    appointment-lead: 1h     # how long before an appointment its agent is reminded
+    task-hour: 8             # tasks due today are reminded from this hour
   # Invitation links (Phase 2.1)
   invitations:
     expiry: 48h                # how long a link works
