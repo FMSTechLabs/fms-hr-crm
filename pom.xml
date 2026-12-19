@@ -52,7 +52,7 @@
 		<anthropic-java.version>3.19.0</anthropic-java.version>
 		<!-- springdoc 2.8.x is the line built on Spring Boot 3.5 (2.8.17 uses Boot 3.5.13); 3.x targets Boot 4 -->
 		<springdoc.version>2.8.17</springdoc.version>
-		<jacoco.version>0.8.13</jacoco.version>
+		<jacoco.version>0.8.16</jacoco.version>
 		<!-- 1.21.4 talks to Docker Engine 29 (1.21.3 from the Spring Boot BOM uses an API version Docker 29 refuses) -->
 		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
