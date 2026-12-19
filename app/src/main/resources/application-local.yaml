@@ -31,3 +31,4 @@ auth:
 logging:
   level:
     com.fms.hr_crm: DEBUG
+    com.fms.hr_crm.common.tenant.TenantExecutor: INFO   # per-tenant line of the 1-second voice worker

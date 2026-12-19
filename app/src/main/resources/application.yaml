@@ -223,4 +223,6 @@ logging:
   level:
     root: INFO
     com.fms.hr_crm: DEBUG
+    # The voice worker checks every tenant for due calls each second; its per-tenant line is noise at DEBUG
+    com.fms.hr_crm.common.tenant.TenantExecutor: INFO
     liquibase: INFO
