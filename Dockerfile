@@ -12,7 +12,7 @@
 # =============================================================
 
 # ── Stage 1: backend (Maven) ──────────────────────────────────
-FROM eclipse-temurin:17-jdk AS backend-build
+FROM eclipse-temurin:25-jdk AS backend-build
 WORKDIR /workspace
 
 # Maven wrapper and poms first, so the dependency layer is cached until a pom changes.
@@ -49,7 +49,7 @@ COPY hr-frontend/ ./
 RUN npm run build:render
 
 # ── Stage 3: runtime (JRE only, non-root) ────────────────────
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 RUN useradd --system --uid 10001 hrcrm
 COPY --from=backend-build  /workspace/app/target/hr-crm.jar /app/hr-crm.jar
