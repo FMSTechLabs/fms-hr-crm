@@ -12,4 +12,5 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
     Optional<Appointment> findByIdAndTenantId(UUID id, UUID tenantId);
     List<Appointment> findAllByTenantIdAndAgentId(UUID tenantId, UUID agentId);
     List<Appointment> findAllByTenantIdAndClientId(UUID tenantId, UUID clientId);
+    List<Appointment> findAllByTenantIdAndPropertyId(UUID tenantId, UUID propertyId);
 }

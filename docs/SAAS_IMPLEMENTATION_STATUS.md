@@ -3,7 +3,7 @@
 _Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED · TESTED · BLOCKED. A row is TESTED only when the "Evidence"
 column names a passing test. Section numbers refer to `docs/saas/SAAS_REQUIREMENTS.md`; steps to `DEVELOPMENT_PLAN.md`._
 
-Last updated: 2026-12-19 (Phase 5, steps 5.1–5.3). Full run: see the step 2.1 commit (`./mvnw verify`).
+Last updated: 2026-12-19 (Phase 5, steps 5.1–5.4). Full run: see the step 2.1 commit (`./mvnw verify`).
 
 ## Phase 1 – Multi-tenant foundation
 
@@ -116,6 +116,8 @@ Last updated: 2026-12-19 (Phase 5, steps 5.1–5.3). Full run: see the step 2.1 
 | 5.2 | Notification preferences per person and category (in-app / email, with defaults; account emails always sent); emails from Thymeleaf templates (HTML and text, values escaped) carrying the agency's name; first producer: lead assigned to an agent (`TenantNotifier`) | TESTED | `InboxAndPreferencesTest`, `TenantNotifierTest`, `InAppNotificationIntegrationTest`; Notifications page checked in the browser |
 | 5.3 | Lead CSV import: columns by header name, check first (preview), duplicates skipped or added, assign to a colleague (needs LEADS_ASSIGN), 2 MB / 5,000 rows, per-row problems; CSV export of the leads a person may see (REPORTS_EXPORT, formula-safe cells) | TESTED | `CsvTest`, `LeadImportServiceTest`, `LeadExportServiceTest`, `LeadToolsIntegrationTest` |
 | 5.3 | Bulk assign (only visible leads, active colleagues, one notification); duplicate detection by email or phone (last 10 digits) and merge (fills gaps, keeps notes, moves notes, tasks, clients and AI calls; LEADS_DELETE; audited) | TESTED | `LeadServiceTest`, `LeadDuplicateServiceTest`, `LeadAssigneesTest`, `LeadToolsIntegrationTest`; screens checked in the browser |
+| 5.4 | Activity timeline per lead, client and property (`/api/tenant/{agent,viewer}/timeline`): created, notes, tasks; leads add AI calls and conversion to client; clients and properties add appointments and deals | TESTED | `ActivityTimelineServiceTest`, `ActivityTimelineIntegrationTest` |
+| 5.4 | Notes respect record visibility (`RecordVisibility`: the type's view permission plus own/team/all scope; others get 404), adding or deleting needs the type's change permission, delete by author or LEADS_DELETE; client and property detail by id checks scope too. Detail pages with notes and activity for leads, clients and properties | TESTED | `RecordVisibilityTest`, `NoteServiceTest`, `ActivityTimelineIntegrationTest`, `TenantIsolationIntegrationTest`; checked in the browser |
 | 2.4 | Sessions, history and security pages in the web app | NOT_STARTED | step 2.7 |
 
 ## Later phases
@@ -125,7 +127,7 @@ Last updated: 2026-12-19 (Phase 5, steps 5.1–5.3). Full run: see the step 2.1 
 | 2 | Verification, password reset, lockout, sessions, roles and permissions (2.2–2.7) | NOT_STARTED |
 | 3 | Public registration, onboarding, customer account area | NOT_STARTED |
 | 4 | Plans as data, subscription states, manual UPI payments, invoices, usage metering | DONE (4.1–4.6) |
-| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | IN_PROGRESS (5.1–5.3 done) |
+| 5 | Notification module and outbox, CRM enhancements, Supabase file storage | IN_PROGRESS (5.1–5.4 done) |
 | 6 | AI Calling Centre phases 3–5 and compliance | NOT_STARTED |
 | 7 | Production hardening, OpenAPI, monitoring, backups | NOT_STARTED |
 

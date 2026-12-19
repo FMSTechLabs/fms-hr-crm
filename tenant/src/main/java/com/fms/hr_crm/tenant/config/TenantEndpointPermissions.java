@@ -61,7 +61,9 @@ final class TenantEndpointPermissions {
             resource(auth, prefix + "/appointments", APPOINTMENTS_VIEW, APPOINTMENTS_MANAGE, APPOINTMENTS_MANAGE);
             resource(auth, prefix + "/tasks", TASKS_VIEW, TASKS_MANAGE, TASKS_MANAGE);
             resource(auth, prefix + "/deals", DEALS_VIEW, DEALS_MANAGE, DEALS_MANAGE);
-            resource(auth, prefix + "/notes", LEADS_VIEW, LEADS_UPDATE, LEADS_UPDATE);
+            // notes and activity: the permission depends on the record type, checked in NoteService / RecordVisibility
+            auth.requestMatchers(prefix + "/notes", prefix + "/notes/**").authenticated();
+            auth.requestMatchers(GET, prefix + "/timeline").authenticated();
             auth.requestMatchers(GET, prefix + "/settings", prefix + "/settings/**").hasAuthority(COMPANY_SETTINGS_VIEW.name());
             auth.requestMatchers(prefix + "/**").denyAll();
         }

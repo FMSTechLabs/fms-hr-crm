@@ -106,8 +106,7 @@ class TenantIsolationIntegrationTest {
             expect(get(url), agentA, 404);
         }
         expect(get("/api/tenant/voice/providers/" + b.voiceProvider()), adminA, 404);
-        assertThat(body(get("/api/tenant/agent/notes").param("entityType", "LEAD").param("entityId", b.lead()), agentA))
-                .doesNotContain(b.note());
+        expect(get("/api/tenant/agent/notes").param("entityType", "LEAD").param("entityId", b.lead()), agentA, 404);
         assertThat(body(get("/api/tenant/admin/teams"), adminA)).doesNotContain(b.team());
     }
 

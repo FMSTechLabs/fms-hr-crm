@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useAccess } from '../../auth/AccessContext'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
@@ -115,7 +116,7 @@ export default function TenantClientsPage() {
             {displayed.map((c) => (
               <tr key={c.id}>
                 <td style={s.td}>
-                  <div style={{ fontWeight: 600 }}>{c.firstName} {c.lastName}</div>
+                  <Link to={`/tenant/clients/${c.id}`} style={{ fontWeight: 600, color: '#1e293b' }}>{c.firstName} {c.lastName}</Link>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>#{c.id}</div>
                 </td>
                 <td style={s.td}>{c.email ?? '—'}</td>

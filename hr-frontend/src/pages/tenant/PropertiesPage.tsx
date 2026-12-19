@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useAccess } from '../../auth/AccessContext'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
@@ -184,7 +185,7 @@ export default function TenantPropertiesPage() {
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>{p.category}</span>
                 <span style={{ fontSize: 12, fontWeight: 600, color: STATUS_COLOR[p.status] }}>● {p.status}</span>
               </div>
-              <div style={{ fontWeight: 700, fontSize: 15, color: '#1e293b', marginBottom: 4 }}>{p.title}</div>
+              <Link to={`/tenant/properties/${p.id}`} style={{ display: 'block', fontWeight: 700, fontSize: 15, color: '#1e293b', marginBottom: 4 }}>{p.title}</Link>
               {p.city && <div style={{ fontSize: 13, color: '#64748b' }}>{p.city}</div>}
               {p.price && <div style={{ fontSize: 16, fontWeight: 700, color: '#3b82f6', marginTop: 8 }}>₹{p.price.toLocaleString()}</div>}
               <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 6, display: 'flex', gap: 12 }}>

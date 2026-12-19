@@ -293,8 +293,24 @@ export const updateAppointmentStatus = async (id: string, status: AppointmentSta
 
 // ── Notes ─────────────────────────────────────────────────────────────────────
 
-export const getNotes = async (entityType: string, entityId: string): Promise<NoteResponse[]> => {
-  const { data } = await api.get<NoteResponse[]>(`/api/tenant/agent/notes?entityType=${entityType}&entityId=${entityId}`)
+export type RecordType = 'LEAD' | 'CLIENT' | 'PROPERTY'
+
+export const getNotes = async (entityType: string, entityId: string, role = ''): Promise<NoteResponse[]> => {
+  const { data } = await api.get<NoteResponse[]>(`${detailPrefix(role)}/notes`, { params: { entityType, entityId } })
+  return data
+}
+
+export interface TimelineEntry {
+  kind: 'CREATED' | 'NOTE' | 'TASK' | 'APPOINTMENT' | 'DEAL' | 'CALL' | 'CLIENT'
+  at: string | null
+  title: string
+  detail: string | null
+  refId: string
+}
+
+/** Everything that happened to a lead, client or property, newest first. */
+export const getTimeline = async (entityType: RecordType, entityId: string, role: string): Promise<TimelineEntry[]> => {
+  const { data } = await api.get<TimelineEntry[]>(`${detailPrefix(role)}/timeline`, { params: { entityType, entityId } })
   return data
 }
 

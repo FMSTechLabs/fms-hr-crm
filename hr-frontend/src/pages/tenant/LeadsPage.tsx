@@ -236,7 +236,7 @@ export default function TenantLeadsPage() {
                   </td>
                 )}
                 <td style={s.td}>
-                  <div style={{ fontWeight: 600 }}>{l.firstName} {l.lastName}</div>
+                  <Link to={`/tenant/leads/${l.id}`} style={{ fontWeight: 600, color: '#1e293b' }}>{l.firstName} {l.lastName}</Link>
                 </td>
                 <td style={s.td}>
                   <div>{l.email}</div>

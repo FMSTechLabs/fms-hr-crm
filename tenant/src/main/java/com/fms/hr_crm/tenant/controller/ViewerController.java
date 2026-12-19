@@ -19,6 +19,7 @@ import java.util.UUID;
 public class ViewerController {
 
     private final LeadService leadService;
+    private final com.fms.hr_crm.tenant.timeline.RecordVisibility visibility;
     private final ClientService clientService;
     private final PropertyService propertyService;
     private final AppointmentService appointmentService;
@@ -50,6 +51,7 @@ public class ViewerController {
     @GetMapping("/clients/{clientId}")
     public ClientResponse getClient(@AuthenticationPrincipal TenantUser currentTenantUser,
                                     @PathVariable UUID clientId) {
+        visibility.require(currentTenantUser, com.fms.hr_crm.tenant.timeline.RecordType.CLIENT, clientId);
         return clientService.getClient(currentTenantUser.getTenantId(), clientId);
     }
 
@@ -61,6 +63,7 @@ public class ViewerController {
     @GetMapping("/properties/{propertyId}")
     public PropertyResponse getProperty(@AuthenticationPrincipal TenantUser currentTenantUser,
                                         @PathVariable UUID propertyId) {
+        visibility.require(currentTenantUser, com.fms.hr_crm.tenant.timeline.RecordType.PROPERTY, propertyId);
         return propertyService.getProperty(currentTenantUser.getTenantId(), propertyId);
     }
 
