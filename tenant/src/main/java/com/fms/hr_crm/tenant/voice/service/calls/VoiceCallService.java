@@ -151,6 +151,47 @@ public class VoiceCallService {
         return toResponse(call, lead, config);
     }
 
+    /**
+     * Queues one call of a campaign. The campaign runner has already checked the plan, compliance and the lead;
+     * this checks the provider and that no call to the lead is active. The key makes a retried tick harmless.
+     */
+    @Transactional
+    public VoiceCall queueCampaignCall(UUID tenantId, UUID campaignId, Lead lead, String phoneE164, UUID providerConfigId,
+                                       UUID initiatedBy, String idempotencyKey) {
+        var existing = callRepository.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        var config = chooseConfig(tenantId, providerConfigId);
+        var readiness = configService.checkReadiness(tenantId, config.getId());
+        if (!readiness.ready()) {
+            throw new VoiceCallConflictException("Provider '" + config.getName() + "' is not ready: "
+                    + String.join("; ", readiness.issues()));
+        }
+        registry.getForCalling(config.getProviderType());
+        if (callRepository.existsByTenantIdAndLeadIdAndStatusIn(tenantId, lead.getId(), VoiceCallStatus.ACTIVE)) {
+            throw new VoiceCallConflictException("An AI call to this lead is already in progress");
+        }
+        var call = callRepository.saveAndFlush(VoiceCall.builder()
+                .tenantId(tenantId)
+                .leadId(lead.getId())
+                .campaignId(campaignId)
+                .providerConfigId(config.getId())
+                .providerType(config.getProviderType())
+                .phoneE164(phoneE164)
+                .status(VoiceCallStatus.QUEUED)
+                .initiatedByUserId(initiatedBy)
+                .leadAgentId(lead.getAssignedAgentId())
+                .idempotencyKey(idempotencyKey)
+                .queuedAt(clock.instant())
+                .build());
+        stateService.recordEvent(call, VoiceCallStateService.EVENT_STATUS, VoiceCallStatus.QUEUED,
+                VoiceCallEventSource.CRM, "Started by a campaign");
+        jobQueue.enqueue(tenantId, VoiceJobType.DIAL_CALL, call.getId(), null, Duration.ZERO);
+        log.info("Campaign {} queued call {} to lead {}", campaignId, call.getId(), lead.getId());
+        return call;
+    }
+
     /** Calls visible to the user, newest first, with optional filters. */
     @Transactional(readOnly = true)
     public Page<VoiceCallResponse> listCalls(TenantUser user, UUID leadId, VoiceCallStatus status, ProviderType providerType,

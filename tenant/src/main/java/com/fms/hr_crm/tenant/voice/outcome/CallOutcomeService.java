@@ -46,6 +46,7 @@ public class CallOutcomeService {
     private final VoiceLeadActionRepository actions;
     private final TenantNotifier notifier;
     private final com.fms.hr_crm.tenant.voice.compliance.ComplianceService compliance;
+    private final com.fms.hr_crm.tenant.voice.campaign.CampaignProgress campaignProgress;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -54,6 +55,7 @@ public class CallOutcomeService {
         if (!call.getStatus().isTerminal()) {
             return;
         }
+        campaignProgress.onCallFinished(call);
         var lead = leads.findByIdAndTenantId(call.getLeadId(), call.getTenantId()).orElse(null);
         if (lead == null) {
             log.debug("Call {} has no lead any more; nothing to update", call.getId());

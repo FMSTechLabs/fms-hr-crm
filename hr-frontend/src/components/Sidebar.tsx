@@ -31,6 +31,7 @@ const TENANT_LINKS: NavItem[] = [
   { to: '/tenant/tasks',           label: 'Tasks',               section: null, permission: 'TASKS_VIEW' },
   { to: '/tenant/reports',         label: 'Reports',             section: null, permission: 'REPORTS_VIEW' },
   { to: '/tenant/voice/calls',     label: 'Call History',        section: 'AI Calling Centre', permission: 'AI_CALLS_VIEW' },
+  { to: '/tenant/voice/campaigns', label: 'Campaigns',          section: 'AI Calling Centre', permission: 'AI_SETTINGS_MANAGE' },
   { to: '/tenant/voice/providers', label: 'Providers & Pricing', section: 'AI Calling Centre', permission: 'AI_SETTINGS_MANAGE' },
   { to: '/tenant/voice/compliance', label: 'Calling rules',      section: 'AI Calling Centre', permission: 'AI_SETTINGS_MANAGE' },
   { to: '/tenant/admin/users',     label: 'Users',               section: 'Admin', permission: 'USERS_VIEW' },

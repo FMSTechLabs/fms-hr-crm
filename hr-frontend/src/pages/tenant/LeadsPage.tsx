@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import LeadCallPanel from '../../components/voice/LeadCallPanel'
 import { getLeads, createLead, updateLead, assignLead, getUsers, type LeadResponse, type LeadStatus, type UserResponse } from '../../api/tenantApi'
 import { managesTenant } from '../../auth/roles'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import LeadImportPanel from '../../components/leads/LeadImportPanel'
 import { apiError } from '../../api/accountApi'
 import { bulkAssignLeads, exportLeads } from '../../api/leadToolsApi'
@@ -28,6 +28,9 @@ export default function TenantLeadsPage() {
   const canWrite = can('LEADS_CREATE') || can('LEADS_UPDATE')
   const isAdmin  = managesTenant(role)
   const canAssign = can('LEADS_ASSIGN')
+  const canCampaign = can('AI_SETTINGS_MANAGE')
+  const canSelect = canAssign || canCampaign
+  const navigate = useNavigate()
   const canImport = can('LEADS_CREATE')
   const canExport = can('REPORTS_EXPORT')
 
@@ -159,14 +162,23 @@ export default function TenantLeadsPage() {
                          onClose={() => setShowImport(false)} />
       )}
 
-      {canAssign && selected.size > 0 && (
+      {canSelect && selected.size > 0 && (
         <div style={s.bulkBar}>
           <span>{selected.size} selected</span>
-          <select style={{ ...s.input, width: 220 }} value={bulkAgent} onChange={(e) => setBulkAgent(e.target.value)}>
-            <option value="">Assign to…</option>
-            {colleagues.map((u) => <option key={u.id} value={u.authUserId}>{u.authUserId === user?.id ? 'You' : `${u.firstName} ${u.lastName}`}</option>)}
-          </select>
-          <button style={s.primaryBtn} disabled={!bulkAgent} onClick={handleBulkAssign}>Assign</button>
+          {canAssign && (
+            <>
+              <select style={{ ...s.input, width: 220 }} value={bulkAgent} onChange={(e) => setBulkAgent(e.target.value)}>
+                <option value="">Assign to…</option>
+                {colleagues.map((u) => <option key={u.id} value={u.authUserId}>{u.authUserId === user?.id ? 'You' : `${u.firstName} ${u.lastName}`}</option>)}
+              </select>
+              <button style={s.primaryBtn} disabled={!bulkAgent} onClick={handleBulkAssign}>Assign</button>
+            </>
+          )}
+          {canCampaign && (
+            <button style={s.actionBtn} onClick={() => navigate('/tenant/voice/campaigns/new', { state: { leadIds: [...selected] } })}>
+              AI campaign
+            </button>
+          )}
           <button style={s.actionBtn} onClick={() => setSelected(new Set())}>Clear</button>
         </div>
       )}
@@ -219,7 +231,7 @@ export default function TenantLeadsPage() {
       ) : (
         <table style={s.table}>
           <thead>
-            <tr>{canAssign && (
+            <tr>{canSelect && (
               <th style={{ ...s.th, width: 32 }}>
                 <input type="checkbox" aria-label="Select all shown leads"
                        checked={displayed.length > 0 && displayed.every((l) => selected.has(l.id))}
@@ -230,7 +242,7 @@ export default function TenantLeadsPage() {
           <tbody>
             {displayed.map((l) => (
               <tr key={l.id}>
-                {canAssign && (
+                {canSelect && (
                   <td style={s.td}>
                     <input type="checkbox" aria-label={`Select ${l.firstName}`} checked={selected.has(l.id)} onChange={() => toggle(l.id)} />
                   </td>

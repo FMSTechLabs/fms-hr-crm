@@ -14,6 +14,8 @@ voice:
   calling:
     worker-enabled: false   # tests run the job worker by hand
     lead-cooldown-seconds: 0
+  campaigns:
+    scheduler-enabled: false   # tests run the campaign sweep by hand
   compliance:
     default-window-start: "00:00"   # tests run at any hour; the calling-hours rules have their own tests
     default-window-end: "00:00"

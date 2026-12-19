@@ -37,7 +37,8 @@ class CallOutcomeServiceTest {
     private final TenantNotifier notifier = mock(TenantNotifier.class);
     private final com.fms.hr_crm.tenant.voice.compliance.ComplianceService compliance = mock(com.fms.hr_crm.tenant.voice.compliance.ComplianceService.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-19T10:00:00Z"), ZoneOffset.UTC);
-    private final CallOutcomeService service = new CallOutcomeService(leads, tasks, actions, notifier, compliance, new ObjectMapper(), clock);
+    private final CallOutcomeService service = new CallOutcomeService(leads, tasks, actions, notifier, compliance,
+            mock(com.fms.hr_crm.tenant.voice.campaign.CampaignProgress.class), new ObjectMapper(), clock);
 
     private final UUID tenant = UUID.randomUUID();
     private final UUID agent = UUID.randomUUID();

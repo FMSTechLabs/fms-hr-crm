@@ -28,5 +28,6 @@
     <include file="db/changelog/tenant/changes/019-documents.xml"/>
     <include file="db/changelog/tenant/changes/020-call-outcomes.xml"/>
     <include file="db/changelog/tenant/changes/021-voice-compliance.xml"/>
+    <include file="db/changelog/tenant/changes/022-voice-campaigns.xml"/>
 
 </databaseChangeLog>
