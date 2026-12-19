@@ -31,6 +31,8 @@ public class FallbackSecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/h2-console/**", "/error").permitAll()
+                // API docs; springdoc.api-docs.enabled is false in prod, so these answer 404 there
+                .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                 .requestMatchers("/actuator/prometheus", "/actuator/metrics", "/actuator/metrics/**").access(metricsToken)
                 .anyRequest().denyAll()
             )

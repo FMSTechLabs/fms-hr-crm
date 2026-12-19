@@ -24,6 +24,12 @@ app:
   bootstrap:
     admin-email:            # CHANGE ME: first platform admin (used only on an empty database)
 
+springdoc:                  # no public API documentation in prod
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 voice:
   sandbox-enabled: false
   live-calls-authorized: false

@@ -186,6 +186,15 @@ voice:
     default-window-end: "21:00"
     retention-cron: "0 30 2 * * *"   # daily purge of old recordings and transcripts, UTC
 
+# API documentation (springdoc): /swagger-ui.html, one group per area. Switched off in application-prod.yaml.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    persist-authorization: true
+  show-actuator: false
+
 management:
   health:
     mail:

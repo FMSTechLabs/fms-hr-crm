@@ -42,6 +42,11 @@
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-openfeign</artifactId>
 		</dependency>
+		<!-- OpenAPI description at /v3/api-docs and Swagger UI at /swagger-ui.html (off in prod) -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+		</dependency>
 		<!-- /actuator/prometheus (version from the Spring Boot BOM) -->
 		<dependency>
 			<groupId>io.micrometer</groupId>

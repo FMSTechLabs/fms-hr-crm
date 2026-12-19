@@ -50,6 +50,8 @@
 		<archunit.version>1.4.1</archunit.version>
 		<!-- official Anthropic SDK; not in the Spring Boot BOM. Brings okhttp 4.12 (unmanaged); its Jackson 2.19 and Kotlin 1.9 match the BOM -->
 		<anthropic-java.version>3.19.0</anthropic-java.version>
+		<!-- springdoc 2.8.x is the line built on Spring Boot 3.5 (2.8.17 uses Boot 3.5.13); 3.x targets Boot 4 -->
+		<springdoc.version>2.8.17</springdoc.version>
 		<jacoco.version>0.8.13</jacoco.version>
 		<!-- 1.21.4 talks to Docker Engine 29 (1.21.3 from the Spring Boot BOM uses an API version Docker 29 refuses) -->
 		<testcontainers.version>1.21.4</testcontainers.version>
@@ -72,6 +74,7 @@
 			<dependency><groupId>com.fms</groupId><artifactId>tenant</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.fms</groupId><artifactId>ai</artifactId><version>${project.version}</version></dependency>
 			<dependency><groupId>com.anthropic</groupId><artifactId>anthropic-java</artifactId><version>${anthropic-java.version}</version></dependency>
+			<dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>${springdoc.version}</version></dependency>
 			<!-- Architecture rules in tests -->
 			<dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit</artifactId><version>${archunit.version}</version><scope>test</scope></dependency>
 			<!-- JWT -->
